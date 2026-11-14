@@ -35,8 +35,14 @@ return [
         ],
     ],
 
+    'launcher' => [
+        // Comma separated ECDSA P-256 public keys (base64 SubjectPublicKeyInfo DER), the same as the launcher's SigningKeys.
+        // When set, an uploaded launcher release is rejected unless its manifest signature verifies against one of them.
+        'update_public_keys' => array_values(array_filter(array_map('trim', explode(',', (string) env('LAUNCHER_UPDATE_PUBLIC_KEYS', ''))))),
+    ],
+
     'steam' => [
-        'baseUrl'=> env('STEAM_API_URL'),
+        'baseUrl' => env('STEAM_API_URL'),
         'apiKey' => env('STEAM_API_KEY'),
         'appID' => 555440,
 

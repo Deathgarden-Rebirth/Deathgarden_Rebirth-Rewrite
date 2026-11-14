@@ -7,7 +7,6 @@
     use App\Models\Admin\Versioning\CurrentCatalogVersion;
     use App\Models\Admin\Versioning\CurrentContentVersion;
     use App\Models\Admin\Versioning\CurrentGameVersion;
-    use App\Models\Admin\Versioning\LauncherVersion;
 
    /** @var ?LauncherMessage $message */
 @endphp
@@ -17,18 +16,7 @@
         <form action="{{ route('versioning.save') }}" method="post">
             @csrf
             <div class="flex flex-col gap-4">
-                <label for="message" class="headline">
-                    Launcher Version
-                </label>
-
-                <x-inputs.text
-                        id="launcherVersion"
-                        name="launcherVersion"
-                        value="{{ LauncherVersion::get()?->launcherVersion }}"
-                        required
-                />
-
-                <label for="message" class="headline mt-4">
+                <label for="gameVersion" class="headline">
                     Game Version
                 </label>
 

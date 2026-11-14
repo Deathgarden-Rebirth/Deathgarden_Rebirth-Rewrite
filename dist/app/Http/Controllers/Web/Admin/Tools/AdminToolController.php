@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Web\Admin\Tools;
 
 use App\Enums\Auth\Permissions;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
 
 abstract class AdminToolController extends Controller
@@ -31,7 +30,7 @@ abstract class AdminToolController extends Controller
             GameNewsController::class,
             FileManagerController::class,
             VersioningController::class,
-            LauncherMessageController::class,
+            LauncherController::class,
             LogViewerController::class,
             MatchConfigurationController::class,
             UsersController::class,
@@ -41,7 +40,8 @@ abstract class AdminToolController extends Controller
         ];
     }
 
-    public static function getNotificationText(): ?string {
+    public static function getNotificationText(): ?string
+    {
         return null;
     }
 
@@ -65,7 +65,8 @@ abstract class AdminToolController extends Controller
         return static::$neededPermission->value;
     }
 
-    final protected function overrideTitle(string $title): void {
+    final protected function overrideTitle(string $title): void
+    {
         View::share('title', $title);
     }
 }

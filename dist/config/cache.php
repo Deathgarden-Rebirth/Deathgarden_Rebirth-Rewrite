@@ -8,7 +8,6 @@ use App\Models\Admin\MatchmakingSettings;
 use App\Models\Admin\Versioning\CurrentCatalogVersion;
 use App\Models\Admin\Versioning\CurrentContentVersion;
 use App\Models\Admin\Versioning\CurrentGameVersion;
-use App\Models\Admin\Versioning\LauncherVersion;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -148,7 +147,6 @@ return [
         CurrentCatalogVersion::class,
         CurrentContentVersion::class,
         CurrentGameVersion::class,
-        LauncherVersion::class,
         LauncherMessage::class,
         ChatMessage::class,
         Carbon::class,

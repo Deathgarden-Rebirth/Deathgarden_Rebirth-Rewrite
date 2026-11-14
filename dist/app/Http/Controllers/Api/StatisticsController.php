@@ -7,7 +7,7 @@ use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\Api\Statistics\OnlinePlayersResponse;
 use App\Models\Admin\LauncherMessage;
-use App\Models\Admin\Versioning\LauncherVersion;
+use App\Models\Admin\LauncherRelease;
 use App\Models\Game\Matchmaking\QueuedPlayer;
 use DB;
 use Illuminate\Support\Facades\Cache;
@@ -38,9 +38,12 @@ class StatisticsController extends Controller
         return Response::json(new OnlinePlayersResponse(...$counts));
     }
 
+    /**
+     * Legacy endpoint for launchers that predate the signed update manifest: they compare this version and send players to the download page.
+     */
     public function getLauncherVersion(): ?string
     {
-        return json_encode(LauncherVersion::get()?->launcherVersion);
+        return json_encode(LauncherRelease::current()?->version);
     }
 
     public function getLauncherMessage(): ?string

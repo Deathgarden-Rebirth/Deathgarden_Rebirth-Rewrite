@@ -39,6 +39,8 @@ return [
         // Comma separated ECDSA P-256 public keys (base64 SubjectPublicKeyInfo DER), the same as the launcher's SigningKeys.
         // When set, an uploaded launcher release is rejected unless its manifest signature verifies against one of them.
         'update_public_keys' => array_values(array_filter(array_map('trim', explode(',', (string) env('LAUNCHER_UPDATE_PUBLIC_KEYS', ''))))),
+        // Bearer token the launcher CI uses to publish releases (POST /api/v1/launcher/releases). Unset disables it.
+        'publish_token' => env('LAUNCHER_PUBLISH_TOKEN'),
     ],
 
     'steam' => [

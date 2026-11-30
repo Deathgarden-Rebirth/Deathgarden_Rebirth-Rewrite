@@ -52,7 +52,7 @@
 
         <form action="{{ route('launcher.release.upload') }}" method="post" enctype="multipart/form-data" class="mt-6">
             @csrf
-            <label for="release" class="block font-semibold text-white">Upload CI zip</label>
+            <label for="release" class="block font-semibold text-white">Upload update files</label>
             <p class="text-sm text-slate-400 mt-1 mb-3">
                 Must contain <code class="text-slate-200">{{ LauncherRelease::MANIFEST_FILE_NAME }}</code>,
                 <code class="text-slate-200">{{ LauncherRelease::SIGNATURE_FILE_NAME }}</code>

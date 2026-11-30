@@ -2,7 +2,9 @@
 
 use App\Classes\Launcher\LauncherReleasePublisher;
 use App\Models\Admin\LauncherRelease;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 
 /** Fixed test-only P-256 keys: openssl_pkey_new() needs an openssl.cnf that Windows PHP builds often lack. */
@@ -299,3 +301,46 @@ test('pruning never removes the current release, even when it is the oldest', fu
         ->and($publisher->prunedVersions)->toBe(['1.2.0'])
         ->and(LauncherRelease::all())->toHaveCount(LauncherRelease::MAX_RELEASES);
 });
+
+/**
+ * Uploads a release zip to the CI publish endpoint the way the launcher workflow does (multipart, no Accept header).
+ */
+function uploadLauncherReleaseFromCi(string $zipPath, ?string $token = 'ci-publish-token'): TestResponse
+{
+    return test()->call('POST', '/api/v1/launcher/releases',
+        files: ['release' => new UploadedFile($zipPath, 'release.zip', 'application/zip', null, true)],
+        server: $token === null ? [] : ['HTTP_AUTHORIZATION' => "Bearer {$token}"],
+    );
+}
+
+test('ci publishes a release with the publish token and gets json back', function () {
+    config(['services.launcher.publish_token' => 'ci-publish-token']);
+
+    uploadLauncherReleaseFromCi(makeLauncherReleaseZip())
+        ->assertCreated()
+        ->assertJson(['version' => '1.200.1', 'channel' => 'stable', 'pruned_versions' => []]);
+
+    expect(LauncherRelease::current()->version)->toBe('1.200.1');
+});
+
+test('ci gets a json validation error when the release is rejected', function () {
+    config(['services.launcher.publish_token' => 'ci-publish-token']);
+    uploadLauncherReleaseFromCi(makeLauncherReleaseZip())->assertCreated();
+
+    uploadLauncherReleaseFromCi(makeLauncherReleaseZip())
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['release' => 'already been published']);
+});
+
+test('ci publishing is refused without the right token', function (?string $configuredToken, ?string $sentToken, int $expectedStatus) {
+    config(['services.launcher.publish_token' => $configuredToken]);
+
+    uploadLauncherReleaseFromCi(makeLauncherReleaseZip(), $sentToken)->assertStatus($expectedStatus);
+
+    expect(LauncherRelease::current())->toBeNull();
+})->with([
+    'wrong token' => ['ci-publish-token', 'wrong-token', 401],
+    'missing token' => ['ci-publish-token', null, 401],
+    'publishing disabled' => [null, 'ci-publish-token', 403],
+    'publishing disabled with empty token' => ['', '', 403],
+]);

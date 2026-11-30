@@ -18,6 +18,9 @@ use ZipArchive;
  * Only the files the manifest lists are read from the zip and each one is checked against the manifest's size and
  * SHA-256. The release becomes current only after every file is on disk, so a launcher never sees a manifest whose
  * exes are missing. Every problem is thrown as a validation error on the "release" field.
+ *
+ * The launcher CI treats a rejection containing "already been published" as a re-run and passes, so both duplicate
+ * messages (manifest and version) must keep that wording.
  */
 class LauncherReleasePublisher
 {

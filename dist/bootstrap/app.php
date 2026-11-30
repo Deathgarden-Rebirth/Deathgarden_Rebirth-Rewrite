@@ -13,6 +13,7 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -67,6 +68,10 @@ return Application::configure(basePath: dirname(__DIR__))
         //     fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         // );
 
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->routeIs('api.launcher.*') || $request->expectsJson(),
+        );
+
         $exceptions->stopIgnoring([HttpException::class, HttpResponseException::class]);
 
         $exceptions->report(function (Throwable $e) {
@@ -74,7 +79,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $log = new stdClass;
             $log->method = $request->method();
             $log->url = $request->fullUrl();
-            $log->headers = $request->headers->all();
+            $log->headers = Arr::except($request->headers->all(), ['authorization']);
             $log->queryParams = $request->getQueryString();
             $log->body = $request->all();
             $log->error = new stdClass;

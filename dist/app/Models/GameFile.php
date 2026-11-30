@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -35,13 +36,33 @@ class GameFile extends Model
         static::deleting(function (GameFile $gameFile) {
             static::getDisk()->delete($gameFile->getDiskPath());
         });
+
+        static::saved(fn () => static::forgetModListCache());
+        static::deleted(fn () => static::forgetModListCache());
     }
 
-    public static function getDisk(): FileSystemAdapter {
+    public static function modListCacheKey(Patchline $patchline): string
+    {
+        return "game-mod-files.{$patchline->value}";
+    }
+
+    /**
+     * Clears the cached mod lists of every patchline, so a file moved between patchlines can't stay listed in the old one.
+     */
+    public static function forgetModListCache(): void
+    {
+        foreach (Patchline::cases() as $patchline) {
+            Cache::forget(static::modListCacheKey($patchline));
+        }
+    }
+
+    public static function getDisk(): FilesystemAdapter
+    {
         return static::$disk ?? static::$disk = Storage::disk('patches');
     }
 
-    public function getDiskPath(): string {
+    public function getDiskPath(): string
+    {
         return strtolower($this->patchline->name).'/'.$this->filename;
     }
 
@@ -53,7 +74,8 @@ class GameFile extends Model
     /**
      * @return int File size in bytes
      */
-    public function getFileSize(): int {
+    public function getFileSize(): int
+    {
         return static::getDisk()->size($this->getDiskPath());
     }
 
@@ -68,6 +90,7 @@ class GameFile extends Model
         while ($current->child) {
             $current = $current->child;
         }
+
         return $current;
     }
 
@@ -75,15 +98,15 @@ class GameFile extends Model
     {
         return $query->latest()->get()->pipe(function ($allFiles) {
             $filesById = $allFiles->keyBy('id');
-            
+
             // Find files that are not referenced as child_id (these are the latest in their chains)
             $referencedIds = $allFiles->pluck('child_id')->filter();
             $latestFiles = $allFiles->whereNotIn('id', $referencedIds);
-            
+
             // Build complete history chains for each latest file
             return $latestFiles->map(function ($latestFile) use ($filesById) {
                 $history = collect();
-                
+
                 // Walk backwards through the chain to collect all history
                 $currentId = $latestFile->child_id;
                 while ($currentId && isset($filesById[$currentId])) {
@@ -91,8 +114,9 @@ class GameFile extends Model
                     $history->push($historyFile);
                     $currentId = $historyFile->child_id;
                 }
-                
+
                 $latestFile->children = $history;
+
                 return $latestFile;
             })->sortByDesc('updated_at');
         });

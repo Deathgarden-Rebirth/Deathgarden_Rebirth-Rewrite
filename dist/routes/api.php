@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\LauncherReleaseController;
 use App\Http\Controllers\Api\PatchController;
 use App\Http\Controllers\Api\StatisticsController;
+use App\Http\Middleware\VerifyLauncherPublishToken;
 
 /*
 |--------------------------------------------------------------------------
@@ -23,6 +25,10 @@ Route::prefix('v1')->group(function () {
 
     Route::get('launcher-version', [StatisticsController::class, 'getLauncherVersion']);
     Route::get('launcher-message', [StatisticsController::class, 'getLauncherMessage']);
+
+    Route::post('launcher/releases', [LauncherReleaseController::class, 'store'])
+        ->middleware(VerifyLauncherPublishToken::class)
+        ->name('api.launcher.release.store');
 });
 
 Route::get('online-players', [StatisticsController::class, 'getOnlinePlayers'])

@@ -6,12 +6,13 @@ use App\Http\Controllers\Web\Admin\Tools\ChatMessageController;
 use App\Http\Controllers\Web\Admin\Tools\FileManagerController;
 use App\Http\Controllers\Web\Admin\Tools\GameNewsController;
 use App\Http\Controllers\Web\Admin\Tools\InboxMailerController;
-use App\Http\Controllers\Web\Admin\Tools\LauncherMessageController;
+use App\Http\Controllers\Web\Admin\Tools\LauncherController;
 use App\Http\Controllers\Web\Admin\Tools\LogViewerController;
 use App\Http\Controllers\Web\Admin\Tools\MatchConfigurationController;
 use App\Http\Controllers\Web\Admin\Tools\PlayerReportsController;
 use App\Http\Controllers\Web\Admin\Tools\UsersController;
 use App\Http\Controllers\Web\Admin\Tools\VersioningController;
+use App\Models\Admin\LauncherRelease;
 
 Route::redirect('', 'admin/dashboard');
 Route::redirect('logs', 'log-viewer')->name(LogViewerController::class);
@@ -47,8 +48,13 @@ Route::post('chat-filter/handle-message/{message}', [ChatMessageController::clas
 Route::get('reports', [PlayerReportsController::class, 'index'])->name(PlayerReportsController::class);
 Route::post('reports/handle-report/{report}', [PlayerReportsController::class, 'handleReport'])->name('reports.handle');
 
-Route::get('launcher-message', [LauncherMessageController::class, 'index'])->name(LauncherMessageController::class);
-Route::post('launcher-message', [LauncherMessageController::class, 'saveMessage'])->name('launcherMessage.save');
+Route::bind('launcherRelease', fn (string $version) => LauncherRelease::findOrFail($version));
+
+Route::get('launcher', [LauncherController::class, 'index'])->name(LauncherController::class);
+Route::post('launcher/message', [LauncherController::class, 'saveMessage'])->name('launcher.message.save');
+Route::post('launcher/releases', [LauncherController::class, 'uploadRelease'])->name('launcher.release.upload');
+Route::post('launcher/releases/{launcherRelease}/activate', [LauncherController::class, 'activateRelease'])->name('launcher.release.activate');
+Route::delete('launcher/releases/{launcherRelease}', [LauncherController::class, 'destroyRelease'])->name('launcher.release.destroy');
 
 Route::get('versioning', [VersioningController::class, 'index'])->name(VersioningController::class);
 Route::post('versioning', [VersioningController::class, 'save'])->name('versioning.save');

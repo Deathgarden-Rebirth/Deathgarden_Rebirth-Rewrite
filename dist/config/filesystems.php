@@ -71,6 +71,13 @@ return [
             'root' => storage_path('app/patches'),
             'throw' => false,
         ],
+
+        // Launcher releases uploaded in the admin panel, served to the launcher under /launcher/{file}
+        'launcher' => [
+            'driver' => 'local',
+            'root' => storage_path('app/launcher'),
+            'throw' => false,
+        ],
     ],
 
     /*

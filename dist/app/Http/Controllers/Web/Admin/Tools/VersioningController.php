@@ -3,20 +3,18 @@
 namespace App\Http\Controllers\Web\Admin\Tools;
 
 use App\Enums\Auth\Permissions;
-use App\Http\Requests\Api\Admin\Tools\SaveLauncherMessageRequest;
 use App\Http\Requests\Api\Admin\Tools\SaveVersioningRequest;
-use App\Models\Admin\LauncherMessage;
 use App\Models\Admin\Versioning\CurrentCatalogVersion;
 use App\Models\Admin\Versioning\CurrentContentVersion;
 use App\Models\Admin\Versioning\CurrentGameVersion;
-use App\Models\Admin\Versioning\LauncherVersion;
 use Session;
 
 class VersioningController extends AdminToolController
 {
     protected static string $name = 'Versioning';
 
-    protected static string $description = 'Manage the Launcher & Game Versions';
+    protected static string $description = 'Manage the Game, Content & Catalog Versions';
+
     protected static string $iconComponent = 'icons.arrow-left-right';
 
     protected static Permissions $neededPermission = Permissions::FILE_UPLOAD;
@@ -26,38 +24,38 @@ class VersioningController extends AdminToolController
         return view('admin.tools.versioning');
     }
 
-    public function save(SaveVersioningRequest $request) {
+    public function save(SaveVersioningRequest $request)
+    {
         $errorMessage = '';
-        $successMessage= '';
+        $successMessage = '';
 
         $success = (new CurrentGameVersion($request->gameVersion))->save();
-        if($success === true)
+        if ($success === true) {
             $successMessage .= "Game version saved\n\n";
-        else
+        } else {
             $errorMessage .= "Game version saving failed: ' . $success\n\n";
+        }
 
         $success = (new CurrentContentVersion($request->contentVersion))->save();
-        if($success === true)
+        if ($success === true) {
             $successMessage .= "Content version saved\n\n";
-        else
+        } else {
             $errorMessage .= "Content version saving failed: ' . $success\n\n";
+        }
 
         (new CurrentCatalogVersion($request->catalogVersion))->save();
-        if($success === true)
+        if ($success === true) {
             $successMessage .= "Catalog version saved\n\n";
-        else
+        } else {
             $errorMessage .= "Catalog version saving failed: ' . $success\n\n";
+        }
 
-        (new LauncherVersion($request->launcherVersion))->save();
-        if($success === true)
-            $successMessage .= "Launcher version saved\n\n";
-        else
-            $errorMessage .= "Launcher version saving failed: ' . $success\n\n";
-
-        if($success !== '')
+        if ($success !== '') {
             Session::flash('alert-success', nl2br(trim($successMessage)));
-        if($errorMessage !== '')
+        }
+        if ($errorMessage !== '') {
             Session::flash('alert-error', nl2br(trim($errorMessage)));
+        }
 
         return back();
     }

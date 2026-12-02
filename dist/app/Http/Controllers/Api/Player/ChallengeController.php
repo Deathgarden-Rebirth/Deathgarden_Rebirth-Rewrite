@@ -40,8 +40,7 @@ class ChallengeController extends Controller
     public function getChallenges(GetChallengesRequest $request)
     {
         $user = $request->user;
-        $timedChallenges = TimedChallenge::where('start_time', '<', Carbon::now())
-            ->where('end_time', '>', Carbon::now())
+        $timedChallenges = TimedChallenge::currentChallenges()
             ->where('type', $request->type)
             ->get();
 
@@ -105,7 +104,7 @@ class ChallengeController extends Controller
 
             $entry = new ChallengeProgressionEntry(
                 GetChallengesEntry::ID_PREFIX . $challenge->id,
-                $challenge->progress >= $challenge->completion_value,
+                $progress >= $challenge->completion_value,
                 $progress,
             );
 

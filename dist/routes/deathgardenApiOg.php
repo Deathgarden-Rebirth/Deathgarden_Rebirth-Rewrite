@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Auth\SteamAuthController;
 use App\Http\Controllers\Api\Eula\EulaConsentController;
 use App\Http\Controllers\Api\Matchmaking\MatchmakingController;
 use App\Http\Controllers\Api\ModerationController;
+use App\Http\Controllers\Api\Og\OgChallengeController;
 use App\Http\Controllers\Api\Og\OgProgressionController;
 use App\Http\Controllers\Api\Og\OgShopController;
 use App\Http\Controllers\Api\Player\ChallengeController;
@@ -54,8 +55,14 @@ Route::prefix('v1')->group(function () {
         Route::post('extensions/progression/updateMetadataGroup', [OgProgressionController::class, 'updateMetadataGroup']);
         Route::post('extensions/progression/getMetadataGroup', [OgProgressionController::class, 'getMetadataGroup']);
 
-        Route::post('extensions/challenges/getChallengeProgressionBatch', [ChallengeController::class, 'getProgressionBatch']);
+        // Timed challenges are generated like on Bloodharvest; their blueprints are unverified for OG.
         Route::post('extensions/challenges/getChallenges', [ChallengeController::class, 'getChallenges']);
+        Route::post('extensions/challenges/getChallengeProgressionBatch', [OgChallengeController::class, 'getChallengeProgressionBatch']);
+        Route::post('extensions/challenges/getChallengeProgression', [OgChallengeController::class, 'getChallengeProgression']);
+        Route::post('extensions/challenges/saveChallengeProgression', [OgChallengeController::class, 'saveChallengeProgression']);
+        Route::post('extensions/challenges/completeChallengeProgression', [OgChallengeController::class, 'completeChallengeProgression']);
+        Route::post('extensions/challenges/resetChallengeProgression', [OgChallengeController::class, 'resetChallengeProgression']);
+        Route::post('extensions/challenges/claimChallengeRewards', [OgChallengeController::class, 'claimChallengeRewards']);
 
         Route::get('wallet/currencies', [OgShopController::class, 'getCurrencies']);
         Route::post('extensions/purchase/item', [OgShopController::class, 'purchaseItem']);

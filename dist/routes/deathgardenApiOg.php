@@ -71,6 +71,13 @@ Route::prefix('v1')->group(function () {
         Route::get('inventories', [PlayerController::class, 'getInventory']);
         Route::post('extensions/inventory/unlockSpecialItems', [PlayerController::class, 'unlockSpecialItems']);
 
+        // OG ends a match with endOfMatchBis {players, dominantFaction, matchId} (builder at 0x140966c80),
+        // the same keys the Bloodharvest endOfMatch handler expects.
+        Route::post('extensions/progression/endOfMatchBis', [MatchmakingController::class, 'endOfMatch']);
+        // OG also still has endOfMatch {players, winnerFaction, matchId}, but no code reference to it was found.
+        // There is no playerEndOfMatch in OG; how it reports per-player rewards is unverified and is
+        // caught and logged by the fallback route below until a live log shows the call.
+
         Route::post('queue', [MatchmakingController::class, 'queue']);
         Route::get('match/{matchId}', [MatchmakingController::class, 'matchInfo']);
         Route::post('match/{matchId}/register', [MatchmakingController::class, 'register']);

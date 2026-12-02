@@ -36,7 +36,7 @@ class VeteranItemConfig extends CharacterItemConfig
     protected static array $defaultEquippedPowers = [
         '7A541DCB4F04DAB2E10FAB84395BB967',
         '08DC38B6470A7A5B0BA025B96279DAA8',
-        '0703E3634B0E4409623E2D8C06B14C79',
+        '5159591743CBF0B57EC6FEB3341960D6',
     ];
 
     protected static array $additionalPerks = [

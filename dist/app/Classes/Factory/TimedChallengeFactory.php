@@ -17,7 +17,7 @@ abstract class TimedChallengeFactory
         '/Game/Challenges/Challenge_JustPlay.Challenge_JustPlay' => 1,
         '/Game/Challenges/Challenge_Deliver_Runner.Challenge_Deliver_Runner' => 15,
         '/Game/Challenges/Weekly/Challenge_Shields_RunnerWeekly.Challenge_Shields_RunnerWeekly' => 5,
-        '/Game/Challenges/Progression/General/Challenge_Heal_Runner.Challenge_Heal_Runner.' => 100,
+        '/Game/Challenges/Progression/General/Challenge_Heal_Runner.Challenge_Heal_Runner' => 100,
         '/Game/Challenges/Progression/General/Challenge_Evade_Runner.Challenge_Evade_Runner' => 25,
     ] ;
 
@@ -95,16 +95,19 @@ abstract class TimedChallengeFactory
      * @param Carbon $startTime
      * @param Faction $faction
      * @param ChallengeType $type
-     * @return void
+     * @param string[] $excludedBlueprints Blueprints that are already used by another challenge active at the same time.
+     *                                     The client can show such a blueprint twice, so we avoid picking it again if possible.
+     * @return TimedChallenge
      * @throws TimedChallengeFactoryException
      */
     public static function makeChallenge(
         Carbon $startTime,
         Faction $faction,
         ChallengeType $type,
+        array $excludedBlueprints = [],
     ): TimedChallenge
     {
-        [$blueprintPath, $completionValue] = static::pickChallenge($faction, $type);
+        [$blueprintPath, $completionValue] = static::pickChallenge($faction, $type, $excludedBlueprints);
 
         $challenge = new TimedChallenge();
         $challenge->type = $type;
@@ -124,9 +127,38 @@ abstract class TimedChallengeFactory
         return $challenge;
     }
 
+    /**
+     * @return array<string, array<string, int>> All challenge pools, keyed by a readable name.
+     */
+    public static function allPools(): array
+    {
+        return [
+            'AVAILABLE_DAILY_RUNNER' => static::AVAILABLE_DAILY_RUNNER,
+            'AVAILABLE_DAILY_HUNTER' => static::AVAILABLE_DAILY_HUNTER,
+            'AVAILABLE_WEEKLY_RUNNER' => static::AVAILABLE_WEEKLY_RUNNER,
+            'AVAILABLE_WEEKLY_HUNTER' => static::AVAILABLE_WEEKLY_HUNTER,
+        ];
+    }
+
+    /**
+     * The client loads the "challengeBlueprint" as an object path and silently drops the challenge
+     * if it can't be loaded, so a malformed path means the challenge just disappears in-game.
+     * Valid form: /Game/Some/Folder/AssetName.AssetName
+     */
+    public static function isValidBlueprintPath(string $path): bool
+    {
+        if (!preg_match('#^/Game(?:/[A-Za-z0-9_]+)+\.([A-Za-z0-9_]+)$#', $path, $matches))
+            return false;
+
+        $packageName = substr($path, strrpos($path, '/') + 1, strrpos($path, '.') - strrpos($path, '/') - 1);
+
+        return $packageName === $matches[1];
+    }
+
     protected static function pickChallenge(
         Faction $faction,
         ChallengeType $type,
+        array $excludedBlueprints = [],
     ): array {
         $challengeArray = match ($faction) {
             Faction::Hunter => $type === ChallengeType::Daily ? static::AVAILABLE_DAILY_HUNTER : static::AVAILABLE_WEEKLY_HUNTER,
@@ -136,6 +168,22 @@ abstract class TimedChallengeFactory
 
         if($challengeArray === null)
             throw new TimedChallengeFactoryException('Unallowed Faction ('. $faction->value .'), could not select a challenge.');
+
+        // Never hand out a path the client can't load, it would just vanish from the challenge list.
+        $challengeArray = array_filter(
+            $challengeArray,
+            fn (string $path) => static::isValidBlueprintPath($path),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        // Avoid the same blueprint being active twice at the same time (e.g. JustPlay as daily and weekly,
+        // or for both factions). Only fall back to the full pool if everything would be excluded.
+        $withoutExcluded = array_diff_key($challengeArray, array_flip($excludedBlueprints));
+        if (!empty($withoutExcluded))
+            $challengeArray = $withoutExcluded;
+
+        if (empty($challengeArray))
+            throw new TimedChallengeFactoryException('No valid challenge blueprint available for '. $faction->value .' '. $type->value .'.');
 
         $blueprintPath = array_rand($challengeArray);
         $completionValue = $challengeArray[$blueprintPath];

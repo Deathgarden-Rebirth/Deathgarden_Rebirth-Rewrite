@@ -72,7 +72,9 @@ class TimedChallenge extends Model
     }
 
     public static function currentChallenges(): Eloquent|Builder {
-        return static::where('start_time', '>', Carbon::now())
-            ->where('end_time', '<', Carbon::now());
+        $now = Carbon::now();
+
+        return static::where('start_time', '<=', $now)
+            ->where('end_time', '>', $now);
     }
 }

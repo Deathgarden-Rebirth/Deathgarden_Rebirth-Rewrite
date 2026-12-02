@@ -58,37 +58,38 @@ class GenerateTimedChallenges extends Command
         $log = Log::channel('challengeCreation');
 
         foreach ([Faction::Hunter, Faction::Runner] as $faction) {
-            foreach ($dailys as $time) {
-                $dailyExists = TimedChallenge::whereDate('start_time', $time)
-                    ->where('type', ChallengeType::Daily)
-                    ->where('faction', $faction)
-                    ->exists();
+            foreach ($dailys as $time)
+                $this->createIfMissing($time, $faction, ChallengeType::Daily, $log);
 
-                if(!$dailyExists) {
-                    try {
-                        $newDaily = TimedChallengeFactory::makeChallenge($time, $faction, ChallengeType::Daily);
-                        $newDaily->save();
-                    } catch (TimedChallengeFactoryException $e) {
-                        $log->error($e->getMessage());
-                    }
-                }
-            }
+            foreach ($weeklys as $time)
+                $this->createIfMissing($time, $faction, ChallengeType::Weekly, $log);
+        }
+    }
 
-            foreach ($weeklys as $time) {
-                $weeklyExists = TimedChallenge::whereDate('start_time', $time)
-                    ->where('type', ChallengeType::Weekly)
-                    ->where('faction', $faction)
-                    ->exists();
+    protected function createIfMissing(Carbon $time, Faction $faction, ChallengeType $type, $log): void
+    {
+        $exists = TimedChallenge::whereDate('start_time', $time)
+            ->where('type', $type)
+            ->where('faction', $faction)
+            ->exists();
 
-                if(!$weeklyExists) {
-                    try {
-                        $newDaily = TimedChallengeFactory::makeChallenge($time, $faction, ChallengeType::Weekly);
-                        $newDaily->save();
-                    } catch (TimedChallengeFactoryException $e) {
-                        $log->error($e->getMessage());
-                    }
-                }
-            }
+        if ($exists)
+            return;
+
+        $endTime = $type === ChallengeType::Daily ? $time->copy()->addDay() : $time->copy()->addWeek();
+
+        // Blueprints of every other challenge (any type, any faction) that is active during this one.
+        $excludedBlueprints = TimedChallenge::where('start_time', '<', $endTime)
+            ->where('end_time', '>', $time)
+            ->pluck('blueprint_path')
+            ->all();
+
+        try {
+            $challenge = TimedChallengeFactory::makeChallenge($time, $faction, $type, $excludedBlueprints);
+            $challenge->save();
+            $log->info("Created {$type->value} {$faction->value} challenge {$challenge->id}: {$challenge->blueprint_path} ({$challenge->start_time} - {$challenge->end_time})");
+        } catch (TimedChallengeFactoryException $e) {
+            $log->error($e->getMessage());
         }
     }
 }

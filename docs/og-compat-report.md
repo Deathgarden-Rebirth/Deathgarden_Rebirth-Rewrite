@@ -288,3 +288,16 @@ That settles detection: no header/host sniffing inside one process. Each contain
 - Whether OG reads any field of the login response beyond what BH reads.
 - Whether `CharacterMetadataGroupData` is really empty in OG.
 - Whether `/utils/extensions/` and `/gameDataAnalytics/eventTypes` are called at all.
+
+## 7. Phase 2 status (branch `feature/og-deathgarden`)
+
+| System | Status |
+|---|---|
+| `GAME_CLIENT` flag, OG route file, request logging, logging fallback | done |
+| OG catalog serving + `app:import-og-catalog`, OG build string (`OG_LATEST_CLIENT_VERSION`) | done; build string must be filled from the first OG log |
+| OG progression/metadata groups (`initOrGetGroups`, `updateMetadataGroup` without `reason`, `getMetadataGroup`) | done; response shapes unverified |
+| Wallet (`PROGRESSION_CURRENCY`), purchases (`currencyType` / `currencyId`), OG default inventory | done; response shapes unverified |
+| OG challenge calls (get/save/complete/reset/claim, batch) | done; reward granting open (no OG reward data) |
+| `endOfMatchBis` | done (routed to the existing handler) |
+| Per-player post-match rewards / XP / currency gain | **open**, OG call unknown, logged by the fallback |
+| Weapons/perks/powers unlock rule | **open**, waiting for your answer |

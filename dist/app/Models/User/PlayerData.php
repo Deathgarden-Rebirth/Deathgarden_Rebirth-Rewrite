@@ -2,6 +2,7 @@
 
 namespace App\Models\User;
 
+use App\Enums\Game\GameClient;
 use App\Classes\Character\CharacterItemConfig;
 use App\Enums\Game\Characters;
 use App\Enums\Game\Faction;
@@ -60,6 +61,14 @@ class PlayerData extends Model
     protected static function booted(): void
     {
         static::created(function (PlayerData $playerData) {
+            // The OG deployment has no Bloodharvest characters/items: only unlock the catalog's default items.
+            if (GameClient::isOg()) {
+                $playerData->inventory()->syncWithoutDetaching(
+                    CatalogItem::where('initial_quantity', '>', 0)->pluck('id')->all()
+                );
+                return;
+            }
+
             foreach (Runner::cases() as $runner) {
                 $playerData->characterData()->create(['character' => Characters::from($runner->value)]);
                 // Add Default items into inventory

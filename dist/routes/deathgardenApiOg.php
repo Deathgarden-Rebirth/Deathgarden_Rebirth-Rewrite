@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\Eula\EulaConsentController;
 use App\Http\Controllers\Api\Matchmaking\MatchmakingController;
 use App\Http\Controllers\Api\ModerationController;
 use App\Http\Controllers\Api\Og\OgProgressionController;
+use App\Http\Controllers\Api\Og\OgShopController;
 use App\Http\Controllers\Api\Player\ChallengeController;
 use App\Http\Controllers\Api\Player\InboxController;
 use App\Http\Controllers\Api\Player\PlayerController;
@@ -55,6 +56,10 @@ Route::prefix('v1')->group(function () {
 
         Route::post('extensions/challenges/getChallengeProgressionBatch', [ChallengeController::class, 'getProgressionBatch']);
         Route::post('extensions/challenges/getChallenges', [ChallengeController::class, 'getChallenges']);
+
+        Route::get('wallet/currencies', [OgShopController::class, 'getCurrencies']);
+        Route::post('extensions/purchase/item', [OgShopController::class, 'purchaseItem']);
+        Route::post('extensions/purchase/set', [OgShopController::class, 'purchaseSet']);
 
         Route::get('inventories', [PlayerController::class, 'getInventory']);
         Route::post('extensions/inventory/unlockSpecialItems', [PlayerController::class, 'unlockSpecialItems']);

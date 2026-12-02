@@ -95,6 +95,13 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'og_requests' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/og/requests.log'),
+            'level' => 'info',
+            'replace_placeholders' => true,
+        ],
+
         'dg_purchase_error' => [
             'driver' => 'daily',
             'path' => storage_path('logs/purchase/error.log'),

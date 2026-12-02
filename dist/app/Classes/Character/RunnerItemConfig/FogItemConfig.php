@@ -26,7 +26,7 @@ class FogItemConfig extends CharacterItemConfig
 
     protected static array $defaultEquippedBonuses = [
         '1E08AFFA485E92BAFF2C1BB85CEFB81E',
-        'D8305B60C8455B51368681BFD337525A',
+        '49E87E541C1941A49E2FC4A514E2597B',
     ];
 
     protected static array $additionalPerks = [

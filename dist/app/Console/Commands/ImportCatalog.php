@@ -110,7 +110,9 @@ class ImportCatalog extends Command
                 if($key !== 'RequiredChallengesToComplete')
                     continue;
 
-                $challengeId = Uuid::fromString($value[0]['ChallengeId']);
+                // ChallengeIds are Unreal FGuids exported by FModel ("XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"),
+                // which ramsey/uuid >= 4.10 no longer accepts in fromString(). Parse the 32 hex digits instead.
+                $challengeId = Uuid::fromHexadecimal(new Hexadecimal(str_replace('-', '', $value[0]['ChallengeId'])));
 
                 $newChallenge = Challenge::findOrNew($challengeId->toString());
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Responses\Api\Matchmaking;
 
+use App\Enums\Game\GameClient;
 use App\Enums\Game\Matchmaking\MatchmakingSide;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Models\Game\Matchmaking\Game;
@@ -49,6 +50,10 @@ class MatchData
     {
         $this->customData = new \stdClass();
         $this->props = new \stdClass();
+
+        // The category embeds the client build string, which differs for the OG client.
+        if (GameClient::isOg())
+            $this->category = 'Steam-'.config('game.og.latest_client_version');
     }
 
     public static function fromGame(Game &$game): MatchData {

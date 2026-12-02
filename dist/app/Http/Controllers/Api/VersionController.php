@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\Game\GameClient;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\TexResponse;
 use App\Models\Admin\Versioning\CurrentCatalogVersion;
@@ -35,6 +36,9 @@ class VersionController extends Controller
 
     public function getLatestClientData()
     {
+        if (GameClient::isOg())
+            return json_encode(['LatestSupportedVersion' => (string) config('game.og.latest_client_version')]);
+
         return json_encode(['LatestSupportedVersion' => 'te-18f25613-36778-ue4-374f864b']);
     }
 

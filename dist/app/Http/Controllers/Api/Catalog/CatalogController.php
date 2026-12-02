@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Catalog;
 
+use App\Enums\Game\GameClient;
 use App\Http\Controllers\Controller;
 use App\Models\Admin\Versioning\CurrentCatalogVersion;
 use App\Models\Game\CatalogItem;
@@ -15,12 +16,20 @@ class CatalogController extends Controller
 {
     const CATALOG_DROPDOWN_PAGINATION_LIMIT = 20;
 
+    /**
+     * Catalog file (on the "local" disk) for the game client this deployment serves.
+     */
+    public static function catalogPath(): string
+    {
+        return GameClient::isOg() ? config('game.og.catalog_path') : '/catalog/catalog.json';
+    }
+
     public function getCatalog(string $catalogVersion): string
     {
         if($catalogVersion !== CurrentCatalogVersion::get()?->catalogVersion)
             abort(404);
 
-        return Storage::disk('local')->get('/catalog/catalog.json');
+        return Storage::disk('local')->get(static::catalogPath());
     }
 
     public function catalogItemDropdown(Request $request)

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Auth\SteamAuthController;
 use App\Http\Controllers\Api\Eula\EulaConsentController;
 use App\Http\Controllers\Api\Matchmaking\MatchmakingController;
 use App\Http\Controllers\Api\ModerationController;
+use App\Http\Controllers\Api\Og\OgProgressionController;
 use App\Http\Controllers\Api\Player\ChallengeController;
 use App\Http\Controllers\Api\Player\InboxController;
 use App\Http\Controllers\Api\Player\PlayerController;
@@ -47,6 +48,10 @@ Route::prefix('v1')->group(function () {
         Route::post('messages/claim', [InboxController::class, 'claimMessage']);
         Route::delete('messages/list', [InboxController::class, 'deleteMultiple']);
         Route::post('messages/v2/markAs', [InboxController::class, 'markMessages']);
+
+        Route::post('extensions/progression/initOrGetGroups', [OgProgressionController::class, 'initOrGetGroups']);
+        Route::post('extensions/progression/updateMetadataGroup', [OgProgressionController::class, 'updateMetadataGroup']);
+        Route::post('extensions/progression/getMetadataGroup', [OgProgressionController::class, 'getMetadataGroup']);
 
         Route::post('extensions/challenges/getChallengeProgressionBatch', [ChallengeController::class, 'getProgressionBatch']);
         Route::post('extensions/challenges/getChallenges', [ChallengeController::class, 'getChallenges']);

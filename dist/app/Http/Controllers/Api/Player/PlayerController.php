@@ -181,6 +181,7 @@ class PlayerController extends Controller
             ...$config::getDefaultEquippedWeapons(),
             ...$config::getDefaultWeapons(),
             ...$config::getDefaultEquippedBonuses(),
+            ...$config::getDefaultCustomizations(),
         ], true);
         $inventory = $characterData->playerData->inventory();
 

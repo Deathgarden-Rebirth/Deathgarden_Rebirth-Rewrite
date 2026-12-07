@@ -30,6 +30,13 @@ abstract class CharacterItemConfig
     protected static array $defaultEquippedPowers = [];
 
     /**
+     * Cosmetics every player owns for this character without equipping them (e.g. emblems)
+     *
+     * @var array
+     */
+    protected static array $defaultCustomizations = [];
+
+    /**
      * additional perks for Runners and Equipped Powers for Hunters
      *
      * @var array
@@ -60,6 +67,11 @@ abstract class CharacterItemConfig
     public static function getDefaultEquipment(): array
     {
         return static::$defaultEquipment;
+    }
+
+    public static function getDefaultCustomizations(): array
+    {
+        return static::$defaultCustomizations;
     }
 
     public static function getDefaultEquippedBonuses(): array

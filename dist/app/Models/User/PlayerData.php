@@ -72,6 +72,7 @@ class PlayerData extends Model
                     ...$configClass::getDefaultPowers(),
                     ...$configClass::getDefaultWeapons(),
                     ...$configClass::getDefaultEquippedPerks(),
+                    ...$configClass::getDefaultCustomizations(),
                 ];
 
                 $itemIds = UuidHelper::convertFromHexToUuidCollecton($itemIds, true);
@@ -95,6 +96,7 @@ class PlayerData extends Model
                     ...$configClass::getDefaultPowers(),
                     ...$configClass::getDefaultWeapons(),
                     ...$configClass::getDefaultEquippedPerks(),
+                    ...$configClass::getDefaultCustomizations(),
                 ];
 
                 $itemIds = UuidHelper::convertFromHexToUuidCollecton($itemIds, true);

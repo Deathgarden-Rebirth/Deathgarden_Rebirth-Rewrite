@@ -25,7 +25,10 @@ class PoacherItemConfig extends CharacterItemConfig
         'D91835664F2FAD7765BCF78B18CA9082',
         'AA25DA8543EDF88C233713B438B43365',
         '9373067D4895DE2C33EFBA8711F6E1D6',
+        HunterEmblems::DEFAULT_EMBLEM,
     ];
+
+    protected static array $defaultCustomizations = HunterEmblems::OWNED;
 
     protected static array $defaultEquippedBonuses = [
         'A52CD9C272F3469A9800F1809277D03A',

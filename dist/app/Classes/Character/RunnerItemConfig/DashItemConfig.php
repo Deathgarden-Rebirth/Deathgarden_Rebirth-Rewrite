@@ -22,6 +22,8 @@ class DashItemConfig extends CharacterItemConfig
         '6A45DC544903218CEC18D4B7A27CEE51',
         '1EBB7B3043BED679F382B087C0D6DE56',
         '92CC1AC04868D1F9A99E6EA35BCDAD56',
+        // HT_DEFT_001_Logo000: No Emblem (Emblem slot, the only emblem this character can use)
+        '4845CB3F49B8AA6BF81F4991625008B7',
     ];
 
     protected static array $defaultEquippedBonuses = [

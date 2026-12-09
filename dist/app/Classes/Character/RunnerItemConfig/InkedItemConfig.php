@@ -22,6 +22,8 @@ class InkedItemConfig extends CharacterItemConfig
         'B782F75E4A250FBD58BED0AAA2F9B4B0',
         '2F282A504F9D04B0E3E8089CDAAC31FC',
         '540DB1914938D04F524DC9850A325B21',
+        // HT_DEFT_001_Logo000: No Emblem (Emblem slot, the only emblem this character can use)
+        '4845CB3F49B8AA6BF81F4991625008B7',
     ];
 
     protected static array $defaultEquippedBonuses = [

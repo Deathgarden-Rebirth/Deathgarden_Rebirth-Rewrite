@@ -22,6 +22,8 @@ class SawbonesItemConfig extends CharacterItemConfig
         '44DD11E54FF689A553D297AB4FC1A7B2',
         'E6448020488885E9F3D1FDBA8A70EBBF',
         'AD900FC94C6608A4F88E8B8A87402F0F',
+        // HT_DEFT_001_Logo000: No Emblem (Emblem slot, the only emblem this character can use)
+        '4845CB3F49B8AA6BF81F4991625008B7',
     ];
 
     // Quick Rescue and Med Relay (RN_Bonus_MedRelay) in place of Disc Defrag

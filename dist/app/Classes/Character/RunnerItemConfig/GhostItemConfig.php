@@ -22,6 +22,8 @@ class GhostItemConfig extends CharacterItemConfig
         '97F3953347EE8BE10A29D39E3C4F0D1E',
         'B3F3E6D84078F1DAE3C95AB5BFDEE945',
         'BE23A8F14E783C51E662DCADD9AA76FF',
+        // HT_DEFT_001_Logo000: No Emblem (Emblem slot, the only emblem this character can use)
+        '4845CB3F49B8AA6BF81F4991625008B7',
     ];
 
     protected static array $defaultEquippedBonuses = [

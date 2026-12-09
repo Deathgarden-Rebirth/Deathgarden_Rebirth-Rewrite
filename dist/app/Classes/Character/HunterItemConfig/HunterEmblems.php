@@ -8,13 +8,19 @@ namespace App\Classes\Character\HunterItemConfig;
  */
 final class HunterEmblems
 {
-    // HT_DEFT_001_Logo001: "Default", equipped by default
-    public const DEFAULT_EMBLEM = '409327B047F772D97FBFE8B6E1D251B3';
+    // RN_DEFT_001_Logo001: "Rookie", equipped by default
+    // (HT_DEFT_001_Logo001 "Default" was the same emblem and is retired)
+    public const DEFAULT_EMBLEM = 'FF73528348082487BD0DD1A4C2655010';
+
+    // Retired duplicates and the emblem that replaces them
+    public const RETIRED = [
+        '409327B047F772D97FBFE8B6E1D251B3' => 'FF73528348082487BD0DD1A4C2655010', // HT_DEFT_001_Logo001 Default -> Rookie
+        '6CA2318A4F1AC10A4534D0AF249276BA' => '421DF6894B77B69231C937BBE1E23087', // HT_DEFT_001_Logo002 Rebuild -> Groundbreaker
+    ];
 
     // Every other OG emblem, owned by every player
     public const OWNED = [
         '4845CB3F49B8AA6BF81F4991625008B7', // HT_DEFT_001_Logo000
-        '6CA2318A4F1AC10A4534D0AF249276BA', // HT_DEFT_001_Logo002
         '8F6127EF450E9492299542B60BCC1FE1', // HT_DEFT_001_Logo003
         '3C57824F484E59D54885B284CA8F3D57', // HT_PROG_001_Logo001
         '1C52EE43407478FB4B924DA5C288A083', // HT_PROG_001_Logo002
@@ -31,7 +37,6 @@ final class HunterEmblems
         '4C6DD230437E00624C391FBD7E2C8289', // HT_PROG_003_Logo003
         '1CF0868342FA3B537D4755B72F64EFED', // HT_PROG_003_Logo004
         '9FB8BA994636B3C2C59B3EA932DC1B65', // HT_PROG_003_Logo005
-        'FF73528348082487BD0DD1A4C2655010', // RN_DEFT_001_Logo001
         '421DF6894B77B69231C937BBE1E23087', // RN_DEFT_001_Logo002
         '1744863548122CC9B86AD493E267254B', // RN_DEFT_001_Logo003
         '8BFBDF0E4F42E12BE8B15D8B8124003C', // RN_EVNT_001_Logo001

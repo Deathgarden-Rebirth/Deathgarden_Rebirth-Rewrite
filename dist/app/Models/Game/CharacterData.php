@@ -2,6 +2,7 @@
 
 namespace App\Models\Game;
 
+use App\Classes\Character\HunterItemConfig\HunterEmblems;
 use App\Classes\Character\CharacterItemConfig;
 use App\Enums\Game\Characters;
 use App\Helper\Uuid\UuidHelper;
@@ -128,6 +129,24 @@ class CharacterData extends Model
         $equippedEquipment = $this->equipment()->allRelatedIds();
         if($equippedEquipment->count() === 0)
             $this->resetEquipment($itemConfigClass);
+        else
+            $this->replaceRetiredEmblems();
+    }
+
+    /**
+     * Swaps retired duplicate emblems (see HunterEmblems::RETIRED) for the emblem that replaces them.
+     */
+    protected function replaceRetiredEmblems(): void
+    {
+        $equipped = UuidHelper::convertFromUuidToHexCollection($this->equipment()->allRelatedIds());
+        foreach (HunterEmblems::RETIRED as $retired => $replacement) {
+            if (!$equipped->contains(fn ($hexId) => strtoupper($hexId) === $retired))
+                continue;
+
+            $this->equipment()->detach(UuidHelper::convertFromHexToUuidCollecton([$retired]));
+            if (!$equipped->contains(fn ($hexId) => strtoupper($hexId) === $replacement))
+                $this->equipment()->attach(UuidHelper::convertFromHexToUuidCollecton([$replacement]));
+        }
     }
 
     protected function resetEquippedPerks(string|CharacterItemConfig $itemConfigClass): void

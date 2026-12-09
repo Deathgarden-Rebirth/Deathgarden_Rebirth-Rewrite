@@ -22,6 +22,8 @@ class FogItemConfig extends CharacterItemConfig
         '642E3BFA4F89698DD59E64AC133E266B',
         '74C21FF949E644AF2231CDB796E9386E',
         '0743E9B44190283D81A76480701EB07E',
+        // HT_DEFT_001_Logo000: No Emblem (Emblem slot, the only emblem this character can use)
+        '4845CB3F49B8AA6BF81F4991625008B7',
     ];
 
     protected static array $defaultEquippedBonuses = [

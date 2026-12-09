@@ -5,7 +5,7 @@ namespace App\Classes\Character\HunterItemConfig;
 use App\Classes\Character\CharacterItemConfig;
 
 /**
- * The Bounty Hunter (prototype): OG "Swift Hunt" outfit on the Inquisitor rig, Inquisitor perks, Auto Sniper / Assault Rifle / Bolt Action Sniper,
+ * The Bounty Hunter (prototype): OG "Swift Hunt" outfit on the Inquisitor rig, Inquisitor perks, Auto Sniper / Assault Rifle / Bolt Action Sniper / Rattler,
  * I See You + Supercharge + Reveal Shock, Fast Reload + Target Lock passives.
  */
 class BountyHunterItemConfig extends CharacterItemConfig
@@ -18,10 +18,10 @@ class BountyHunterItemConfig extends CharacterItemConfig
         '5998C1C548AB7BDA80C87295F2764C5D',
     ];
 
-    // HT_AutoSniper_001, HT_AssaultRifle_001
+    // HT_AutoSniper_001, HT_LeverRifle_001 ('Rattler', replaces Snake Bite in the default loadout)
     protected static array $defaultEquippedWeapons = [
         '1B51D59C47F565A20E743BA187B83642',
-        '50D3005B437066E4C4D99F9397CF1B0B',
+        '91490753AB4CC42D6A4609AB1571090C',
     ];
 
     // Swift Hunt (OG Deathgarden outfit) lower body/upper body/head, HT_STALKER_SRA_Prog001a, HT_INQUISITOR_ARD_Prog001,
@@ -115,7 +115,7 @@ class BountyHunterItemConfig extends CharacterItemConfig
         'F3E8289F426A68B3C2AD9D9404FDB8BF',
     ];
 
-    // HT_AutoSniper_001-010, HT_AssaultRifle_001-010, HT_BASniper_001
+    // HT_AutoSniper_001-010, HT_AssaultRifle_001-010, HT_BASniper_001, HT_LeverRifle_001
     protected static array $additionalWeapons = [
         '1B51D59C47F565A20E743BA187B83642',
         '1945D4B24A31EB6C6CA508A4CDFBB44F',
@@ -138,6 +138,7 @@ class BountyHunterItemConfig extends CharacterItemConfig
         'C84FCD1A4E518AC0C520A89F25870D83',
         '46B5D90B466F5CB8D13035BEEB11774D',
         'F69EC9CF60CEB88BC3BDECE20DA9ADAB',
+        '91490753AB4CC42D6A4609AB1571090C',
     ];
 
     protected static array $additionalPowers = [];

@@ -151,9 +151,13 @@ class RunnerCharacterItemConfig extends CharacterItemConfig
         '015A52009A685C082B0FFEF98A4CF94B',
     ];
 
-    // Slow Bolt, RN_Weapon_StaminaBuff_001
+    // Slow Bolt, RN_Weapon_StaminaBuff_001 (Power Up), and the OG bolts Blind, Degenerate, Reveal, Stun (RN_Weapon_*_T3)
     protected static array $additionalWeapons = [
         'FB451C6548B09083C206BDA0287EDAE0',
         '318284880C6BC565DBE56D8944D9290D',
+        '034E7E491F4CAB9EB7DC1EB685E49907', // RN_Weapon_Blind_T3
+        '980AF83AFF47B9089DF28091979FE589', // RN_Weapon_Degenerate_T3
+        '46B80945394773BBD4D49C85D6AF1B5E', // RN_Weapon_Reveal_T3
+        '6A2E6DEA824698D7AE806B89D0C398A5', // RN_Weapon_Stun_T3
     ];
 }

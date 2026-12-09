@@ -36,8 +36,6 @@ class RunnerCharacterItemConfig extends CharacterItemConfig
     // OG Deathgarden emblems for the Emblem slot, owned by every player (Rookie comes with the default equipment)
     protected static array $defaultCustomizations = [
         '4845CB3F49B8AA6BF81F4991625008B7', // HT_DEFT_001_Logo000
-        '409327B047F772D97FBFE8B6E1D251B3', // HT_DEFT_001_Logo001
-        '6CA2318A4F1AC10A4534D0AF249276BA', // HT_DEFT_001_Logo002
         '8F6127EF450E9492299542B60BCC1FE1', // HT_DEFT_001_Logo003
         '3C57824F484E59D54885B284CA8F3D57', // HT_PROG_001_Logo001
         '1C52EE43407478FB4B924DA5C288A083', // HT_PROG_001_Logo002

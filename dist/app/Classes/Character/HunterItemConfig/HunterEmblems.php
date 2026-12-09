@@ -56,4 +56,19 @@ final class HunterEmblems
         '89770D3445B8879E5F55179BBBB7F65C', // RN_PROG_003_Logo004
         '1CA25CAC488F02551AD456A23C1FAD2F', // RN_PROG_003_Logo005
     ];
+
+    /**
+     * Every OG emblem id (hex, upper case), Runner and Hunter emblems alike.
+     *
+     * @return string[]
+     */
+    public static function all(): array
+    {
+        return [self::DEFAULT_EMBLEM, ...self::OWNED];
+    }
+
+    public static function isEmblem(string $hexId): bool
+    {
+        return in_array(strtoupper($hexId), self::all(), true);
+    }
 }

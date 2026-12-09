@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Player;
 
+use App\Classes\Character\HunterItemConfig\HunterEmblems;
 use App\Enums\Game\Faction;
 use App\Enums\Game\Hunter;
 use App\Enums\Game\ItemGroupType;
@@ -13,6 +14,7 @@ use App\Http\Requests\Api\Player\InitOrGetGroupsRequest;
 use App\Http\Requests\Api\Player\UpdateMetadataGroupRequest;
 use App\Http\Responses\Api\Player\InitOrGetGroupsResponse;
 use App\Http\Responses\Api\Player\UpdateMetadataResponse;
+use App\Models\Game\CharacterData;
 use App\Models\Game\PickedChallenge;
 use App\Models\User\User;
 use Illuminate\Support\Facades\Auth;
@@ -131,7 +133,8 @@ class MetadataController extends Controller
 
         $characterData = $user->playerData()->characterDataForCharacter($request->group->getCharacter());
 
-        $convertedIds = UuidHelper::convertFromHexToUuidCollecton($request->metadata['equipment'], true);
+        $equipment = $this->keepEquippedEmblem($characterData, $request->metadata['equipment']);
+        $convertedIds = UuidHelper::convertFromHexToUuidCollecton($equipment, true);
         $characterData->equipment()->sync($convertedIds);
 
         $convertedIds = UuidHelper::convertFromHexToUuidCollecton($request->metadata['equippedPerks'], true);
@@ -193,6 +196,39 @@ class MetadataController extends Controller
         );
 
         return json_encode($response);
+    }
+
+    /**
+     * The client only sends back the equipment it has a loadout slot type for (head, upper body, lower body,
+     * vambrace/weapon skin). The emblem has no slot type there, so it is missing from every equipment update.
+     * Syncing that list as is would unequip the emblem, so the emblem that is equipped now is kept
+     * (or the character's default emblem if none is equipped) unless the update itself contains an emblem.
+     *
+     * @param CharacterData $characterData
+     * @param string[] $equipment hex ids sent by the client
+     * @return string[] hex ids to store
+     */
+    private function keepEquippedEmblem(CharacterData $characterData, array $equipment): array
+    {
+        foreach ($equipment as $hexId) {
+            if (HunterEmblems::isEmblem($hexId))
+                return $equipment;
+        }
+
+        $equippedEmblems = UuidHelper::convertFromUuidToHexCollection($characterData->equipment()->allRelatedIds())
+            ->filter(fn ($hexId) => HunterEmblems::isEmblem($hexId))
+            ->values()
+            ->toArray();
+
+        if (count($equippedEmblems) === 0) {
+            $characterConfig = $characterData->character->getCharacter()->getItemConfigClass();
+            $equippedEmblems = array_values(array_filter(
+                $characterConfig::getDefaultEquipment(),
+                fn ($hexId) => HunterEmblems::isEmblem($hexId)
+            ));
+        }
+
+        return [...$equipment, ...$equippedEmblems];
     }
 
     private function handleUpdatePlayerMetadata(UpdateMetadataGroupRequest &$request): string|bool

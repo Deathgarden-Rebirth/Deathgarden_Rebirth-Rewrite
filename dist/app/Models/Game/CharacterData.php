@@ -129,8 +129,10 @@ class CharacterData extends Model
         $equippedEquipment = $this->equipment()->allRelatedIds();
         if($equippedEquipment->count() === 0)
             $this->resetEquipment($itemConfigClass);
-        else
+        else {
             $this->replaceRetiredEmblems();
+            $this->ensureEmblemEquipped($itemConfigClass);
+        }
     }
 
     /**
@@ -147,6 +149,27 @@ class CharacterData extends Model
             if (!$equipped->contains(fn ($hexId) => strtoupper($hexId) === $replacement))
                 $this->equipment()->attach(UuidHelper::convertFromHexToUuidCollecton([$replacement]));
         }
+    }
+
+    /**
+     * Equips the character's default emblem when no emblem is equipped, e.g. after an older equipment update
+     * from the client that did not contain the emblem.
+     */
+    protected function ensureEmblemEquipped(string|CharacterItemConfig $itemConfigClass): void
+    {
+        $equipped = UuidHelper::convertFromUuidToHexCollection($this->equipment()->allRelatedIds());
+        if($equipped->contains(fn ($hexId) => HunterEmblems::isEmblem($hexId)))
+            return;
+
+        $defaultEmblems = array_values(array_filter(
+            $itemConfigClass::getDefaultEquipment(),
+            fn ($hexId) => HunterEmblems::isEmblem($hexId)
+        ));
+
+        if(count($defaultEmblems) === 0)
+            return;
+
+        $this->equipment()->attach(UuidHelper::convertFromHexToUuidCollecton($defaultEmblems));
     }
 
     protected function resetEquippedPerks(string|CharacterItemConfig $itemConfigClass): void

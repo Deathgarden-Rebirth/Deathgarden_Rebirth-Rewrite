@@ -4,6 +4,8 @@
     $experienceMultipliers = \App\Models\Admin\ExperienceMultipliers::get();
     $currencyMultipliers = \App\Models\Admin\CurrencyMultipliers::get();
     $matchmakingSettings = \App\Models\Admin\MatchmakingSettings::get();
+    $bonusSchedule = \App\Models\Admin\MatchBonusSchedule::get();
+    $bonusEnd = $bonusSchedule->endsAt === null ? null : \Carbon\Carbon::createFromTimestamp($bonusSchedule->endsAt, config('app.timezone'));
 @endphp
 
 <x-layouts.admin>
@@ -190,6 +192,47 @@
                 <x-inputs.button class="save mt-2">
                     Save
                 </x-inputs.button>
+            </form>
+            <form action="{{ route('match-configuration.save.bonus-schedule') }}" method="post" class="mt-8 [&>div]:m-2">
+                @csrf
+                <span class="headline mb-2">
+                    Bonus End Time
+                </span>
+
+                <p class="text-slate-300 text-sm m-2">
+                    The experience and currency multipliers above apply to matches started before this time; after it every multiplier counts as 1.
+                    The game's matchmaking screen shows the active bonuses with a countdown. Times are in {{ config('app.timezone') }}
+                    (now {{ now()->format('Y-m-d H:i') }}).
+                    <br>
+                    @if($bonusEnd === null)
+                        No end time: the multipliers apply until they are changed.
+                    @elseif($bonusSchedule->appliesAt())
+                        Bonus active until {{ $bonusEnd->format('Y-m-d H:i') }} ({{ $bonusEnd->diffForHumans() }}).
+                    @else
+                        Bonus ended {{ $bonusEnd->format('Y-m-d H:i') }}: the multipliers are not applied.
+                    @endif
+                </p>
+
+                <div>
+                    <label for="bonusEndsAt">
+                        Ends at
+                    </label>
+
+                    <x-inputs.date
+                            type="datetime-local"
+                            id="bonusEndsAt"
+                            name="bonusEndsAt"
+                            value="{{ $bonusEnd?->format('Y-m-d\\TH:i') }}"
+                    />
+                </div>
+                <div class="!justify-start gap-2">
+                    <x-inputs.button class="save mt-2">
+                        Save
+                    </x-inputs.button>
+                    <x-inputs.button class="save mt-2" name="clearBonusEnd" value="1" formnovalidate>
+                        Remove end time
+                    </x-inputs.button>
+                </div>
             </form>
             <form action="{{ route('match-configuration.save.matchmaking') }}" method="post" class="mt-8 [&>div]:m-2">
                 @csrf

@@ -17,6 +17,7 @@ use App\Http\Responses\Api\Matchmaking\QueueResponse;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
 use App\Models\Admin\CurrencyMultipliers;
+use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\MatchmakingSettings;
 use App\Models\Admin\Versioning\CurrentGameVersion;
 use App\Models\Game\Matchmaking\Game;
@@ -219,7 +220,7 @@ class MatchmakingController extends Controller
 
                 foreach ($request->experienceEvents as $experienceEvent) {
                     // Multiply the amount by the Multiplier of the type
-                    $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier());
+                    $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier($game->created_at));
                 }
 
                 $characterData->addExperience($experienceSum);
@@ -231,17 +232,18 @@ class MatchmakingController extends Controller
                 $gainedCurrencyB = 0;
                 $gainedCurrencyC = 0;
                 $currencyMultipliers = CurrencyMultipliers::get();
+                $bonusApplies = MatchBonusSchedule::get()->appliesAt($game->created_at);
 
                 foreach ($request->earnedCurrencies as $earnedCurrency) {
                     switch ($earnedCurrency['currencyName']) {
                         case 'CurrencyA':
-                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * $currencyMultipliers->currencyA);
+                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * ($bonusApplies ? $currencyMultipliers->currencyA : 1));
                             break;
                         case 'CurrencyB':
-                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * $currencyMultipliers->currencyB);
+                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * ($bonusApplies ? $currencyMultipliers->currencyB : 1));
                             break;
                         case 'CurrencyC':
-                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * $currencyMultipliers->currencyC);
+                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * ($bonusApplies ? $currencyMultipliers->currencyC : 1));
                     }
                 }
 

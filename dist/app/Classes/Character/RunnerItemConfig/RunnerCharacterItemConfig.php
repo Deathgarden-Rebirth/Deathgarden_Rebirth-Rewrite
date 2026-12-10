@@ -151,9 +151,28 @@ class RunnerCharacterItemConfig extends CharacterItemConfig
         '015A52009A685C082B0FFEF98A4CF94B',
     ];
 
-    // Slow Bolt, RN_Weapon_StaminaBuff_001
+    // Slow Bolt levels 1-9 (RN_Weapon_SpeedDebuff_001..009) and level 10 (RN_Weapon_SpeedDebuff_T3),
+    // Power Up levels 1-9 (RN_Weapon_StaminaBuff_Lv01..Lv09) and level 10 (RN_Weapon_StaminaBuff_001)
     protected static array $additionalWeapons = [
-        'FB451C6548B09083C206BDA0287EDAE0',
-        '318284880C6BC565DBE56D8944D9290D',
+        '99CA434C474C0E5D0CAADEA48A263FFA', // RN_Weapon_SpeedDebuff_001
+        '41BD8DD8DE4A72280B603196E06CC14A', // RN_Weapon_SpeedDebuff_002
+        '0CEDEBEF8F4AC6F77D87CDBED1FAF14E', // RN_Weapon_SpeedDebuff_003
+        'E8DB6DB08847789D4FD24D9072E8FC1C', // RN_Weapon_SpeedDebuff_004
+        'DDE756B9CC4BFC7FBF983EA033BBEA98', // RN_Weapon_SpeedDebuff_005
+        '4D9B7F8BE54D1BE089CD008FC31DC74E', // RN_Weapon_SpeedDebuff_006
+        'AEBFD51488430C044C721390F51FD948', // RN_Weapon_SpeedDebuff_007
+        '2B81D4EED047D6FE2856CDA4C501EF41', // RN_Weapon_SpeedDebuff_008
+        '2B91F4348247DBF10122A680011B8A4B', // RN_Weapon_SpeedDebuff_009
+        'FB451C6548B09083C206BDA0287EDAE0', // RN_Weapon_SpeedDebuff_T3
+        '96F8B03B1D40D60E0D16EB91ECE481A5', // RN_Weapon_StaminaBuff_Lv01
+        '9449E42FC44BB727691ECB89FE626577', // RN_Weapon_StaminaBuff_Lv02
+        '3D78BDC05141E276B9A1D999A23DD1EF', // RN_Weapon_StaminaBuff_Lv03
+        '5A175D7A2A47005646AFDE801042F4D0', // RN_Weapon_StaminaBuff_Lv04
+        'DAF621667A47E675C0D63B8914D2A6E8', // RN_Weapon_StaminaBuff_Lv05
+        '9312926B8648871AE42FAEBA39C62493', // RN_Weapon_StaminaBuff_Lv06
+        'E84813D95D47590A655405B9B22DB1C5', // RN_Weapon_StaminaBuff_Lv07
+        '1888DBC334472E2BA3A7B599907E039A', // RN_Weapon_StaminaBuff_Lv08
+        '0788687B3B41757056A703ADF11429F7', // RN_Weapon_StaminaBuff_Lv09
+        '318284880C6BC565DBE56D8944D9290D', // RN_Weapon_StaminaBuff_001
     ];
 }

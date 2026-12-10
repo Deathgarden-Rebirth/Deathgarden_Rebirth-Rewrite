@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Auth;
 
 use App\APIClients\SteamAPIClient\ISteamUser\GetPlayerSummaries\GetPlayerSummariesRequest;
 use App\APIClients\SteamAPIClient\ISteamUserAuth\AuthenticateTicket\AuthenticateTicketRequest;
+use App\Http\Controllers\Api\Messages\NewsController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Auth\SteamLoginRequest;
 use App\Http\Responses\Api\Auth\SteamLoginResponse;
@@ -39,6 +40,9 @@ class SteamAuthController extends Controller
 
 
         Auth::login($foundUser);
+
+        // A new game session shows all active pop-up news again.
+        $request->session()->forget(NewsController::SHOWN_POPUP_NEWS_SESSION_KEY);
 
         $this->fillSteamData($foundUser);
 

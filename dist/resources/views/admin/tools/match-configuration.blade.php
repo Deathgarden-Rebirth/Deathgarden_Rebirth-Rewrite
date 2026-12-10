@@ -1,11 +1,14 @@
 @php
     use App\Enums\Game\ExperienceEventType;
 
+    // Reset the multipliers first if the bonus end time has passed, so the page shows what applies now
+    \App\Models\Admin\MatchBonusSchedule::expireIfDue();
     $experienceMultipliers = \App\Models\Admin\ExperienceMultipliers::get();
     $currencyMultipliers = \App\Models\Admin\CurrencyMultipliers::get();
     $matchmakingSettings = \App\Models\Admin\MatchmakingSettings::get();
     $bonusSchedule = \App\Models\Admin\MatchBonusSchedule::get();
     $bonusEnd = $bonusSchedule->endsAt === null ? null : \Carbon\Carbon::createFromTimestamp($bonusSchedule->endsAt, config('app.timezone'));
+    $lastBonusEnd = $bonusSchedule->expiredEndsAt === null ? null : \Carbon\Carbon::createFromTimestamp($bonusSchedule->expiredEndsAt, config('app.timezone'));
 @endphp
 
 <x-layouts.admin>
@@ -200,16 +203,18 @@
                 </span>
 
                 <p class="text-slate-300 text-sm m-2">
-                    The experience and currency multipliers above apply to matches started before this time; after it every multiplier counts as 1.
-                    The game's matchmaking screen shows the active bonuses with a countdown. Times are in {{ config('app.timezone') }}
-                    (now {{ now()->format('Y-m-d H:i') }}).
+                    When this time is reached, every experience and currency multiplier above is reset to 1 and the end time is cleared.
+                    Matches that started before it still get the bonus. The game's matchmaking screen shows the active bonuses with a countdown.
+                    Times are in {{ config('app.timezone') }} (now {{ now()->format('Y-m-d H:i') }}).
                     <br>
                     @if($bonusEnd === null)
-                        No end time: the multipliers apply until they are changed.
-                    @elseif($bonusSchedule->appliesAt())
-                        Bonus active until {{ $bonusEnd->format('Y-m-d H:i') }} ({{ $bonusEnd->diffForHumans() }}).
+                        No end time: the multipliers stay until they are changed.
                     @else
-                        Bonus ended {{ $bonusEnd->format('Y-m-d H:i') }}: the multipliers are not applied.
+                        Multipliers reset to 1 at {{ $bonusEnd->format('Y-m-d H:i') }} ({{ $bonusEnd->diffForHumans() }}).
+                    @endif
+                    @if($lastBonusEnd !== null)
+                        <br>
+                        Last bonus ended {{ $lastBonusEnd->format('Y-m-d H:i') }}.
                     @endif
                 </p>
 

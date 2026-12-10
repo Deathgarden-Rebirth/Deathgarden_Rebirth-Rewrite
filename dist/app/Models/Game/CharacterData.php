@@ -222,15 +222,45 @@ class CharacterData extends Model
      */
     protected function ensurePowerLevelsOwned(string|CharacterItemConfig $itemConfigClass): void
     {
+        static::grantPowerLevels($this->playerData, [$itemConfigClass]);
+    }
+
+    /**
+     * Adds every level of the power chains in MAX_POWER_LEVEL that the given characters can use to the inventory.
+     * Levels missing from the catalog table are skipped and logged, so one missing item does not block the rest.
+     * Called from the inventory request too, because the client reads the inventory before the metadata groups.
+     *
+     * @param array<class-string<CharacterItemConfig>>|null $itemConfigClasses null: all characters
+     */
+    public static function grantPowerLevels(PlayerData $playerData, ?array $itemConfigClasses = null): void
+    {
+        if ($itemConfigClasses === null)
+            $itemConfigClasses = array_map(fn (Characters $c) => $c->getCharacter()->getItemConfigClass(), Characters::cases());
+
         $chainIds = array_unique([...array_keys(static::MAX_POWER_LEVEL), ...array_values(static::MAX_POWER_LEVEL)]);
-        $ids = array_values(array_intersect(array_map('strtoupper', $itemConfigClass::getDefaultWeapons()), $chainIds));
+        $ids = [];
+        foreach ($itemConfigClasses as $configClass)
+            $ids = [...$ids, ...array_intersect(array_map('strtoupper', $configClass::getDefaultWeapons()), $chainIds)];
+        $ids = array_values(array_unique($ids));
         if (count($ids) === 0)
             return;
 
+        $uuids = UuidHelper::convertFromHexToUuidCollecton($ids, true);
         try {
-            $this->playerData->inventory()->syncWithoutDetaching(UuidHelper::convertFromHexToUuidCollecton($ids, true));
+            $owned = $playerData->inventory()->allRelatedIds()->map(fn ($id) => strtolower((string)$id));
+            $missing = $uuids->filter(fn ($id) => !$owned->contains(strtolower($id)))->values();
+            if ($missing->isEmpty())
+                return;
+
+            $existing = CatalogItem::whereIn('id', $missing)->pluck('id')->map(fn ($id) => strtolower((string)$id));
+            $notInCatalog = $missing->filter(fn ($id) => !$existing->contains(strtolower($id)));
+            if ($notInCatalog->isNotEmpty())
+                Log::channel('single')->warning('Power levels missing from the catalog table: ' . UuidHelper::convertFromUuidToHexCollection($notInCatalog)->implode(', '));
+
+            if ($existing->isNotEmpty())
+                $playerData->inventory()->syncWithoutDetaching($existing->all());
         } catch (\Illuminate\Database\QueryException $e) {
-            \Log::channel('single')->error($e->getMessage());
+            Log::channel('single')->error($e->getMessage());
         }
     }
 

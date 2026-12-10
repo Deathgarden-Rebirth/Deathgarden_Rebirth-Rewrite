@@ -8,7 +8,6 @@ use App\Http\Controllers\Controller;
 use App\Enums\Game\ExperienceEventType;
 use App\Http\Responses\Api\Statistics\MatchBonusesResponse;
 use App\Http\Responses\Api\Statistics\OnlinePlayersResponse;
-use App\Models\Admin\CurrencyMultipliers;
 use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\LauncherMessage;
 use App\Models\Admin\LauncherRelease;
@@ -45,19 +44,20 @@ class StatisticsController extends Controller
     /**
      * XP and currency multipliers that apply to a match started now, for the game's matchmaking screen.
      * The multiplier models are cached already, so this is computed on every request (endsIn stays exact).
+     * endsIn/endsAt describe the configured end time, when the multipliers are reset to 1.
      */
     public function getMatchBonuses()
     {
+        // Resets the multipliers first when the end time has passed
+        MatchBonusSchedule::expireIfDue();
         $schedule = MatchBonusSchedule::get();
-        $applies = $schedule->appliesAt();
-        $currency = CurrencyMultipliers::get();
-        $value = fn (float $multiplier): float => $applies ? $multiplier : 1.0;
-        $xp = fn (ExperienceEventType $type): float => $value(ExperienceEventType::getConfiguredMultiplier($type));
+        $currency = fn (string $field): float => MatchBonusSchedule::currencyMultiplier($field);
+        $xp = fn (ExperienceEventType $type): float => MatchBonusSchedule::experienceMultiplier($type);
 
         $values = [
-            'iron' => $value($currency->currencyA),
-            'bloodCells' => $value($currency->currencyB),
-            'inkCells' => $value($currency->currencyC),
+            'iron' => $currency('currencyA'),
+            'bloodCells' => $currency('currencyB'),
+            'inkCells' => $currency('currencyC'),
             'xpConstructDefeats' => $xp(ExperienceEventType::ConstructDefeats),
             'xpDowning' => $xp(ExperienceEventType::Downing),
             'xpDrones' => $xp(ExperienceEventType::Drones),

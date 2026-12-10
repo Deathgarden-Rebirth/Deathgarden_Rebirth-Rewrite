@@ -42,7 +42,7 @@ class SteamAuthController extends Controller
         Auth::login($foundUser);
 
         // A new game session shows all active pop-up news again.
-        $request->session()->forget(NewsController::SHOWN_POPUP_NEWS_SESSION_KEY);
+        NewsController::forgetShownPopUpNews($foundUser->id);
 
         $this->fillSteamData($foundUser);
 

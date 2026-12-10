@@ -12,6 +12,10 @@ class MatchBonusesResponse
     public function __construct(
         /** true when at least one multiplier is not 1 */
         public bool $active,
+        /** true when at least one currency multiplier is not 1 */
+        public bool $currencyActive,
+        /** true when at least one experience multiplier is not 1 */
+        public bool $xpActive,
         /** seconds until the bonus ends, -1 when it has no end time */
         public int $endsIn,
         /** ISO 8601 end time, null when it has no end time */

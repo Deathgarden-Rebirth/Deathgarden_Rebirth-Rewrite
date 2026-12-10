@@ -68,11 +68,16 @@ class StatisticsController extends Controller
             'xpResources' => $xp(ExperienceEventType::Resources),
             'xpTeamActions' => $xp(ExperienceEventType::TeamActions),
         ];
-        $active = collect($values)->contains(fn (float $v) => abs($v - 1.0) > 0.0001);
+        $isBonus = fn (float $v): bool => abs($v - 1.0) > 0.0001;
+        $currencyActive = collect($values)->only(['iron', 'bloodCells', 'inkCells'])->contains($isBonus);
+        $xpActive = collect($values)->except(['iron', 'bloodCells', 'inkCells'])->contains($isBonus);
+        $active = $currencyActive || $xpActive;
         $hasEnd = $active && $schedule->endsAt !== null;
 
         return Response::json(new MatchBonusesResponse(...[
             'active' => $active,
+            'currencyActive' => $currencyActive,
+            'xpActive' => $xpActive,
             'endsIn' => $hasEnd ? max(0, $schedule->endsAt - now()->getTimestamp()) : -1,
             'endsAt' => $hasEnd ? now()->setTimestamp($schedule->endsAt)->toIso8601String() : null,
             ...$values,

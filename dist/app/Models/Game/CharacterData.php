@@ -114,6 +114,8 @@ class CharacterData extends Model
                 $this->resetEquippedPerks($itemConfigClass);
         }
 
+        $this->ensurePowerLevelsOwned($itemConfigClass);
+
         $equippedWeapons = UuidHelper::convertFromUuidToHexCollection($this->equippedWeapons()->allRelatedIds());
 
         if($equippedWeapons->count() > ($this->character->isHunter() ? CharacterItemConfig::HUNTER_EQUIPPED_WEAPON_COUNT : CharacterItemConfig::RUNNER_EQUIPPED_WEAPON_COUNT))
@@ -153,6 +155,24 @@ class CharacterData extends Model
         'D1A8EC86724386B7CCF215988FF3066C' => '980AF83AFF47B9089DF28091979FE589',
         '2B8FD6AF404948C1E5E8B9A114A0549F' => '980AF83AFF47B9089DF28091979FE589',
     ];
+
+    /**
+     * The menu shows a power's level as the highest level the player owns along the chain, so every level
+     * of the chains above must be in the inventory (accounts created before a chain was added miss them).
+     */
+    protected function ensurePowerLevelsOwned(string|CharacterItemConfig $itemConfigClass): void
+    {
+        $chainIds = array_unique([...array_keys(static::MAX_POWER_LEVEL), ...array_values(static::MAX_POWER_LEVEL)]);
+        $ids = array_values(array_intersect(array_map('strtoupper', $itemConfigClass::getDefaultWeapons()), $chainIds));
+        if (count($ids) === 0)
+            return;
+
+        try {
+            $this->playerData->inventory()->syncWithoutDetaching(UuidHelper::convertFromHexToUuidCollecton($ids, true));
+        } catch (\Illuminate\Database\QueryException $e) {
+            \Log::channel('single')->error($e->getMessage());
+        }
+    }
 
     protected function equipMaxPowerLevel(): void
     {

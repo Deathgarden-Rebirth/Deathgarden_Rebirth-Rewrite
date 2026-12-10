@@ -22,7 +22,6 @@ use App\Http\Responses\Api\Player\ProgressionGroup;
 use App\Http\Responses\Api\Player\Purchase\WalletEntry;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
-use App\Models\Admin\CurrencyMultipliers;
 use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\MatchmakingSettings;
 use App\Models\Admin\Versioning\CurrentGameVersion;
@@ -262,19 +261,17 @@ class MatchmakingController extends Controller
                 $gainedCurrencyA = 0;
                 $gainedCurrencyB = 0;
                 $gainedCurrencyC = 0;
-                $currencyMultipliers = CurrencyMultipliers::get();
-                $bonusApplies = MatchBonusSchedule::get()->appliesAt($game->created_at);
 
                 foreach ($request->earnedCurrencies as $earnedCurrency) {
                     switch ($earnedCurrency['currencyName']) {
                         case 'CurrencyA':
-                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * ($bonusApplies ? $currencyMultipliers->currencyA : 1));
+                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyA', $game->created_at));
                             break;
                         case 'CurrencyB':
-                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * ($bonusApplies ? $currencyMultipliers->currencyB : 1));
+                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyB', $game->created_at));
                             break;
                         case 'CurrencyC':
-                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * ($bonusApplies ? $currencyMultipliers->currencyC : 1));
+                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyC', $game->created_at));
                     }
                 }
 

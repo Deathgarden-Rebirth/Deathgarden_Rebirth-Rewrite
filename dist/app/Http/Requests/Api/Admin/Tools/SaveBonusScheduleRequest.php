@@ -12,10 +12,15 @@ class SaveBonusScheduleRequest extends FormRequest
      */
     public ?int $endsAt = null;
 
+    public function messages(): array
+    {
+        return ['bonusEndsAt.after' => 'The bonus end time must be in the future.'];
+    }
+
     public function rules(): array
     {
         return [
-            'bonusEndsAt' => ['nullable', 'date', 'required_without:clearBonusEnd'],
+            'bonusEndsAt' => ['exclude_with:clearBonusEnd', 'nullable', 'date', 'after:now', 'required_without:clearBonusEnd'],
             'clearBonusEnd' => ['nullable'],
         ];
     }

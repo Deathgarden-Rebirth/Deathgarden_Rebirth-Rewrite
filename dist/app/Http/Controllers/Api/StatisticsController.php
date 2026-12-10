@@ -5,7 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Enums\Game\Matchmaking\MatchmakingSide;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Http\Controllers\Controller;
+use App\Enums\Game\ExperienceEventType;
+use App\Http\Responses\Api\Statistics\MatchBonusesResponse;
 use App\Http\Responses\Api\Statistics\OnlinePlayersResponse;
+use App\Models\Admin\CurrencyMultipliers;
+use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\LauncherMessage;
 use App\Models\Admin\LauncherRelease;
 use App\Models\Game\Matchmaking\QueuedPlayer;
@@ -36,6 +40,43 @@ class StatisticsController extends Controller
         });
 
         return Response::json(new OnlinePlayersResponse(...$counts));
+    }
+
+    /**
+     * XP and currency multipliers that apply to a match started now, for the game's matchmaking screen.
+     * The multiplier models are cached already, so this is computed on every request (endsIn stays exact).
+     */
+    public function getMatchBonuses()
+    {
+        $schedule = MatchBonusSchedule::get();
+        $applies = $schedule->appliesAt();
+        $currency = CurrencyMultipliers::get();
+        $value = fn (float $multiplier): float => $applies ? $multiplier : 1.0;
+        $xp = fn (ExperienceEventType $type): float => $value(ExperienceEventType::getConfiguredMultiplier($type));
+
+        $values = [
+            'iron' => $value($currency->currencyA),
+            'bloodCells' => $value($currency->currencyB),
+            'inkCells' => $value($currency->currencyC),
+            'xpConstructDefeats' => $xp(ExperienceEventType::ConstructDefeats),
+            'xpDowning' => $xp(ExperienceEventType::Downing),
+            'xpDrones' => $xp(ExperienceEventType::Drones),
+            'xpExecution' => $xp(ExperienceEventType::Execution),
+            'xpGardenFinale' => $xp(ExperienceEventType::GardenFinale),
+            'xpHacking' => $xp(ExperienceEventType::Hacking),
+            'xpHunterClose' => $xp(ExperienceEventType::HunterClose),
+            'xpResources' => $xp(ExperienceEventType::Resources),
+            'xpTeamActions' => $xp(ExperienceEventType::TeamActions),
+        ];
+        $active = collect($values)->contains(fn (float $v) => abs($v - 1.0) > 0.0001);
+        $hasEnd = $active && $schedule->endsAt !== null;
+
+        return Response::json(new MatchBonusesResponse(...[
+            'active' => $active,
+            'endsIn' => $hasEnd ? max(0, $schedule->endsAt - now()->getTimestamp()) : -1,
+            'endsAt' => $hasEnd ? now()->setTimestamp($schedule->endsAt)->toIso8601String() : null,
+            ...$values,
+        ]));
     }
 
     /**

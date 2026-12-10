@@ -124,6 +124,8 @@ class CharacterData extends Model
 
             if($hasUnAllowedWeapons)
                 $this->resetEquippedWeapons($itemConfigClass);
+            else
+                $this->equipMaxPowerLevel();
         }
 
         $equippedEquipment = $this->equipment()->allRelatedIds();
@@ -132,6 +134,39 @@ class CharacterData extends Model
         else {
             $this->replaceRetiredEmblems();
             $this->ensureEmblemEquipped($itemConfigClass);
+        }
+    }
+
+    /**
+     * Powers whose lower levels only exist so the menu can count the level (all levels are owned).
+     * An equipped lower level is swapped for the top level.
+     */
+    protected const MAX_POWER_LEVEL = [
+        // Degenerate bolt 001-009 -> RN_Weapon_Degenerate_T3 (level 10)
+        'A0E5A056894C53526FC85FB4CA020600' => '980AF83AFF47B9089DF28091979FE589',
+        'B0AC496AB94370D74927E08A1441D526' => '980AF83AFF47B9089DF28091979FE589',
+        'E6F28061D84389202681D8A683772B36' => '980AF83AFF47B9089DF28091979FE589',
+        '2789087A564E1D48BBCF6D86F0465739' => '980AF83AFF47B9089DF28091979FE589',
+        '8D286CBEF34633C6E80007ADD2ED9BFC' => '980AF83AFF47B9089DF28091979FE589',
+        '0B6A4C300C4D53DFB4822E80528B79BC' => '980AF83AFF47B9089DF28091979FE589',
+        'C7C57C1B45486CC1CFFB7CBDD6C0E341' => '980AF83AFF47B9089DF28091979FE589',
+        'D1A8EC86724386B7CCF215988FF3066C' => '980AF83AFF47B9089DF28091979FE589',
+        '2B8FD6AF404948C1E5E8B9A114A0549F' => '980AF83AFF47B9089DF28091979FE589',
+    ];
+
+    protected function equipMaxPowerLevel(): void
+    {
+        $equipped = UuidHelper::convertFromUuidToHexCollection($this->equippedWeapons()->allRelatedIds());
+        foreach ($equipped as $hexId) {
+            $replacement = static::MAX_POWER_LEVEL[strtoupper($hexId)] ?? null;
+            if ($replacement === null)
+                continue;
+
+            $this->equippedWeapons()->detach(UuidHelper::convertFromHexToUuidCollecton([$hexId]));
+            if (!$equipped->contains(fn ($id) => strtoupper($id) === $replacement)) {
+                $this->equippedWeapons()->attach(UuidHelper::convertFromHexToUuidCollecton([$replacement]));
+                $equipped->push($replacement);
+            }
         }
     }
 

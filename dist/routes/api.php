@@ -34,6 +34,9 @@ Route::prefix('v1')->group(function () {
 Route::get('online-players', [StatisticsController::class, 'getOnlinePlayers'])
     ->name('api.online-players');
 
+Route::get('match-bonuses', [StatisticsController::class, 'getMatchBonuses'])
+    ->name('api.match-bonuses');
+
 Route::fallback(function () {
     return response('route not found', 404);
 })->middleware('api.session');

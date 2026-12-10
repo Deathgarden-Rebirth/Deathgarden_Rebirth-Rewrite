@@ -11,15 +11,24 @@ use App\Http\Responses\Api\Messages\News\GameNewsResponse;
 use App\Http\Responses\Api\Messages\News\GameNewsTranslation;
 use App\Models\Game\Messages\News;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Database\Eloquent\Builder;
 
 class NewsController extends Controller
 {
     /**
-     * Session key with the ids of the pop-up news this game session has already received.
+     * Cache key (plus the user id) with the ids of the pop-up news the player has received since the last login.
      * The Steam login clears it, so every login gets all active pop-ups again.
+     * Kept in the cache and not in the session: the game sends several requests at the same time and
+     * file sessions are written back by every one of them, so a value put there gets overwritten.
      */
-    public const SHOWN_POPUP_NEWS_SESSION_KEY = 'shown_popup_news';
+    public const SHOWN_POPUP_NEWS_CACHE_KEY = 'shown_popup_news:';
+
+    public static function forgetShownPopUpNews(string $userId): void
+    {
+        Cache::forget(self::SHOWN_POPUP_NEWS_CACHE_KEY . $userId);
+    }
 
     public function getGameNews(GameNewsMessagesRequest $request)
     {
@@ -45,11 +54,13 @@ class NewsController extends Controller
         // The client asks for pop-up news after the login and every time it gets back to the locker room.
         // Only the first request of a game session gets all active pop-ups; later ones only get pop-ups
         // that were created (or became active) since, so the same pop-up is not shown after every match.
-        if ($request->messageType === MessageType::PopUpNews) {
-            $shown = $request->session()->get(self::SHOWN_POPUP_NEWS_SESSION_KEY, []);
+        $userId = Auth::id();
+        if ($request->messageType === MessageType::PopUpNews && $userId !== null) {
+            $cacheKey = self::SHOWN_POPUP_NEWS_CACHE_KEY . $userId;
+            $shown = Cache::get($cacheKey, []);
             $newsCollection = $newsCollection->reject(fn (News $news) => in_array($news->uuid, $shown, true));
-            $request->session()->put(
-                self::SHOWN_POPUP_NEWS_SESSION_KEY,
+            Cache::forever(
+                $cacheKey,
                 array_values(array_unique([...$shown, ...$newsCollection->pluck('uuid')->all()])),
             );
         }

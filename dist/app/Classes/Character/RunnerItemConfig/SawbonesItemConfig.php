@@ -95,7 +95,7 @@ class SawbonesItemConfig extends CharacterItemConfig
         'A1463E12485BA0B2D678EA863BCC8ED9',
     ];
 
-    // Heal 001-010 and the Degenerate bolt
+    // Heal 001-010 and Degenerate 1-10
     protected static array $additionalWeapons = [
         '0A1D30054CBEC273529E4A9576757964',
         '433AA8A04DB2B9E979369684F1409C83',
@@ -107,7 +107,16 @@ class SawbonesItemConfig extends CharacterItemConfig
         '981356004D7BD078DC509987E6B51B01',
         'B5497D9A49DC0AB5E1A2F1AB23CAB14B',
         'E4D525404770E39E9864A29DC690DB89',
-        // OG Degenerate bolt (RN_Weapon_Degenerate_T3) in place of the Speed Boost power
+        // Degenerate bolt levels 1-10 (RN_Weapon_Degenerate_001-009, RN_Weapon_Degenerate_T3 = level 10) in place of the Speed Boost power
+        'A0E5A056894C53526FC85FB4CA020600',
+        'B0AC496AB94370D74927E08A1441D526',
+        'E6F28061D84389202681D8A683772B36',
+        '2789087A564E1D48BBCF6D86F0465739',
+        '8D286CBEF34633C6E80007ADD2ED9BFC',
+        '0B6A4C300C4D53DFB4822E80528B79BC',
+        'C7C57C1B45486CC1CFFB7CBDD6C0E341',
+        'D1A8EC86724386B7CCF215988FF3066C',
+        '2B8FD6AF404948C1E5E8B9A114A0549F',
         '980AF83AFF47B9089DF28091979FE589',
     ];
 

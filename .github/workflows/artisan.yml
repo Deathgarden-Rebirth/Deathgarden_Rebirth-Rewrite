@@ -1,0 +1,46 @@
+name: Run Artisan Command (dev)
+
+# Runs one artisan command in the dev container (dev-dg-rebirth-app-1).
+# - Manually: Actions tab -> "Run Artisan Command (dev)" -> enter e.g. "migrate --force".
+#   GitHub only offers this once the workflow is on the default branch.
+# - On a branch: change .github/artisan-command (one line, e.g. "migrate --force") and push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'Artisan command and arguments, e.g. "migrate --force"'
+        required: true
+  push:
+    paths:
+      - '.github/artisan-command'
+
+jobs:
+  artisan:
+    name: php artisan on dev.playdeathgarden.live
+    runs-on: self-hosted
+    environment: Dev
+    steps:
+      - name: Get the command
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - name: Run the command
+        env:
+          INPUT_COMMAND: ${{ github.event.inputs.command }}
+        run: |
+          set -euo pipefail
+          set -f
+          if [ -n "${INPUT_COMMAND:-}" ]; then
+            COMMAND="$INPUT_COMMAND"
+          else
+            COMMAND="$(head -n 1 .github/artisan-command | tr -d '\r')"
+          fi
+          # Only plain artisan arguments: no shell syntax can reach the container
+          if ! printf '%s' "$COMMAND" | grep -Eq '^[A-Za-z0-9:_=.,/ -]+$'; then
+            echo "Refusing command with unsupported characters: $COMMAND"
+            exit 1
+          fi
+          echo "php artisan $COMMAND"
+          docker exec dev-dg-rebirth-app-1 php artisan $COMMAND

@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\Admin\Tools\GameNewsController;
 use App\Http\Controllers\Web\Admin\Tools\InboxMailerController;
 use App\Http\Controllers\Web\Admin\Tools\LauncherController;
 use App\Http\Controllers\Web\Admin\Tools\LogViewerController;
+use App\Http\Controllers\Web\Admin\Tools\MatchAnalyticsController;
 use App\Http\Controllers\Web\Admin\Tools\MatchConfigurationController;
 use App\Http\Controllers\Web\Admin\Tools\PlayerReportsController;
 use App\Http\Controllers\Web\Admin\Tools\UsersController;
@@ -64,6 +65,9 @@ Route::post('match-configuration/experience', [MatchConfigurationController::cla
 Route::post('match-configuration/currency', [MatchConfigurationController::class, 'saveCurrency'])->name('match-configuration.save.currency');
 Route::post('match-configuration/bonus-schedule', [MatchConfigurationController::class, 'saveBonusSchedule'])->name('match-configuration.save.bonus-schedule');
 Route::post('match-configuration/matchmaking', [MatchConfigurationController::class, 'saveMatchmaking'])->name('match-configuration.save.matchmaking');
+
+Route::get('match-analytics', [MatchAnalyticsController::class, 'index'])->name(MatchAnalyticsController::class);
+Route::get('match-analytics/heatmap', [MatchAnalyticsController::class, 'heatmap'])->name('match-analytics.heatmap');
 
 Route::fallback(function () {
     return redirect(route('admin.dashboard'));

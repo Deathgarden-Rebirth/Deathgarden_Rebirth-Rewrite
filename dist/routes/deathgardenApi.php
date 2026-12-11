@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\Auth\SteamAuthController;
 use App\Http\Controllers\Api\Eula\EulaConsentController;
 use App\Http\Controllers\Api\LeaderboardController;
@@ -90,12 +91,8 @@ Route::prefix('v1')->group(function () {
     });
 
 
-    Route::post('gameDataAnalytics/batch', function () {
-        return response('', 200);
-    });
-    Route::post('gameDataAnalytics', function () {
-        return response('', 200);
-    });
+    Route::post('gameDataAnalytics/batch', [AnalyticsController::class, 'batch']);
+    Route::post('gameDataAnalytics', [AnalyticsController::class, 'single']);
     Route::post('me/richPresence', function () {
         return response('', 200);
     });

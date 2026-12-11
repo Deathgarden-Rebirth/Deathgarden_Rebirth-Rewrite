@@ -1,0 +1,1352 @@
+{
+  "endOfMatch": {
+    "timestamp": 1796572238,
+    "eventType": "EndOfMatchMetric",
+    "eventTypeVersion": 1,
+    "userId": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+    "data": {
+      "matchId": "a365b181-8b4c-44b6-b85d-cc0985857541",
+      "gameVersion": "te-rebirth-1-2-6-live",
+      "roundEvents": [
+        {
+          "round": 1,
+          "roundLength": 540,
+          "gameMode": "None",
+          "biomeName": "Biome_Definition_ARC_Expedition",
+          "randomSeed": 1796604058,
+          "runnerCount": 4,
+          "hunterCount": 1,
+          "weather": "Biome.Weather.ARC.Expedition",
+          "supplierCounts": [
+            {
+              "type": "SupplyCrate_AmmunitionPack_C",
+              "count": 16
+            },
+            {
+              "type": "SupplyCrate_HealthPacks_C",
+              "count": 16
+            },
+            {
+              "type": "SupplyCrate_WeaponParts_C",
+              "count": 17
+            }
+          ],
+          "endOfRoundObjectiveState": {
+            "bAreObjectivesCompleted": false,
+            "fullyCapturedObjectivesCount": 0,
+            "objectivesFilledCompartmentsCount": 0,
+            "progressionByObjective": []
+          },
+          "endOfRoundExitState": {
+            "bAreExitOpened": true,
+            "openTime": 1796572207,
+            "openReason": "TimeReached",
+            "exitCoords": [
+              {
+                "x": -5757.4375,
+                "y": -5000,
+                "z": 600
+              },
+              {
+                "x": 5327.6875,
+                "y": 4600,
+                "z": -400
+              },
+              {
+                "x": -7143.078125,
+                "y": 7000,
+                "z": -300
+              },
+              {
+                "x": 5327.6875,
+                "y": 9400,
+                "z": -400
+              },
+              {
+                "x": 5327.6875,
+                "y": -5000,
+                "z": 600
+              }
+            ]
+          }
+        }
+      ],
+      "runnerMatchAnalytics": [
+        {
+          "roundEvents": [
+            {
+              "role": "PlayerRole.Support",
+              "state": "Escaped",
+              "suicideCount": 0,
+              "timeOfDeath": -1,
+              "rescueCount": 0,
+              "revivedByRescueCount": 0,
+              "revivedByCrateCount": 0,
+              "revivedByProjectileCount": 0,
+              "downedCount": 2,
+              "damageDealtToHunter": 0,
+              "damageDealtToMines": 0,
+              "damageDealtToTurrets": 0,
+              "damageDealtToDrones": 60,
+              "arenaObjectivesMarked": 0,
+              "resourceSuppliersMarked": 2,
+              "totalObjectsMarked": 2,
+              "murderPostRescueCount": 0,
+              "rescuedFromMurderPostCount": 0,
+              "sentToMurderPostCount": 0,
+              "hunterHitsCount": 0,
+              "unsecuredBloodCount": 7,
+              "bankedBloodCount": 32,
+              "round": 1,
+              "gameMode": null,
+              "country": "KR",
+              "gender": "Male",
+              "damageTaken": 0,
+              "supplierUsedCounts": [
+                {
+                  "type": "BP_ResourceCrate_ResourceTypeB_C",
+                  "count": 33
+                },
+                {
+                  "type": "SupplyCrate_WeaponParts_C",
+                  "count": 2
+                }
+              ],
+              "resourcesUsage": [
+                {
+                  "type": "Resource.Ammo.ClipExpended",
+                  "amount": 17
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredEarned",
+                  "amount": 39
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredExpended",
+                  "amount": 39
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.BankedEarned",
+                  "amount": 32
+                },
+                {
+                  "type": "Resource.NPIEarned",
+                  "amount": 6
+                },
+                {
+                  "type": "Resource.NPIExpended",
+                  "amount": 5
+                }
+              ],
+              "pingInformation": {
+                "readCount": 113,
+                "average": 45,
+                "variance": 717.681396484375,
+                "maximum": 258,
+                "minimum": 26
+              },
+              "crouchingTime": 47.99744415283203,
+              "capturingObjectivesTime": 0,
+              "holdingKeyTime": 0,
+              "keysDelivered": 0,
+              "objectsDestroyedCount": 2,
+              "combinedRangedWeapons": {
+                "totalShotsFired": 22,
+                "totalHitCount": 18,
+                "cratesHitCount": 3,
+                "charactersHitCount": 7,
+                "otherObjectsHitCount": 8,
+                "headshotCount": 2,
+                "longestHeadshotDistance": 62,
+                "charactersHitDistanceAverage": 1058.528564453125,
+                "charactersHitDistanceVariance": 4927641
+              },
+              "rangedWeapons": [
+                {
+                  "key": "BP_Bow_C_2",
+                  "entry": {
+                    "totalShotsFired": 22,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_Bow_C",
+                  "entry": {
+                    "totalShotsFired": 0,
+                    "totalHitCount": 18,
+                    "cratesHitCount": 3,
+                    "charactersHitCount": 7,
+                    "otherObjectsHitCount": 8,
+                    "headshotCount": 2,
+                    "longestHeadshotDistance": 62,
+                    "charactersHitDistanceAverage": 1058.528564453125,
+                    "charactersHitDistanceVariance": 4927641
+                  }
+                }
+              ],
+              "otherWeapons": [],
+              "perksChosen": [
+                "Ocular Implants",
+                "Lucky Charm",
+                "Empty"
+              ],
+              "chatMessagesCounts": [],
+              "effectsAppliedCounts": [
+                {
+                  "effectSource": "BP_Arrow_Invisibility_C",
+                  "count": 5
+                }
+              ],
+              "customizationItems": [
+                {
+                  "itemSlot": "Head",
+                  "customizationItem": "Modernist"
+                },
+                {
+                  "itemSlot": "Outfit",
+                  "customizationItem": "Haute Couture"
+                },
+                {
+                  "itemSlot": "Lower Body Section",
+                  "customizationItem": "Thick Leather Gaiters"
+                },
+                {
+                  "itemSlot": "Gauntlet",
+                  "customizationItem": "Decisive Moment"
+                }
+              ],
+              "customizationWeaponSkins": [],
+              "chaseAmount": 4,
+              "chaseAmountEscape": 2
+            }
+          ],
+          "playerName": "\uc1a1\ud604\uc6b0",
+          "playerUniqueId": "a3646c5c-ed2f-4fd3-8f1d-15436311cde4",
+          "playerSessionId": "e916d565-4781-551e-4572-8092d851cfd0"
+        },
+        {
+          "roundEvents": [
+            {
+              "role": "PlayerRole.Support",
+              "state": "Executed",
+              "suicideCount": 0,
+              "timeOfDeath": 471,
+              "rescueCount": 0,
+              "revivedByRescueCount": 0,
+              "revivedByCrateCount": 0,
+              "revivedByProjectileCount": 0,
+              "downedCount": 3,
+              "damageDealtToHunter": 0,
+              "damageDealtToMines": 0,
+              "damageDealtToTurrets": 0,
+              "damageDealtToDrones": 135,
+              "arenaObjectivesMarked": 1,
+              "resourceSuppliersMarked": 1,
+              "totalObjectsMarked": 2,
+              "murderPostRescueCount": 0,
+              "rescuedFromMurderPostCount": 0,
+              "sentToMurderPostCount": 0,
+              "hunterHitsCount": 1,
+              "unsecuredBloodCount": 12,
+              "bankedBloodCount": 4,
+              "round": 1,
+              "gameMode": null,
+              "country": "KR",
+              "gender": "Male",
+              "damageTaken": 0,
+              "supplierUsedCounts": [
+                {
+                  "type": "SupplyCrate_WeaponParts_C",
+                  "count": 3
+                },
+                {
+                  "type": "BP_ResourceCrate_ResourceTypeB_C",
+                  "count": 14
+                },
+                {
+                  "type": "SupplyCrate_AmmunitionPack_C",
+                  "count": 1
+                }
+              ],
+              "resourcesUsage": [
+                {
+                  "type": "Resource.NPIEarned",
+                  "amount": 9
+                },
+                {
+                  "type": "Resource.Ammo.ClipExpended",
+                  "amount": 22
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredEarned",
+                  "amount": 16
+                },
+                {
+                  "type": "Resource.NPIExpended",
+                  "amount": 8
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredExpended",
+                  "amount": 16
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.BankedEarned",
+                  "amount": 4
+                },
+                {
+                  "type": "Resource.Ammo.ReserveEarned",
+                  "amount": 5
+                }
+              ],
+              "pingInformation": {
+                "readCount": 113,
+                "average": 45,
+                "variance": 847,
+                "maximum": 285,
+                "minimum": 24
+              },
+              "crouchingTime": 9.45859146118164,
+              "capturingObjectivesTime": 0,
+              "holdingKeyTime": 0,
+              "keysDelivered": 0,
+              "objectsDestroyedCount": 4,
+              "combinedRangedWeapons": {
+                "totalShotsFired": 30,
+                "totalHitCount": 19,
+                "cratesHitCount": 0,
+                "charactersHitCount": 5,
+                "otherObjectsHitCount": 14,
+                "headshotCount": 0,
+                "longestHeadshotDistance": -1,
+                "charactersHitDistanceAverage": 131.14547729492188,
+                "charactersHitDistanceVariance": 22541.38671875
+              },
+              "rangedWeapons": [
+                {
+                  "key": "BP_Bow_C_1",
+                  "entry": {
+                    "totalShotsFired": 30,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_Bow_C",
+                  "entry": {
+                    "totalShotsFired": 0,
+                    "totalHitCount": 19,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 5,
+                    "otherObjectsHitCount": 14,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": 131.14547729492188,
+                    "charactersHitDistanceVariance": 22541.38671875
+                  }
+                }
+              ],
+              "otherWeapons": [],
+              "perksChosen": [
+                "Ocular Implants",
+                "Lucky Charm",
+                "Empty"
+              ],
+              "chatMessagesCounts": [
+                {
+                  "messageType": "IntelliCommsMsgFaction",
+                  "messageCount": 3
+                }
+              ],
+              "effectsAppliedCounts": [
+                {
+                  "effectSource": "BP_Arrow_SpeedBoost_C",
+                  "count": 4
+                }
+              ],
+              "customizationItems": [
+                {
+                  "itemSlot": "Head",
+                  "customizationItem": "Modernist"
+                },
+                {
+                  "itemSlot": "Outfit",
+                  "customizationItem": "Haute Couture"
+                },
+                {
+                  "itemSlot": "Lower Body Section",
+                  "customizationItem": "Thick Leather Gaiters"
+                },
+                {
+                  "itemSlot": "Gauntlet",
+                  "customizationItem": "Decisive Moment"
+                }
+              ],
+              "customizationWeaponSkins": [],
+              "chaseAmount": 4,
+              "chaseAmountEscape": 1
+            }
+          ],
+          "playerName": "4IIKill",
+          "playerUniqueId": "a365a71a-5735-4336-bdcf-58ee226cbbe3",
+          "playerSessionId": "432efd23-4d44-2509-ded7-d6b1d9b17c44"
+        },
+        {
+          "roundEvents": [
+            {
+              "role": "PlayerRole.Support",
+              "state": "Escaped",
+              "suicideCount": 0,
+              "timeOfDeath": -1,
+              "rescueCount": 0,
+              "revivedByRescueCount": 0,
+              "revivedByCrateCount": 0,
+              "revivedByProjectileCount": 0,
+              "downedCount": 1,
+              "damageDealtToHunter": 0,
+              "damageDealtToMines": 0,
+              "damageDealtToTurrets": 0,
+              "damageDealtToDrones": 135,
+              "arenaObjectivesMarked": 0,
+              "resourceSuppliersMarked": 2,
+              "totalObjectsMarked": 2,
+              "murderPostRescueCount": 0,
+              "rescuedFromMurderPostCount": 0,
+              "sentToMurderPostCount": 0,
+              "hunterHitsCount": 1,
+              "unsecuredBloodCount": 1,
+              "bankedBloodCount": 42,
+              "round": 1,
+              "gameMode": null,
+              "country": "KR",
+              "gender": "Female",
+              "damageTaken": 0,
+              "supplierUsedCounts": [
+                {
+                  "type": "BP_ResourceCrate_ResourceTypeB_C",
+                  "count": 43
+                },
+                {
+                  "type": "SupplyCrate_WeaponParts_C",
+                  "count": 2
+                },
+                {
+                  "type": "SupplyCrate_AmmunitionPack_C",
+                  "count": 1
+                }
+              ],
+              "resourcesUsage": [
+                {
+                  "type": "Resource.Ammo.ClipExpended",
+                  "amount": 25
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredEarned",
+                  "amount": 43
+                },
+                {
+                  "type": "Resource.NPIEarned",
+                  "amount": 6
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredExpended",
+                  "amount": 43
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.BankedEarned",
+                  "amount": 42
+                },
+                {
+                  "type": "Resource.NPIExpended",
+                  "amount": 6
+                },
+                {
+                  "type": "Resource.Ammo.ReserveEarned",
+                  "amount": 5
+                }
+              ],
+              "pingInformation": {
+                "readCount": 113,
+                "average": 54,
+                "variance": 1039.9027099609375,
+                "maximum": 329,
+                "minimum": 32
+              },
+              "crouchingTime": 62.087913513183594,
+              "capturingObjectivesTime": 0,
+              "holdingKeyTime": 0,
+              "keysDelivered": 0,
+              "objectsDestroyedCount": 4,
+              "combinedRangedWeapons": {
+                "totalShotsFired": 31,
+                "totalHitCount": 23,
+                "cratesHitCount": 5,
+                "charactersHitCount": 3,
+                "otherObjectsHitCount": 15,
+                "headshotCount": 0,
+                "longestHeadshotDistance": -1,
+                "charactersHitDistanceAverage": 5089.5205078125,
+                "charactersHitDistanceVariance": 3984481.25
+              },
+              "rangedWeapons": [
+                {
+                  "key": "BP_Bow_C_0",
+                  "entry": {
+                    "totalShotsFired": 31,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_Bow_C",
+                  "entry": {
+                    "totalShotsFired": 0,
+                    "totalHitCount": 23,
+                    "cratesHitCount": 5,
+                    "charactersHitCount": 3,
+                    "otherObjectsHitCount": 15,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": 5089.5205078125,
+                    "charactersHitDistanceVariance": 3984481.25
+                  }
+                }
+              ],
+              "otherWeapons": [],
+              "perksChosen": [
+                "Treasure Hunter",
+                "Under Foot",
+                "Empty"
+              ],
+              "chatMessagesCounts": [
+                {
+                  "messageType": "IntelliCommsMsgFaction",
+                  "messageCount": 1
+                }
+              ],
+              "effectsAppliedCounts": [
+                {
+                  "effectSource": "BP_Arrow_Heal_C",
+                  "count": 2
+                }
+              ],
+              "customizationItems": [
+                {
+                  "itemSlot": "Head",
+                  "customizationItem": "Medical Grade"
+                },
+                {
+                  "itemSlot": "Outfit",
+                  "customizationItem": "Scrubs"
+                },
+                {
+                  "itemSlot": "Lower Body Section",
+                  "customizationItem": "First Responder"
+                },
+                {
+                  "itemSlot": "Gauntlet",
+                  "customizationItem": "The Scalpel"
+                }
+              ],
+              "customizationWeaponSkins": [],
+              "chaseAmount": 3,
+              "chaseAmountEscape": 2
+            }
+          ],
+          "playerName": "\u2605\u2605\u2605",
+          "playerUniqueId": "a365af06-2393-4780-92e3-2690fd2d54e7",
+          "playerSessionId": "a4be272b-4e70-17ad-6f4e-7599f0157973"
+        },
+        {
+          "roundEvents": [
+            {
+              "role": "PlayerRole.Support",
+              "state": "Executed",
+              "suicideCount": 0,
+              "timeOfDeath": 521,
+              "rescueCount": 0,
+              "revivedByRescueCount": 0,
+              "revivedByCrateCount": 0,
+              "revivedByProjectileCount": 0,
+              "downedCount": 1,
+              "damageDealtToHunter": 0,
+              "damageDealtToMines": 0,
+              "damageDealtToTurrets": 0,
+              "damageDealtToDrones": 748,
+              "arenaObjectivesMarked": 0,
+              "resourceSuppliersMarked": 10,
+              "totalObjectsMarked": 10,
+              "murderPostRescueCount": 0,
+              "rescuedFromMurderPostCount": 0,
+              "sentToMurderPostCount": 0,
+              "hunterHitsCount": 0,
+              "unsecuredBloodCount": 4,
+              "bankedBloodCount": 22,
+              "round": 1,
+              "gameMode": null,
+              "country": "KR",
+              "gender": "Male",
+              "damageTaken": 0,
+              "supplierUsedCounts": [
+                {
+                  "type": "SupplyCrate_WeaponParts_C",
+                  "count": 4
+                },
+                {
+                  "type": "SupplyCrate_AmmunitionPack_C",
+                  "count": 9
+                },
+                {
+                  "type": "BP_ResourceCrate_ResourceTypeB_C",
+                  "count": 26
+                },
+                {
+                  "type": "SupplyCrate_HealthPacks_C",
+                  "count": 1
+                }
+              ],
+              "resourcesUsage": [
+                {
+                  "type": "Resource.Ammo.ClipExpended",
+                  "amount": 57
+                },
+                {
+                  "type": "Resource.NPIEarned",
+                  "amount": 12
+                },
+                {
+                  "type": "Resource.Ammo.ReserveEarned",
+                  "amount": 63
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredEarned",
+                  "amount": 26
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.UnsecuredExpended",
+                  "amount": 26
+                },
+                {
+                  "type": "Resource.ResourceCharge.TypeB.BankedEarned",
+                  "amount": 22
+                },
+                {
+                  "type": "Resource.NPIExpended",
+                  "amount": 11
+                }
+              ],
+              "pingInformation": {
+                "readCount": 112,
+                "average": 40,
+                "variance": 902.5714111328125,
+                "maximum": 300,
+                "minimum": 19
+              },
+              "crouchingTime": 15.441879272460938,
+              "capturingObjectivesTime": 0,
+              "holdingKeyTime": 0,
+              "keysDelivered": 0,
+              "objectsDestroyedCount": 34,
+              "combinedRangedWeapons": {
+                "totalShotsFired": 68,
+                "totalHitCount": 131,
+                "cratesHitCount": 14,
+                "charactersHitCount": 77,
+                "otherObjectsHitCount": 40,
+                "headshotCount": 2,
+                "longestHeadshotDistance": 5441,
+                "charactersHitDistanceAverage": 1535.18017578125,
+                "charactersHitDistanceVariance": 5223075.5
+              },
+              "rangedWeapons": [
+                {
+                  "key": "BP_Bow_C_3",
+                  "entry": {
+                    "totalShotsFired": 68,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_Bow_C",
+                  "entry": {
+                    "totalShotsFired": 0,
+                    "totalHitCount": 131,
+                    "cratesHitCount": 14,
+                    "charactersHitCount": 77,
+                    "otherObjectsHitCount": 40,
+                    "headshotCount": 2,
+                    "longestHeadshotDistance": 5441,
+                    "charactersHitDistanceAverage": 1535.18017578125,
+                    "charactersHitDistanceVariance": 5223075.5
+                  }
+                }
+              ],
+              "otherWeapons": [],
+              "perksChosen": [
+                "Shimmy",
+                "Ammo Opportunist",
+                "Empty"
+              ],
+              "chatMessagesCounts": [],
+              "effectsAppliedCounts": [
+                {
+                  "effectSource": "BP_Arrow_SmokeScreen_C",
+                  "count": 9
+                }
+              ],
+              "customizationItems": [
+                {
+                  "itemSlot": "Head",
+                  "customizationItem": "Gas Mask"
+                },
+                {
+                  "itemSlot": "Outfit",
+                  "customizationItem": "Tough Leather Jacket"
+                },
+                {
+                  "itemSlot": "Lower Body Section",
+                  "customizationItem": "Steel-toed boots"
+                },
+                {
+                  "itemSlot": "Gauntlet",
+                  "customizationItem": "A New Dawn"
+                }
+              ],
+              "customizationWeaponSkins": [],
+              "chaseAmount": 3,
+              "chaseAmountEscape": 2
+            }
+          ],
+          "playerName": "Boos",
+          "playerUniqueId": "a365ad9f-63b8-4e85-92a1-9d05af6a5b06",
+          "playerSessionId": "9d0e114f-48d8-5e99-71eb-e48190242bc2"
+        }
+      ],
+      "hunterMatchAnalytics": [
+        {
+          "roundEvents": [
+            {
+              "downCount": 7,
+              "executionCount": 0,
+              "objectsHackedCount": 27,
+              "damageBySource": [],
+              "weaponUsageInfo": [
+                {
+                  "weaponName": "BP_DefaultShotgun_C",
+                  "weaponLevel": 9,
+                  "durationUsed": 128
+                },
+                {
+                  "weaponName": "BP_AssaultRifle_C",
+                  "weaponLevel": 9,
+                  "durationUsed": 317
+                }
+              ],
+              "bankedBloodCount": 0,
+              "round": 1,
+              "gameMode": null,
+              "country": "KR",
+              "gender": "Male",
+              "damageTaken": 0,
+              "supplierUsedCounts": [
+                {
+                  "type": "SupplyCrate_WeaponParts_C",
+                  "count": 12
+                },
+                {
+                  "type": "SupplyCrate_AmmunitionPack_C",
+                  "count": 9
+                },
+                {
+                  "type": "SupplyCrate_HealthPacks_C",
+                  "count": 12
+                }
+              ],
+              "resourcesUsage": [
+                {
+                  "type": "Resource.Ammo.ClipExpended",
+                  "amount": 318
+                },
+                {
+                  "type": "Resource.PowerCoreEarned",
+                  "amount": 8
+                },
+                {
+                  "type": "Resource.PowerCoreExpended",
+                  "amount": 8
+                },
+                {
+                  "type": "Resource.Ammo.ReserveEarned",
+                  "amount": 342
+                }
+              ],
+              "pingInformation": {
+                "readCount": 115,
+                "average": 0,
+                "variance": 0,
+                "maximum": 0,
+                "minimum": 0
+              },
+              "crouchingTime": 0,
+              "capturingObjectivesTime": 0,
+              "holdingKeyTime": 0,
+              "keysDelivered": 0,
+              "objectsDestroyedCount": 0,
+              "combinedRangedWeapons": {
+                "totalShotsFired": 463,
+                "totalHitCount": 162,
+                "cratesHitCount": 30,
+                "charactersHitCount": 129,
+                "otherObjectsHitCount": 3,
+                "headshotCount": 8,
+                "longestHeadshotDistance": 3277,
+                "charactersHitDistanceAverage": 1365.6544189453125,
+                "charactersHitDistanceVariance": 841348.3125
+              },
+              "rangedWeapons": [
+                {
+                  "key": "BP_DefaultShotgun_C_0",
+                  "entry": {
+                    "totalShotsFired": 55,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_AssaultRifle_C_0",
+                  "entry": {
+                    "totalShotsFired": 263,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_0",
+                  "entry": {
+                    "totalShotsFired": 20,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_1",
+                  "entry": {
+                    "totalShotsFired": 1,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_3",
+                  "entry": {
+                    "totalShotsFired": 14,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_4",
+                  "entry": {
+                    "totalShotsFired": 14,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_5",
+                  "entry": {
+                    "totalShotsFired": 27,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_6",
+                  "entry": {
+                    "totalShotsFired": 14,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_9",
+                  "entry": {
+                    "totalShotsFired": 21,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_10",
+                  "entry": {
+                    "totalShotsFired": 6,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_12",
+                  "entry": {
+                    "totalShotsFired": 7,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C_13",
+                  "entry": {
+                    "totalShotsFired": 21,
+                    "totalHitCount": 0,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 0,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": -1,
+                    "charactersHitDistanceVariance": -1
+                  }
+                },
+                {
+                  "key": "BP_AssaultRifle_C",
+                  "entry": {
+                    "totalShotsFired": 0,
+                    "totalHitCount": 83,
+                    "cratesHitCount": 24,
+                    "charactersHitCount": 56,
+                    "otherObjectsHitCount": 3,
+                    "headshotCount": 4,
+                    "longestHeadshotDistance": 3277,
+                    "charactersHitDistanceAverage": 1707.053955078125,
+                    "charactersHitDistanceVariance": 1149208
+                  }
+                },
+                {
+                  "key": "BP_HT_Turret_Weapon_C",
+                  "entry": {
+                    "totalShotsFired": 0,
+                    "totalHitCount": 49,
+                    "cratesHitCount": 0,
+                    "charactersHitCount": 49,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 0,
+                    "longestHeadshotDistance": -1,
+                    "charactersHitDistanceAverage": 1153.729248046875,
+                    "charactersHitDistanceVariance": 579980.875
+                  }
+                },
+                {
+                  "key": "BP_DefaultShotgun_C",
+                  "entry": {
+                    "totalShotsFired": 0,
+                    "totalHitCount": 30,
+                    "cratesHitCount": 6,
+                    "charactersHitCount": 24,
+                    "otherObjectsHitCount": 0,
+                    "headshotCount": 4,
+                    "longestHeadshotDistance": 1544,
+                    "charactersHitDistanceAverage": 1001.7353515625,
+                    "charactersHitDistanceVariance": 160542.921875
+                  }
+                }
+              ],
+              "otherWeapons": [
+                {
+                  "key": "BP_Supercharge_C",
+                  "entry": {
+                    "usageCount": 146
+                  }
+                },
+                {
+                  "key": "BP_SpawnTurret_C",
+                  "entry": {
+                    "usageCount": 14
+                  }
+                },
+                {
+                  "key": "BP_BareFist_Veteran_C",
+                  "entry": {
+                    "usageCount": 5
+                  }
+                }
+              ],
+              "perksChosen": [
+                "Power Booster (Turrets)",
+                "Speed Demon",
+                "Empty"
+              ],
+              "chatMessagesCounts": [],
+              "effectsAppliedCounts": [],
+              "customizationItems": [
+                {
+                  "itemSlot": "Hood",
+                  "customizationItem": "Reflection"
+                },
+                {
+                  "itemSlot": "Upper Body",
+                  "customizationItem": "Tread the Path"
+                },
+                {
+                  "itemSlot": "Lower Body",
+                  "customizationItem": "Questions"
+                }
+              ],
+              "customizationWeaponSkins": [],
+              "chaseAmount": 14,
+              "chaseAmountEscape": 7
+            }
+          ],
+          "playerName": "546",
+          "playerUniqueId": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+          "playerSessionId": "915d12ab-44f0-295a-98f5-ebb163b2733b"
+        }
+      ],
+      "hitDetectionErrorRate": 0,
+      "hitDetectionErrors": [],
+      "lobbyAnalytics": [],
+      "eventType": "Server"
+    }
+  },
+  "batch": [
+    {
+      "timestamp": 1796571661,
+      "eventType": "gm_world_built",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "8DDF6DDE4DCA6550A58298BFCA24ED2B",
+      "data": {
+        "event_id": "8ddf6dde-4dca-6550-a582-98bfca24ed2b",
+        "event_type": "gm_world_built",
+        "event_time": "2026-12-06T15:41:01.053Z",
+        "event_order": 5,
+        "biome_name": "Biome_Definition_ARC_Expedition",
+        "biome_seed": 1796604058,
+        "weather_name": "Biome.Weather.ARC.Expedition",
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571707,
+      "eventType": "gm_player_loadout_completed",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "113008E045C4EA17B4500DA7FCAE5C2A",
+      "data": {
+        "event_id": "113008e0-45c4-ea17-b450-0da7fcae5c2a",
+        "event_type": "gm_player_loadout_completed",
+        "event_time": "2026-12-06T15:41:47.665Z",
+        "event_order": 87,
+        "player_id": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+        "player_session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "player_pos_x": 51.7215690612793,
+        "player_pos_y": 10733.2314453125,
+        "player_pos_z": 3413.282958984375,
+        "character_name": "Hunter.Inquisitor",
+        "gender_name": "Male",
+        "power_0": "Anti Personnel Turret",
+        "power_1": "Supercharge",
+        "perk_0": "Power Booster (Turrets)",
+        "perk_1": "Speed Demon",
+        "perk_2": "Empty",
+        "perk_3": "invalid",
+        "item_hood": "Reflection",
+        "item_upper_body": "Tread the Path",
+        "item_lower_body": "Questions",
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571707,
+      "eventType": "gm_player_loadout_completed",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "3FB40CD84AF116E5F9B2208047F43DD9",
+      "data": {
+        "event_id": "3fb40cd8-4af1-16e5-f9b2-208047f43dd9",
+        "event_type": "gm_player_loadout_completed",
+        "event_time": "2026-12-06T15:41:47.665Z",
+        "event_order": 88,
+        "player_id": "a3646c5c-ed2f-4fd3-8f1d-15436311cde4",
+        "player_session_id": "e916d565-4781-551e-4572-8092d851cfd0",
+        "player_pos_x": 73.92382049560547,
+        "player_pos_y": -10869.6865234375,
+        "player_pos_z": 3291.159912109375,
+        "character_name": "Runner.Ghost",
+        "gender_name": "Male",
+        "power_0": "Active Camo",
+        "perk_0": "Ocular Implants",
+        "perk_1": "Lucky Charm",
+        "perk_2": "Empty",
+        "item_head": "Modernist",
+        "item_outfit": "Haute Couture",
+        "item_lower_body_section": "Thick Leather Gaiters",
+        "item_gauntlet": "Decisive Moment",
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571715,
+      "eventType": "gm_player_resource_looted",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "3824F35B498657D6EDDCD5A963597243",
+      "data": {
+        "event_id": "3824f35b-4986-57d6-eddc-d5a963597243",
+        "event_type": "gm_player_resource_looted",
+        "event_time": "2026-12-06T15:41:55.801Z",
+        "event_order": 92,
+        "player_id": "a365ad9f-63b8-4e85-92a1-9d05af6a5b06",
+        "player_session_id": "9d0e114f-48d8-5e99-71eb-e48190242bc2",
+        "player_pos_x": 1041.300048828125,
+        "player_pos_y": -9885.7431640625,
+        "player_pos_z": 690.0899658203125,
+        "source_id": "SupplyCrate_WeaponParts_C_0",
+        "resource_id": "Resource.NPI",
+        "resource_amount": 3,
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571723,
+      "eventType": "gm_player_resource_looted",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "BF8BF2804B5BB71BCB43E5848ABD8C06",
+      "data": {
+        "event_id": "bf8bf280-4b5b-b71b-cb43-e5848abd8c06",
+        "event_type": "gm_player_resource_looted",
+        "event_time": "2026-12-06T15:42:03.719Z",
+        "event_order": 95,
+        "player_id": "a365ad9f-63b8-4e85-92a1-9d05af6a5b06",
+        "player_session_id": "9d0e114f-48d8-5e99-71eb-e48190242bc2",
+        "player_pos_x": 3979.9248046875,
+        "player_pos_y": -10098.76171875,
+        "player_pos_z": 690.0938720703125,
+        "source_id": "SupplyCrate_AmmunitionPack_C_13",
+        "resource_id": "Resource.Ammo.Reserve",
+        "resource_amount": 7,
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571767,
+      "eventType": "gm_player_pursuit_ended",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "609C3DC1425EE9F2DC38588C6A746DE1",
+      "data": {
+        "event_id": "609c3dc1-425e-e9f2-dc38-588c6a746de1",
+        "event_type": "gm_player_pursuit_ended",
+        "event_time": "2026-12-06T15:42:47.739Z",
+        "event_order": 195,
+        "player_id": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+        "player_session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "player_pos_x": -1523.192138671875,
+        "player_pos_y": -7838.72705078125,
+        "player_pos_z": 725.0938110351562,
+        "pursuit_outcome": "Resolved_Escape",
+        "distancer_id": "a365ad9f-63b8-4e85-92a1-9d05af6a5b06",
+        "distancer_pos_x": 3931.88818359375,
+        "distancer_pos_y": -4786.2861328125,
+        "distancer_pos_z": 697.1499633789062,
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571785,
+      "eventType": "gm_player_pursuit_ended",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "ED8C574A487D62487E0921A1BC3E6621",
+      "data": {
+        "event_id": "ed8c574a-487d-6248-7e09-21a1bc3e6621",
+        "event_type": "gm_player_pursuit_ended",
+        "event_time": "2026-12-06T15:43:05.337Z",
+        "event_order": 263,
+        "player_id": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+        "player_session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "player_pos_x": 3926.90185546875,
+        "player_pos_y": -5022.111328125,
+        "player_pos_z": 1295.808837890625,
+        "pursuit_outcome": "Resolved_Escape",
+        "distancer_id": "a365af06-2393-4780-92e3-2690fd2d54e7",
+        "distancer_pos_x": 6807.85693359375,
+        "distancer_pos_y": -8576.6083984375,
+        "distancer_pos_z": 590.0899658203125,
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571819,
+      "eventType": "gm_player_state_changed",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "39DFA0B1446D8D6C7BC866BFBDAE8BF6",
+      "data": {
+        "event_id": "39dfa0b1-446d-8d6c-7bc8-66bfbdae8bf6",
+        "event_type": "gm_player_state_changed",
+        "event_time": "2026-12-06T15:43:39.937Z",
+        "event_order": 346,
+        "player_id": "a3646c5c-ed2f-4fd3-8f1d-15436311cde4",
+        "player_session_id": "e916d565-4781-551e-4572-8092d851cfd0",
+        "player_pos_x": 3276.5869140625,
+        "player_pos_y": 7943.544921875,
+        "player_pos_z": -334.9100036621094,
+        "damage_type": "StandardBullet",
+        "health_state": "Downed",
+        "source_id": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+        "source_pos_x": 6967.3330078125,
+        "source_pos_y": -4452.02587890625,
+        "source_pos_z": 861.6895141601562,
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571822,
+      "eventType": "gm_player_state_changed",
+      "eventTypeVersion": 1,
+      "userId": null,
+      "eventId": "F94ED6254BBD437F8C1A678794512045",
+      "data": {
+        "event_id": "f94ed625-4bbd-437f-8c1a-678794512045",
+        "event_type": "gm_player_state_changed",
+        "event_time": "2026-12-06T15:43:42.904Z",
+        "event_order": 353,
+        "player_id": "a3646c5c-ed2f-4fd3-8f1d-15436311cde4",
+        "player_session_id": "e916d565-4781-551e-4572-8092d851cfd0",
+        "player_pos_x": 3429.580322265625,
+        "player_pos_y": 7750.56689453125,
+        "player_pos_z": -334.9100036621094,
+        "damage_type": "Mercy",
+        "health_state": "Dead",
+        "source_id": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+        "source_pos_x": 6967.3330078125,
+        "source_pos_y": -4452.02587890625,
+        "source_pos_z": 861.6895141601562,
+        "session_id": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "session_match_id": "a365b181-8b4c-44b6-b85d-cc0985857541"
+      }
+    },
+    {
+      "timestamp": 1796571660,
+      "eventType": "RevealEvent",
+      "eventTypeVersion": 1,
+      "userId": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+      "data": {
+        "SessionId": "ff503a754014c9e6a1a5dfa712f2a974",
+        "EventOrder": 1,
+        "MatchId": "a365b181-8b4c-44b6-b85d-cc0985857541",
+        "EffectName": "Default__HT_RevealingBuff_C",
+        "HasBeenRevealed": true,
+        "TargetName": "SupplyCrate_AmmunitionPack_C_11",
+        "TargetPosX": -1289.5,
+        "TargetPosY": 9119.5,
+        "TargetPosZ": -400,
+        "PlayerId": "9dbca46f-9081-40cc-93d0-5cec098fcb1a",
+        "PlayerSessionId": "915d12ab-44f0-295a-98f5-ebb163b2733b",
+        "PosX": 1.3048675060272217,
+        "PosY": 12435.798828125,
+        "PosZ": 3349.970703125,
+        "RelativeTimestamp": 3.957432746887207
+      }
+    }
+  ]
+}

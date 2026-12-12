@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\Game\Matchmaking\MatchmakingSide;
 use App\Enums\Game\Matchmaking\MatchStatus;
+use App\Http\Controllers\Api\Player\PresenceController;
 use App\Http\Controllers\Controller;
 use App\Enums\Game\ExperienceEventType;
 use App\Http\Responses\Api\Statistics\MatchBonusesResponse;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Response;
 class StatisticsController extends Controller
 {
     // Renamed from 'online-players-response' so entries cached by the old code (whole JsonResponse) are not read
-    const CACHE_KEY = 'online-players-counts';
+    const CACHE_KEY = 'online-players-counts-v2';
 
     public function getOnlinePlayers()
     {
@@ -34,8 +35,9 @@ class StatisticsController extends Controller
                     MatchStatus::Opened,
                     MatchStatus::Created,
                 ])->count();
+            $onlinePlayers = PresenceController::onlineCount();
 
-            return [$queuedRunners, $queuedHunters, $inGamePlayers];
+            return [$queuedRunners, $queuedHunters, $inGamePlayers, $onlinePlayers];
         });
 
         return Response::json(new OnlinePlayersResponse(...$counts));

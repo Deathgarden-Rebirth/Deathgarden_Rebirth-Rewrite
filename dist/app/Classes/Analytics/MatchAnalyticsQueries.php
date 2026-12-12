@@ -19,8 +19,6 @@ use Illuminate\Support\Facades\DB;
  */
 class MatchAnalyticsQueries
 {
-    public const PERIODS = [7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days', 0 => 'All time'];
-
     /** Perks and powers every player of the faction has: their pick rate says nothing, so the charts leave them out. */
     private const ALWAYS_EQUIPPED = [
         'Hunter' => ['perks' => ['deny deny deny'], 'powers' => ['supercharge']],
@@ -68,48 +66,92 @@ class MatchAnalyticsQueries
     /**
      * Everything the page shows, cached for a few minutes per period.
      */
-    public static function summary(int $days): array
+    public static function summary(MatchAnalyticsFilter $filter): array
     {
-        $days = array_key_exists($days, static::PERIODS) ? $days : 30;
-
-        return Cache::remember('match-analytics-summary:'.$days, static::CACHE_SECONDS, function () use ($days) {
-            $since = $days > 0 ? Carbon::now()->subDays($days) : null;
+        return Cache::remember('match-analytics-summary:'.$filter->cacheKey(), static::CACHE_SECONDS, function () use ($filter) {
 
             return [
-                'kpis' => static::kpis($since),
-                'matchesPerDay' => static::matchesPerDay($since),
-                'hunters' => static::hunterWinRates($since),
-                'runners' => static::runnerEscapeRates($since),
-                'hunterPerks' => static::loadoutStats($since, Faction::Hunter, 'perks'),
-                'runnerPerks' => static::loadoutStats($since, Faction::Runner, 'perks'),
-                'hunterPowers' => static::loadoutStats($since, Faction::Hunter, 'powers'),
-                'runnerPowers' => static::loadoutStats($since, Faction::Runner, 'powers'),
-                'weapons' => static::weaponAccuracy($since),
-                'vambrace' => static::vambraceAccuracy($since),
-                'blood' => static::bloodPerCharacter($since),
-                'disconnects' => static::disconnectsPerDay($since),
-                'durations' => static::durationsByMatchSize($since),
-                'gains' => static::gainsPerMatch($since),
-                'timeline' => static::matchTimeline($since),
-                'maps' => static::maps($since),
-                'gameModes' => static::gameModes($since),
-                'exitReasons' => static::exitReasons($since),
+                'kpis' => static::kpis($filter),
+                'matchesPerDay' => static::matchesPerDay($filter),
+                'hunters' => static::hunterWinRates($filter),
+                'runners' => static::runnerEscapeRates($filter),
+                'hunterPerks' => static::loadoutStats($filter, Faction::Hunter, 'perks'),
+                'runnerPerks' => static::loadoutStats($filter, Faction::Runner, 'perks'),
+                'hunterPowers' => static::loadoutStats($filter, Faction::Hunter, 'powers'),
+                'runnerPowers' => static::loadoutStats($filter, Faction::Runner, 'powers'),
+                'weapons' => static::weaponAccuracy($filter),
+                'vambrace' => static::vambraceAccuracy($filter),
+                'blood' => static::bloodPerCharacter($filter),
+                'disconnects' => static::disconnectsPerDay($filter),
+                'durations' => static::durationsByMatchSize($filter),
+                'gains' => static::gainsPerMatch($filter),
+                'timeline' => static::matchTimeline($filter),
+                'maps' => static::maps($filter),
+                'gameModes' => static::gameModes($filter),
+                'exitReasons' => static::exitReasons($filter),
                 'generatedAt' => Carbon::now()->toDateTimeString(),
             ];
         });
     }
 
-    private static function kpis(?Carbon $since): array
+    /**
+     * Choices of the character, map and game mode filters.
+     *
+     * @return array{characters: array<string, array<string, string>>, maps: array<string, string>, modes: string[]}
+     */
+    public static function filterOptions(): array
     {
-        $games = DB::table('archived_games')->when($since, fn ($q) => $q->where('created_at', '>=', $since));
+        return Cache::remember('match-analytics-filter-options', static::CACHE_SECONDS, function () {
+            $maps = array_unique([
+                ...static::MAP_POOL,
+                ...DB::table('analytics_matches')->whereNotNull('biome')->distinct()->pluck('biome')->all(),
+            ]);
+            $mapOptions = [];
+            foreach ($maps as $map) {
+                $mapOptions[$map] = static::biomeName($map);
+            }
+            asort($mapOptions);
+
+            $modes = array_values(array_unique([
+                ...DB::table('match_configurations')->orderBy('name')->pluck('name')->all(),
+                ...DB::table('archived_games')->whereNotNull('match_configuration')->distinct()->pluck('match_configuration')->all(),
+            ]));
+            sort($modes);
+
+            return [
+                'characters' => [
+                    'Hunters' => static::characterOptions(Faction::Hunter),
+                    'Scavengers' => static::characterOptions(Faction::Runner),
+                ],
+                'maps' => $mapOptions,
+                'modes' => $modes,
+            ];
+        });
+    }
+
+    /** @return array<string, string> internal value => name */
+    private static function characterOptions(Faction $faction): array
+    {
+        $options = [];
+        foreach (static::characterValues($faction) as $value) {
+            $options[$value] = static::characterName($value);
+        }
+        asort($options);
+
+        return $options;
+    }
+
+    private static function kpis(MatchAnalyticsFilter $filter): array
+    {
+        $games = $filter->apply(DB::table('archived_games'), 'created_at', 'id');
         $matches = (clone $games)->count();
         $hunterWins = (clone $games)->where('dominant_faction', Faction::Hunter->value)->count();
 
-        $runners = static::progressions($since)->whereIn('played_character', static::characterValues(Faction::Runner));
+        $runners = static::progressions($filter)->whereIn('played_character', static::characterValues(Faction::Runner));
         $runnerCount = (clone $runners)->count();
         $escapes = (clone $runners)->where('character_state', CharacterState::Escaped->value)->count();
 
-        $analytics = DB::table('analytics_matches')->when($since, fn ($q) => $q->where('created_at', '>=', $since));
+        $analytics = $filter->apply(DB::table('analytics_matches'), 'created_at', 'id');
 
         return [
             'matches' => $matches,
@@ -120,10 +162,9 @@ class MatchAnalyticsQueries
         ];
     }
 
-    private static function matchesPerDay(?Carbon $since): array
+    private static function matchesPerDay(MatchAnalyticsFilter $filter): array
     {
-        $rows = DB::table('archived_games')
-            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+        $rows = $filter->apply(DB::table('archived_games'), 'created_at', 'id')
             ->selectRaw('DATE(created_at) as day, COUNT(*) as matches, SUM(dominant_faction = ?) as hunter_wins', [Faction::Hunter->value])
             ->groupBy('day')
             ->orderBy('day')
@@ -136,9 +177,9 @@ class MatchAnalyticsQueries
         ];
     }
 
-    private static function hunterWinRates(?Carbon $since): array
+    private static function hunterWinRates(MatchAnalyticsFilter $filter): array
     {
-        $rows = static::progressions($since)
+        $rows = static::progressions($filter)
             ->join('archived_games', 'archived_games.id', '=', 'archived_player_progressions.archived_game_id')
             ->whereIn('played_character', static::characterValues(Faction::Hunter))
             ->selectRaw('played_character as name, COUNT(*) as games, SUM(archived_games.dominant_faction = ?) as wins', [Faction::Hunter->value])
@@ -148,9 +189,9 @@ class MatchAnalyticsQueries
         return static::rateRows($rows, 'wins');
     }
 
-    private static function runnerEscapeRates(?Carbon $since): array
+    private static function runnerEscapeRates(MatchAnalyticsFilter $filter): array
     {
-        $rows = static::progressions($since)
+        $rows = static::progressions($filter)
             ->whereIn('played_character', static::characterValues(Faction::Runner))
             ->selectRaw('played_character as name, COUNT(*) as games, SUM(character_state = ?) as wins', [CharacterState::Escaped->value])
             ->groupBy('played_character')
@@ -162,7 +203,7 @@ class MatchAnalyticsQueries
     /**
      * Pick rate and win rate (Hunter: dominant faction, Scavenger: escaped) of each perk or power.
      */
-    private static function loadoutStats(?Carbon $since, Faction $faction, string $column): array
+    private static function loadoutStats(MatchAnalyticsFilter $filter, Faction $faction, string $column): array
     {
         $rows = DB::table('analytics_loadouts as l')
             ->leftJoin('archived_games as g', 'g.id', '=', 'l.analytics_match_id')
@@ -170,7 +211,7 @@ class MatchAnalyticsQueries
                 $join->on('p.archived_game_id', '=', 'l.analytics_match_id')->on('p.user_id', '=', 'l.user_id');
             })
             ->where('l.faction', $faction->value)
-            ->when($since, fn ($q) => $q->where('l.created_at', '>=', $since))
+            ->tap(fn ($q) => $filter->apply($q, 'l.created_at', 'l.analytics_match_id', $faction, 'l.character'))
             ->select('l.'.$column.' as items', 'g.dominant_faction', 'p.character_state')
             ->get();
 
@@ -205,13 +246,16 @@ class MatchAnalyticsQueries
         ], array_slice($stats, 0, 15));
     }
 
-    private static function weaponAccuracy(?Carbon $since): array
+    private static function weaponAccuracy(MatchAnalyticsFilter $filter): array
     {
         // Hunter weapons only: the Scavenger bow's shots mix arrows and vambrace bolts (see vambraceAccuracy)
-        $rows = DB::table('analytics_match_players')
-            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
-            ->where('faction', Faction::Hunter->value)
-            ->select('faction', 'weapons')
+        $rows = DB::table('analytics_match_players as p')
+            ->leftJoin('analytics_loadouts as l', function ($join) {
+                $join->on('l.analytics_match_id', '=', 'p.analytics_match_id')->on('l.user_id', '=', 'p.user_id');
+            })
+            ->tap(fn ($q) => $filter->apply($q, 'p.created_at', 'p.analytics_match_id', Faction::Hunter, 'l.character'))
+            ->where('p.faction', Faction::Hunter->value)
+            ->select('p.faction', 'p.weapons')
             ->get();
 
         $stats = [];
@@ -240,14 +284,14 @@ class MatchAnalyticsQueries
     /**
      * Vambrace bolts per power: bolts fired and how many characters they affected (see MatchAnalyticsParser::vambraceBolts).
      */
-    private static function vambraceAccuracy(?Carbon $since): array
+    private static function vambraceAccuracy(MatchAnalyticsFilter $filter): array
     {
         $rows = DB::table('analytics_match_players as p')
             ->leftJoin('analytics_loadouts as l', function ($join) {
                 $join->on('l.analytics_match_id', '=', 'p.analytics_match_id')->on('l.user_id', '=', 'p.user_id');
             })
             ->where('p.faction', Faction::Runner->value)
-            ->when($since, fn ($q) => $q->where('p.created_at', '>=', $since))
+            ->tap(fn ($q) => $filter->apply($q, 'p.created_at', 'p.analytics_match_id', Faction::Runner, 'l.character'))
             ->selectRaw("l.`character`, l.powers, JSON_EXTRACT(p.raw, '$.resourcesUsage') as resources, JSON_EXTRACT(p.raw, '$.effectsAppliedCounts') as effects")
             ->get();
 
@@ -276,12 +320,12 @@ class MatchAnalyticsQueries
     /**
      * Downs, deaths and chase ends per minute of the match, averaged over the matches with stored events.
      */
-    private static function matchTimeline(?Carbon $since): array
+    private static function matchTimeline(MatchAnalyticsFilter $filter): array
     {
         $starts = DB::table('analytics_events')
             ->where('event_type', 'gm_match_started')
             ->whereNotNull('event_time')
-            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+            ->tap(fn ($q) => $filter->apply($q, 'created_at', 'analytics_match_id'))
             ->groupBy('analytics_match_id')
             ->selectRaw('analytics_match_id, MIN(event_time) as started_at');
 
@@ -338,14 +382,14 @@ class MatchAnalyticsQueries
     /**
      * Blood a Scavenger collected (Resource.ResourceCharge.TypeB.UnsecuredEarned) and delivered (banked), per character.
      */
-    private static function bloodPerCharacter(?Carbon $since): array
+    private static function bloodPerCharacter(MatchAnalyticsFilter $filter): array
     {
         $rows = DB::table('analytics_match_players as p')
             ->leftJoin('analytics_loadouts as l', function ($join) {
                 $join->on('l.analytics_match_id', '=', 'p.analytics_match_id')->on('l.user_id', '=', 'p.user_id');
             })
             ->where('p.faction', Faction::Runner->value)
-            ->when($since, fn ($q) => $q->where('p.created_at', '>=', $since))
+            ->tap(fn ($q) => $filter->apply($q, 'p.created_at', 'p.analytics_match_id', Faction::Runner, 'l.character'))
             ->selectRaw("l.`character`, p.blood_banked, JSON_EXTRACT(p.raw, '$.resourcesUsage') as resources")
             ->get();
 
@@ -380,9 +424,9 @@ class MatchAnalyticsQueries
     /**
      * Players that quit a match (has_quit of the end of match call), per day and faction.
      */
-    private static function disconnectsPerDay(?Carbon $since): array
+    private static function disconnectsPerDay(MatchAnalyticsFilter $filter): array
     {
-        $rows = static::progressions($since)
+        $rows = static::progressions($filter)
             ->selectRaw('DATE(created_at) as day, played_character, COUNT(*) as players, SUM(has_quit) as quits')
             ->groupBy('day', 'played_character')
             ->orderBy('day')
@@ -409,11 +453,11 @@ class MatchAnalyticsQueries
      * Match length per match size. The size comes from the match configuration (stored since 2026-12-12); for older
      * matches it falls back to the player counts the game reported, marked as such.
      */
-    private static function durationsByMatchSize(?Carbon $since): array
+    private static function durationsByMatchSize(MatchAnalyticsFilter $filter): array
     {
         $rows = DB::table('analytics_matches as m')
             ->leftJoin('archived_games as g', 'g.id', '=', 'm.id')
-            ->when($since, fn ($q) => $q->where('m.created_at', '>=', $since))
+            ->tap(fn ($q) => $filter->apply($q, 'm.created_at', 'm.id'))
             ->whereNotNull('m.round_length')
             ->select('g.hunters', 'g.runners', 'm.hunter_count', 'm.runner_count', 'm.round_length')
             ->get();
@@ -453,9 +497,9 @@ class MatchAnalyticsQueries
      * Average experience and currencies a player earned per match without match bonuses, and what was paid out.
      * Only matches archived since 2026-12-12 know the amount without bonuses.
      */
-    private static function gainsPerMatch(?Carbon $since): array
+    private static function gainsPerMatch(MatchAnalyticsFilter $filter): array
     {
-        $rows = static::progressions($since)
+        $rows = static::progressions($filter)
             ->whereNotNull('base_experience')
             ->selectRaw('played_character, COUNT(*) as players,
                 SUM(base_experience) as base_xp, SUM(base_currency_a) as base_a, SUM(base_currency_b) as base_b, SUM(base_currency_c) as base_c,
@@ -500,11 +544,11 @@ class MatchAnalyticsQueries
      * Matches per game mode (match configuration), with every enabled configuration so unplayed ones show too.
      * The configuration is stored on archived games since 2026-12-12.
      */
-    private static function gameModes(?Carbon $since): array
+    private static function gameModes(MatchAnalyticsFilter $filter): array
     {
         $rows = DB::table('archived_games as g')
             ->leftJoin('analytics_matches as m', 'm.id', '=', 'g.id')
-            ->when($since, fn ($q) => $q->where('g.created_at', '>=', $since))
+            ->tap(fn ($q) => $filter->apply($q, 'g.created_at', 'g.id'))
             ->whereNotNull('g.match_configuration')
             ->selectRaw('g.match_configuration as name, COUNT(*) as games, SUM(g.dominant_faction = ?) as wins, AVG(m.round_length) as length', [Faction::Hunter->value])
             ->groupBy('g.match_configuration')
@@ -537,11 +581,11 @@ class MatchAnalyticsQueries
     /**
      * Every map of the pool with its share of the matches, Hunter win rate and average length.
      */
-    private static function maps(?Carbon $since): array
+    private static function maps(MatchAnalyticsFilter $filter): array
     {
         $rows = DB::table('analytics_matches as m')
             ->leftJoin('archived_games as g', 'g.id', '=', 'm.id')
-            ->when($since, fn ($q) => $q->where('m.created_at', '>=', $since))
+            ->tap(fn ($q) => $filter->apply($q, 'm.created_at', 'm.id'))
             ->whereNotNull('m.biome')
             ->selectRaw('m.biome as name, COUNT(*) as games, SUM(g.dominant_faction = ?) as wins, SUM(g.id IS NOT NULL) as decided, AVG(m.round_length) as length', [Faction::Hunter->value])
             ->groupBy('m.biome')
@@ -568,10 +612,9 @@ class MatchAnalyticsQueries
         return $maps;
     }
 
-    private static function exitReasons(?Carbon $since): array
+    private static function exitReasons(MatchAnalyticsFilter $filter): array
     {
-        return DB::table('analytics_matches')
-            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+        return $filter->apply(DB::table('analytics_matches'), 'created_at', 'id')
             ->selectRaw("COALESCE(exit_open_reason, 'Not opened') as name, COUNT(*) as games")
             ->groupBy('name')
             ->orderByDesc('games')
@@ -598,10 +641,10 @@ class MatchAnalyticsQueries
         return trim(preg_replace('/(?<=[a-z])(?=[A-Z])/', ' ', $name));
     }
 
-    private static function progressions(?Carbon $since)
+    private static function progressions(MatchAnalyticsFilter $filter)
     {
         return DB::table('archived_player_progressions')
-            ->when($since, fn ($q) => $q->where('archived_player_progressions.created_at', '>=', $since));
+            ->tap(fn ($q) => $filter->apply($q, 'archived_player_progressions.created_at', 'archived_player_progressions.archived_game_id'));
     }
 
     /** @return string[] */

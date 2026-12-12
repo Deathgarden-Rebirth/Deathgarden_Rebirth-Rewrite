@@ -12,4 +12,6 @@ Schedule::command('app:cleanup-logs')->daily();
 // Resets the XP/currency multipliers to 1 when the bonus end time of the Match Configuration has passed
 // (also done on every read of the multipliers, so this only matters when nobody reads them)
 Schedule::command('match-bonuses:expire')->everyMinute()->withoutOverlapping();
+// Shared match worlds are deleted when their match ends; this removes those of matches that never ended properly
+Schedule::command('world-files:prune')->hourly()->withoutOverlapping();
 // Schedule::command('app:set-currency-modifiers')->hourlyAt(1);

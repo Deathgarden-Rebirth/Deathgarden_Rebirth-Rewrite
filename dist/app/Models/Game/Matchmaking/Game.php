@@ -3,6 +3,7 @@
 namespace App\Models\Game\Matchmaking;
 
 use App\Classes\Matchmaking\MatchmakingPlayerCount;
+use App\Classes\Matchmaking\WorldFileStore;
 use App\Enums\Game\Characters;
 use App\Enums\Game\CharacterState;
 use App\Enums\Game\Faction;
@@ -103,8 +104,16 @@ class Game extends Model
         );
     }
 
+    protected static function booted(): void
+    {
+        // The match is over: the world the host shared for it is not needed anymore
+        static::deleted(fn (Game $game) => WorldFileStore::deleteForMatch($game->id));
+    }
+
     public function archiveGame(Faction $dominantFaction): void
     {
+        WorldFileStore::deleteForMatch($this->id);
+
         $archived = new ArchivedGame();
         $archived->id = $this->id;
         $archived->dominant_faction = $dominantFaction;

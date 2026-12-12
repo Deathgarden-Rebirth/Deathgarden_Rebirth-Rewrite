@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Matchmaking;
 
+use App\Classes\Matchmaking\WorldFileStore;
 use App\Console\Commands\ProcessMatchmaking;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Enums\Game\Matchmaking\QueueStatus;
@@ -25,6 +26,7 @@ use App\Models\User\User;
 use Auth;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -142,13 +144,44 @@ class MatchmakingController extends Controller
         return $response;
     }
 
+    /**
+     * The world the host of a match uploaded (see WorldFileStore). 404 makes the game generate the world itself.
+     */
     public function seedFileGet(string $gameVersion, string $seed, string $mapName)
     {
-        return response('', 200);
+        $contents = WorldFileStore::get($gameVersion, $seed, $mapName);
+        if ($contents === null)
+            return response('', 404);
+
+        return response($contents, 200, ['Content-Type' => 'application/octet-stream']);
     }
 
-    public function seedFilePost(string $gameVersion, string $seed, string $mapName)
+    /**
+     * The host uploads the world it generated, so the other players can load it instead of generating it.
+     * Any answer outside 200-206 makes the players generate the world themselves, as before.
+     */
+    public function seedFilePost(Request $request, string $gameVersion, string $seed, string $mapName)
     {
+        $user = Auth::user();
+        if ($user === null)
+            return response('', 401);
+
+        if (!WorldFileStore::validKey($gameVersion, $seed, $mapName))
+            return response('', 400);
+
+        $contents = $request->getContent();
+        if ($contents === '' || strlen($contents) > WorldFileStore::MAX_BYTES)
+            return response('', 413);
+
+        $game = Game::where('creator_user_id', $user->id)
+            ->whereIn('status', [MatchStatus::Created, MatchStatus::Opened, MatchStatus::Closed])
+            ->latest()
+            ->first();
+        if ($game === null)
+            return response('', 403);
+
+        WorldFileStore::put($game->id, $gameVersion, $seed, $mapName, $contents);
+
         return response('', 200);
     }
 

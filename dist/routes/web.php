@@ -47,5 +47,3 @@ Route::middleware('verify_migration_key')->get('/migrate-database', function () 
     print Artisan::output();
 });
 
-Route::post('file/{gameVersion}/{seed}/{mapName}', [MatchmakingController::class, 'seedFilePost']);
-Route::get('file/{gameVersion}/{seed}/{mapName}', [MatchmakingController::class, 'seedFileGet']);

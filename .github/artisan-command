@@ -1,1 +1,1 @@
-migrate --force --no-interaction
+migrate --force

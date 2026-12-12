@@ -41,6 +41,7 @@ class ArchivedPlayerProgression extends Model
         int $gainedCurrencyA,
         int $gainedCurrencyB,
         int $gainedCurrencyC,
+        ?array $base = null,
     ): void {
         if(ArchivedPlayerProgression::archivedPlayerExists($game->id, $user->id))
             return;
@@ -57,6 +58,11 @@ class ArchivedPlayerProgression extends Model
         $archived->gained_currency_a = $gainedCurrencyA;
         $archived->gained_currency_b = $gainedCurrencyB;
         $archived->gained_currency_c = $gainedCurrencyC;
+        // What the player earned without match bonuses (experience, currencyA, currencyB, currencyC), for Match Analytics
+        $archived->base_experience = $base['experience'] ?? null;
+        $archived->base_currency_a = $base['currencyA'] ?? null;
+        $archived->base_currency_b = $base['currencyB'] ?? null;
+        $archived->base_currency_c = $base['currencyC'] ?? null;
         $archived->save();
     }
 

@@ -108,6 +108,9 @@ class Game extends Model
         $archived = new ArchivedGame();
         $archived->id = $this->id;
         $archived->dominant_faction = $dominantFaction;
+        // Match size (1v4, 1v5 ...) for Match Analytics, the game row itself is deleted after the match
+        $archived->hunters = $this->matchConfiguration?->hunters;
+        $archived->runners = $this->matchConfiguration?->runners;
 
         $archived->chat_messages = Cache::get(ModerationController::CHAT_CACHE_KEY . $this->id, []);
 

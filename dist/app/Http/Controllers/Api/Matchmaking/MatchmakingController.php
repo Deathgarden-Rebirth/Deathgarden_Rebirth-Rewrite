@@ -284,11 +284,16 @@ class MatchmakingController extends Controller
                 $currencyMultiplier = fn (string $field): float => $gameApplied ? 1.0 : MatchBonusSchedule::currencyMultiplier($field, $game->created_at);
 
                 $experienceSum = 0;
+                // Amounts without match bonuses, for Match Analytics: what the host reported, divided by the
+                // bonus when the game applied it
+                $base = ['experience' => 0, 'currencyA' => 0, 'currencyB' => 0, 'currencyC' => 0];
 
                 foreach ($request->experienceEvents as $experienceEvent) {
                     // Multiply the amount by the Multiplier of the type
-                    $multiplier = $gameApplied ? 1.0 : $experienceEvent->type->getMultiplier($game->created_at);
+                    $typeMultiplier = $experienceEvent->type->getMultiplier($game->created_at);
+                    $multiplier = $gameApplied ? 1.0 : $typeMultiplier;
                     $experienceSum += (int)($experienceEvent->amount * $multiplier);
+                    $base['experience'] += (int)round($gameApplied ? static::withoutBonus($experienceEvent->amount, $typeMultiplier) : $experienceEvent->amount);
                 }
 
                 $characterData->addExperience($experienceSum);
@@ -301,6 +306,12 @@ class MatchmakingController extends Controller
                 $gainedCurrencyC = 0;
 
                 foreach ($request->earnedCurrencies as $earnedCurrency) {
+                    $baseKey = lcfirst($earnedCurrency['currencyName']);
+                    if (isset($base[$baseKey]))
+                        $base[$baseKey] += (int)round($gameApplied
+                            ? static::withoutBonus($earnedCurrency['amount'], MatchBonusSchedule::currencyMultiplier($baseKey, $game->created_at))
+                            : $earnedCurrency['amount']);
+
                     switch ($earnedCurrency['currencyName']) {
                         case 'CurrencyA':
                             $gainedCurrencyA += (int)($earnedCurrency['amount'] * $currencyMultiplier('currencyA'));
@@ -331,6 +342,7 @@ class MatchmakingController extends Controller
                     $gainedCurrencyA,
                     $gainedCurrencyB,
                     $gainedCurrencyC,
+                    $base,
                 );
             });
         } catch (LockTimeoutException $e) {
@@ -367,6 +379,12 @@ class MatchmakingController extends Controller
     }
   }
 }';
+    }
+
+    /** An amount the game already multiplied by a match bonus, back without it (a x0 bonus leaves nothing to divide). */
+    protected static function withoutBonus(float|int $amount, float $multiplier): float
+    {
+        return $multiplier > 0 ? $amount / $multiplier : $amount;
     }
 
     protected function checkQueueStatus(QueueRequest $request): QueueResponse

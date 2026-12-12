@@ -48,18 +48,23 @@
             @php
                 $cards = [
                     ['matches-per-day', 'Matches per day', 'Bars: matches. Line: Hunter win rate.', 'lg:col-span-2'],
-                    ['hunters', 'Hunter win rate', 'Share of matches where the Hunters were the dominant faction.', ''],
-                    ['runners', 'Scavenger escape rate', 'Share of Scavengers that escaped.', ''],
+                    ['hunters', 'Hunters: pick rate and win rate', 'Pick rate: share of the Hunters played. Win rate: matches where the Hunters were the dominant faction.', ''],
+                    ['runners', 'Scavengers: pick rate and escape rate', 'Pick rate: share of the Scavengers played. Escape rate: share of them that escaped.', ''],
                     ['timeline', 'Match timeline', 'Average downs, deaths and escaped chases per match minute, over the matches with stored events (last '.AnalyticsEvent::RETENTION_DAYS.' days at most).', ''],
                     ['match-averages', 'Average per match', 'Downs, deaths and escaped chases per match, over the same matches as the timeline.', ''],
+                    ['durations', 'Match length by match size', 'Average and median length per match configuration (1v4, 1v5 ...). Matches from before 2026-12-12 use the player count the game reported instead.', ''],
+                    ['disconnects', 'Disconnected players', 'Bars: players that left a match. Lines: share of the Hunters and Scavengers that left.', ''],
+                    ['blood', 'Blood per Scavenger', 'Blood collected and delivered per Scavenger and match. The tooltip has the share delivered.', ''],
+                    ['gains-xp', 'Experience per match', 'Average experience a player earned per match without match bonuses. The tooltip has what was paid out with bonuses. Matches since 2026-12-12.', ''],
+                    ['gains-currency', 'Currency per match', 'Average currency a player earned per match without match bonuses. The tooltip has what was paid out with bonuses. Matches since 2026-12-12.', ''],
+                    ['vambrace', 'Vambrace power accuracy', 'Characters affected per vambrace bolt (special bolts only, no arrows). Area and team bolts can affect several characters, so this can pass 100%.', ''],
                     ['hunter-perks', 'Hunter perks', 'Pick rate and win rate per perk. Deny Deny Deny is left out, every Hunter has it.', ''],
                     ['runner-perks', 'Scavenger perks', 'Pick rate and escape rate per perk.', ''],
                     ['hunter-powers', 'Hunter powers', 'Pick rate and win rate per power. Supercharge is left out, every Hunter has it.', ''],
                     ['runner-powers', 'Scavenger powers', 'Pick rate and escape rate per power.', ''],
                     ['weapons', 'Hunter weapon accuracy', 'Character hits per shot, and headshots per character hit.', ''],
-                    ['vambrace', 'Vambrace power accuracy', 'Characters affected per vambrace bolt (special bolts only, no arrows). Area and team bolts can affect several characters, so this can pass 100%.', ''],
-                    ['maps', 'Maps played', 'Share of the matches per map, every map of the pool. The tooltip has the matches and the average length.', 'lg:col-span-2'],
                     ['exit-reasons', 'Why the exits opened', '', ''],
+                    ['maps', 'Maps played', 'Share of the matches per map, every map of the pool. The tooltip has the matches and the average length.', 'lg:col-span-2'],
                 ];
             @endphp
 

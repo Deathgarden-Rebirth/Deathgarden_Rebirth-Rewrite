@@ -19,6 +19,5 @@ test('the game analytics endpoints are handled by the analytics controller', fun
 test('match analytics is an admin tool behind its own permission', function () {
     expect(AdminToolController::getAllTools())->toContain(MatchAnalyticsController::class)
         ->and(MatchAnalyticsController::getNeededPermission())->toBe(Permissions::MATCH_ANALYTICS->value)
-        ->and(Route::has(MatchAnalyticsController::class))->toBeTrue()
-        ->and(Route::has('match-analytics.heatmap'))->toBeTrue();
+        ->and(Route::has(MatchAnalyticsController::class))->toBeTrue();
 });

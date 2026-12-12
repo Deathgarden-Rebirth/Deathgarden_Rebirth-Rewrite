@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Matchmaking;
 
+use App\Classes\MatchBonus\GameModifierBuilder;
 use App\Console\Commands\ProcessMatchmaking;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Enums\Game\Matchmaking\QueueStatus;
@@ -278,11 +279,16 @@ class MatchmakingController extends Controller
                 else
                     $playerData->quitterState->addStayedMatch($playerData);
 
+                // While the game applies the match bonuses (modifierCenter), the host already sends multiplied amounts
+                $gameApplied = GameModifierBuilder::GAME_APPLIES_BONUSES;
+                $currencyMultiplier = fn (string $field): float => $gameApplied ? 1.0 : MatchBonusSchedule::currencyMultiplier($field, $game->created_at);
+
                 $experienceSum = 0;
 
                 foreach ($request->experienceEvents as $experienceEvent) {
                     // Multiply the amount by the Multiplier of the type
-                    $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier($game->created_at));
+                    $multiplier = $gameApplied ? 1.0 : $experienceEvent->type->getMultiplier($game->created_at);
+                    $experienceSum += (int)($experienceEvent->amount * $multiplier);
                 }
 
                 $characterData->addExperience($experienceSum);
@@ -297,13 +303,13 @@ class MatchmakingController extends Controller
                 foreach ($request->earnedCurrencies as $earnedCurrency) {
                     switch ($earnedCurrency['currencyName']) {
                         case 'CurrencyA':
-                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyA', $game->created_at));
+                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * $currencyMultiplier('currencyA'));
                             break;
                         case 'CurrencyB':
-                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyB', $game->created_at));
+                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * $currencyMultiplier('currencyB'));
                             break;
                         case 'CurrencyC':
-                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyC', $game->created_at));
+                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * $currencyMultiplier('currencyC'));
                     }
                 }
 

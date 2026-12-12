@@ -17,7 +17,9 @@ use App\Http\Responses\Api\Player\UpdateMetadataResponse;
 use App\Models\Game\CharacterData;
 use App\Models\Game\PickedChallenge;
 use App\Models\User\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Ramsey\Uuid\Type\Hexadecimal;
 use Ramsey\Uuid\Uuid;
 
@@ -130,7 +132,24 @@ class MetadataController extends Controller
         else
             $user = User::find($request->playerId);
 
+        // The game sends this update (which creates the picked challenges) and getChallengeProgressionBatch for the
+        // same challenges at the same time. The batch waits for this lock, else it misses the new challenges and the
+        // game does not track them for that match (known issue: Hunter challenges not tracking until switching).
+        try {
+            return Cache::lock(static::characterMetadataLockKey($user->id), 15)
+                ->block(5, fn () => $this->updateCharacterMetadata($user, $request));
+        } catch (LockTimeoutException) {
+            return $this->updateCharacterMetadata($user, $request);
+        }
+    }
 
+    public static function characterMetadataLockKey(string $userId): string
+    {
+        return 'character-metadata-update:'.$userId;
+    }
+
+    private function updateCharacterMetadata(User $user, UpdateMetadataGroupRequest $request): string|bool
+    {
         $characterData = $user->playerData()->characterDataForCharacter($request->group->getCharacter());
 
         $equipment = $this->keepEquippedEmblem($characterData, $request->metadata['equipment']);

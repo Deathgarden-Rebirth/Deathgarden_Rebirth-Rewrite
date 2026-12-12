@@ -158,20 +158,50 @@ draw('timeline', data.timeline.labels, {
     },
 });
 
-draw('maps', data.maps, {
+const minutes = (seconds) => (seconds > 0 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '–');
+
+draw('match-averages', data.timeline.labels, {
+    type: 'bar',
+    data: {
+        labels: ['Downs', 'Deaths', 'Escaped chases'],
+        datasets: [{
+            label: 'Average per match',
+            data: [data.timeline.averages.downs, data.timeline.averages.deaths, data.timeline.averages.chaseEscapes],
+            backgroundColor: [red, amber, blue],
+        }],
+    },
+    options: {
+        scales: { y: { beginAtZero: true } },
+        plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { footer: () => `${data.timeline.matches} matches` } },
+        },
+    },
+});
+
+draw('maps', data.maps.filter((m) => m.games > 0), {
+    type: 'bar',
     data: {
         labels: data.maps.map((m) => m.name),
         datasets: [
-            { type: 'bar', label: 'Matches', data: data.maps.map((m) => m.games), backgroundColor: blue, yAxisID: 'y' },
-            {
-                type: 'line', label: 'Hunter win rate', data: data.maps.map((m) => m.winRate), unit: '%',
-                borderColor: red, backgroundColor: red, yAxisID: 'rate', showLine: false, pointRadius: 6, clip: false,
-            },
+            { label: 'Share of matches', data: data.maps.map((m) => m.share ?? 0), backgroundColor: blue, unit: '%' },
+            { label: 'Hunter win rate', data: data.maps.map((m) => m.winRate), backgroundColor: red, unit: '%' },
         ],
     },
     options: {
-        scales: { y: { beginAtZero: true }, rate: { ...percentAxis, position: 'right', grid: { drawOnChartArea: false } } },
-        plugins: { tooltip: percentTooltip },
+        indexAxis: 'y',
+        scales: { x: percentAxis },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.x ?? '–'}%`,
+                    afterBody: (items) => {
+                        const m = data.maps[items[0].dataIndex];
+                        return `${m.games} matches, average length ${minutes(m.averageLength)}`;
+                    },
+                },
+            },
+        },
     },
 });
 

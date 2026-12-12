@@ -27,6 +27,18 @@ class MatchAnalyticsQueries
         'Runner' => ['perks' => [], 'powers' => []],
     ];
 
+    /**
+     * The maps of the Rebirth map pool (the biome definitions the Rebirth pak ships), so maps nobody played show too.
+     * A played biome that is not listed here is added to the chart on its own.
+     */
+    public const MAP_POOL = [
+        'Biome_Definition_ARC_BlastFurnace', 'Biome_Definition_ARC_Expedition', 'Biome_Definition_ARC_Fortress',
+        'Biome_Definition_ARC_ScrapYard', 'Biome_Definition_DES_City', 'Biome_Definition_DES_Fortress',
+        'Biome_Definition_DES_GoldRush', 'Biome_Definition_DES_Mayan', 'Biome_Definition_DES_OilField',
+        'Biome_Definition_JUN_Fortress', 'Biome_Definition_RuinedCity', 'Biome_Definition_SLU_DownTown',
+        'Biome_Definition_WA_Cemetery', 'Biome_Definition_WA_OG', 'Biome_Definition_WA_Rivers',
+    ];
+
     /** Longest match minute the timeline shows. */
     private const TIMELINE_MINUTES = 20;
 
@@ -300,8 +312,17 @@ class MatchAnalyticsQueries
             $labels,
         );
 
+        // Whole match, not cut at TIMELINE_MINUTES
+        $totals = ['downs' => 0, 'deaths' => 0, 'chaseEscapes' => 0];
+        foreach ($rows as $row) {
+            if (isset($totals[$row->kind]) && (int) $row->minute >= 0) {
+                $totals[$row->kind] += (int) $row->events;
+            }
+        }
+
         return [
             'matches' => $matches,
+            'averages' => array_map(fn (int $count) => $matches > 0 ? round($count / $matches, 2) : 0, $totals),
             'labels' => $last < 0 ? [] : array_map(fn ($m) => $m.'–'.($m + 1).' min', $labels),
             'downs' => $average('downs'),
             'deaths' => $average('deaths'),
@@ -309,23 +330,38 @@ class MatchAnalyticsQueries
         ];
     }
 
+    /**
+     * Every map of the pool with its share of the matches, Hunter win rate and average length.
+     */
     private static function maps(?Carbon $since): array
     {
         $rows = DB::table('analytics_matches as m')
             ->leftJoin('archived_games as g', 'g.id', '=', 'm.id')
             ->when($since, fn ($q) => $q->where('m.created_at', '>=', $since))
             ->whereNotNull('m.biome')
-            ->selectRaw('m.biome as name, COUNT(*) as games, SUM(g.dominant_faction = ?) as wins, AVG(m.round_length) as length', [Faction::Hunter->value])
+            ->selectRaw('m.biome as name, COUNT(*) as games, SUM(g.dominant_faction = ?) as wins, SUM(g.id IS NOT NULL) as decided, AVG(m.round_length) as length', [Faction::Hunter->value])
             ->groupBy('m.biome')
-            ->orderByDesc('games')
-            ->get();
+            ->get()
+            ->keyBy('name');
 
-        return $rows->map(fn ($r) => [
-            'name' => static::biomeName($r->name),
-            'games' => (int) $r->games,
-            'winRate' => static::rate((int) $r->wins, (int) $r->games),
-            'averageLength' => (int) round((float) $r->length),
-        ])->all();
+        $total = (int) $rows->sum('games');
+        $biomes = array_unique([...static::MAP_POOL, ...$rows->keys()->all()]);
+
+        $maps = array_map(function (string $biome) use ($rows, $total) {
+            $row = $rows->get($biome);
+            $games = (int) ($row->games ?? 0);
+
+            return [
+                'name' => static::biomeName($biome),
+                'games' => $games,
+                'share' => static::rate($games, $total),
+                'winRate' => static::rate((int) ($row->wins ?? 0), (int) ($row->decided ?? 0)),
+                'averageLength' => (int) round((float) ($row->length ?? 0)),
+            ];
+        }, $biomes);
+        usort($maps, fn ($a, $b) => [$b['games'], $a['name']] <=> [$a['games'], $b['name']]);
+
+        return $maps;
     }
 
     private static function exitReasons(?Carbon $since): array

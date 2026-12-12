@@ -86,6 +86,10 @@ class MatchAnalyticsQueries
                 'runnerPowers' => static::loadoutStats($since, Faction::Runner, 'powers'),
                 'weapons' => static::weaponAccuracy($since),
                 'vambrace' => static::vambraceAccuracy($since),
+                'blood' => static::bloodPerCharacter($since),
+                'disconnects' => static::disconnectsPerDay($since),
+                'durations' => static::durationsByMatchSize($since),
+                'gains' => static::gainsPerMatch($since),
                 'timeline' => static::matchTimeline($since),
                 'maps' => static::maps($since),
                 'exitReasons' => static::exitReasons($since),
@@ -331,6 +335,167 @@ class MatchAnalyticsQueries
     }
 
     /**
+     * Blood a Scavenger collected (Resource.ResourceCharge.TypeB.UnsecuredEarned) and delivered (banked), per character.
+     */
+    private static function bloodPerCharacter(?Carbon $since): array
+    {
+        $rows = DB::table('analytics_match_players as p')
+            ->leftJoin('analytics_loadouts as l', function ($join) {
+                $join->on('l.analytics_match_id', '=', 'p.analytics_match_id')->on('l.user_id', '=', 'p.user_id');
+            })
+            ->where('p.faction', Faction::Runner->value)
+            ->when($since, fn ($q) => $q->where('p.created_at', '>=', $since))
+            ->selectRaw("l.`character`, p.blood_banked, JSON_EXTRACT(p.raw, '$.resourcesUsage') as resources")
+            ->get();
+
+        $stats = [];
+        foreach ($rows as $row) {
+            $collected = 0;
+            foreach (json_decode($row->resources ?? '[]', true) ?: [] as $resource) {
+                if (($resource['type'] ?? null) === 'Resource.ResourceCharge.TypeB.UnsecuredEarned') {
+                    $collected += (int) ($resource['amount'] ?? 0);
+                }
+            }
+            $name = $row->character ? static::characterName($row->character) : 'Unknown';
+            $stats[$name] ??= ['name' => $name, 'players' => 0, 'collected' => 0, 'delivered' => 0];
+            $stats[$name]['players']++;
+            $stats[$name]['collected'] += $collected;
+            $stats[$name]['delivered'] += (int) $row->blood_banked;
+        }
+        usort($stats, fn ($a, $b) => $b['players'] <=> $a['players']);
+
+        $all = ['players' => array_sum(array_column($stats, 'players')), 'collected' => array_sum(array_column($stats, 'collected')), 'delivered' => array_sum(array_column($stats, 'delivered'))];
+        $row = fn (array $s) => [
+            'name' => $s['name'] ?? 'All Scavengers',
+            'players' => $s['players'],
+            'collected' => $s['players'] > 0 ? round($s['collected'] / $s['players'], 1) : 0,
+            'delivered' => $s['players'] > 0 ? round($s['delivered'] / $s['players'], 1) : 0,
+            'deliveryRate' => static::rate($s['delivered'], $s['collected']),
+        ];
+
+        return $all['players'] > 0 ? [$row($all), ...array_map($row, $stats)] : [];
+    }
+
+    /**
+     * Players that quit a match (has_quit of the end of match call), per day and faction.
+     */
+    private static function disconnectsPerDay(?Carbon $since): array
+    {
+        $rows = static::progressions($since)
+            ->selectRaw('DATE(created_at) as day, played_character, COUNT(*) as players, SUM(has_quit) as quits')
+            ->groupBy('day', 'played_character')
+            ->orderBy('day')
+            ->get();
+
+        $hunters = static::characterValues(Faction::Hunter);
+        $days = [];
+        foreach ($rows as $row) {
+            $faction = in_array($row->played_character, $hunters, true) ? 'hunter' : 'runner';
+            $days[$row->day] ??= ['hunter' => [0, 0], 'runner' => [0, 0]];
+            $days[$row->day][$faction][0] += (int) $row->quits;
+            $days[$row->day][$faction][1] += (int) $row->players;
+        }
+
+        return [
+            'labels' => array_keys($days),
+            'quits' => array_values(array_map(fn ($d) => $d['hunter'][0] + $d['runner'][0], $days)),
+            'hunterRate' => array_values(array_map(fn ($d) => static::rate($d['hunter'][0], $d['hunter'][1]), $days)),
+            'runnerRate' => array_values(array_map(fn ($d) => static::rate($d['runner'][0], $d['runner'][1]), $days)),
+        ];
+    }
+
+    /**
+     * Match length per match size. The size comes from the match configuration (stored since 2026-12-12); for older
+     * matches it falls back to the player counts the game reported, marked as such.
+     */
+    private static function durationsByMatchSize(?Carbon $since): array
+    {
+        $rows = DB::table('analytics_matches as m')
+            ->leftJoin('archived_games as g', 'g.id', '=', 'm.id')
+            ->when($since, fn ($q) => $q->where('m.created_at', '>=', $since))
+            ->whereNotNull('m.round_length')
+            ->select('g.hunters', 'g.runners', 'm.hunter_count', 'm.runner_count', 'm.round_length')
+            ->get();
+
+        $sizes = [];
+        foreach ($rows as $row) {
+            if ($row->hunters !== null && $row->runners !== null) {
+                $key = $row->hunters.'v'.$row->runners;
+            } elseif ($row->hunter_count !== null && $row->runner_count !== null) {
+                $key = $row->hunter_count.'v'.$row->runner_count.' (players)';
+            } else {
+                continue;
+            }
+            $sizes[$key][] = (int) $row->round_length;
+        }
+        ksort($sizes, SORT_NATURAL);
+
+        $result = [];
+        foreach ($sizes as $key => $lengths) {
+            sort($lengths);
+            $count = count($lengths);
+            $middle = intdiv($count, 2);
+            $result[] = [
+                'name' => $key,
+                'games' => $count,
+                'average' => (int) round(array_sum($lengths) / $count),
+                'median' => $count % 2 ? $lengths[$middle] : (int) round(($lengths[$middle - 1] + $lengths[$middle]) / 2),
+                'shortest' => $lengths[0],
+                'longest' => $lengths[$count - 1],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Average experience and currencies a player earned per match without match bonuses, and what was paid out.
+     * Only matches archived since 2026-12-12 know the amount without bonuses.
+     */
+    private static function gainsPerMatch(?Carbon $since): array
+    {
+        $rows = static::progressions($since)
+            ->whereNotNull('base_experience')
+            ->selectRaw('played_character, COUNT(*) as players,
+                SUM(base_experience) as base_xp, SUM(base_currency_a) as base_a, SUM(base_currency_b) as base_b, SUM(base_currency_c) as base_c,
+                SUM(gained_experience) as paid_xp, SUM(gained_currency_a) as paid_a, SUM(gained_currency_b) as paid_b, SUM(gained_currency_c) as paid_c')
+            ->groupBy('played_character')
+            ->get();
+
+        $hunters = static::characterValues(Faction::Hunter);
+        $fields = ['players', 'base_xp', 'base_a', 'base_b', 'base_c', 'paid_xp', 'paid_a', 'paid_b', 'paid_c'];
+        $sums = ['Hunter' => array_fill_keys($fields, 0), 'Scavenger' => array_fill_keys($fields, 0)];
+        foreach ($rows as $row) {
+            $faction = in_array($row->played_character, $hunters, true) ? 'Hunter' : 'Scavenger';
+            foreach ($fields as $field) {
+                $sums[$faction][$field] += (int) $row->{$field};
+            }
+        }
+
+        $average = fn (array $s, string $field) => $s['players'] > 0 ? (int) round($s[$field] / $s['players']) : 0;
+        $result = [];
+        foreach ($sums as $faction => $s) {
+            if ($s['players'] === 0) {
+                continue;
+            }
+            $result[] = [
+                'name' => $faction,
+                'players' => $s['players'],
+                'experience' => $average($s, 'base_xp'),
+                'iron' => $average($s, 'base_a'),
+                'bloodCells' => $average($s, 'base_b'),
+                'ink' => $average($s, 'base_c'),
+                'paidExperience' => $average($s, 'paid_xp'),
+                'paidIron' => $average($s, 'paid_a'),
+                'paidBloodCells' => $average($s, 'paid_b'),
+                'paidInk' => $average($s, 'paid_c'),
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
      * Every map of the pool with its share of the matches, Hunter win rate and average length.
      */
     private static function maps(?Carbon $since): array
@@ -408,9 +573,13 @@ class MatchAnalyticsQueries
 
     private static function rateRows($rows, string $winColumn): array
     {
+        $total = (int) $rows->sum('games');
+
         return $rows->map(fn ($r) => [
             'name' => static::characterName($r->name),
             'games' => (int) $r->games,
+            // share of all played characters of the faction
+            'pickRate' => static::rate((int) $r->games, $total),
             'winRate' => static::rate((int) $r->{$winColumn}, (int) $r->games),
         ])->sortByDesc('games')->values()->all();
     }

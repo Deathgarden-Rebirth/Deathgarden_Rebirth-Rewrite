@@ -52,22 +52,25 @@ draw('matches-per-day', data.matchesPerDay.labels, {
     },
 });
 
-/** Horizontal bars of a rate per name, with the number of games in the tooltip. */
+/** Pick rate and win rate per character, with the number of games in the tooltip. */
 function rateChart(id, rows, label, color) {
     draw(id, rows, {
         type: 'bar',
         data: {
             labels: rows.map((r) => r.name),
-            datasets: [{ label, data: rows.map((r) => r.winRate), backgroundColor: color, unit: '%', games: rows.map((r) => r.games) }],
+            datasets: [
+                { label: 'Pick rate', data: rows.map((r) => r.pickRate), backgroundColor: palette[7], unit: '%' },
+                { label, data: rows.map((r) => r.winRate), backgroundColor: color, unit: '%' },
+            ],
         },
         options: {
             indexAxis: 'y',
             scales: { x: percentAxis },
             plugins: {
-                legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: (ctx) => `${label}: ${ctx.parsed.x ?? '–'}% (${ctx.dataset.games[ctx.dataIndex]} games)`,
+                        label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.x ?? '–'}%`,
+                        afterBody: (items) => `${rows[items[0].dataIndex].games} games`,
                     },
                 },
             },
@@ -199,6 +202,125 @@ draw('maps', data.maps.filter((m) => m.games > 0), {
                         const m = data.maps[items[0].dataIndex];
                         return `${m.games} matches, average length ${minutes(m.averageLength)}`;
                     },
+                },
+            },
+        },
+    },
+});
+
+draw('durations', data.durations, {
+    type: 'bar',
+    data: {
+        labels: data.durations.map((d) => d.name),
+        datasets: [
+            { label: 'Average', data: data.durations.map((d) => +(d.average / 60).toFixed(2)), backgroundColor: blue },
+            { label: 'Median', data: data.durations.map((d) => +(d.median / 60).toFixed(2)), backgroundColor: amber },
+        ],
+    },
+    options: {
+        scales: { y: { beginAtZero: true, title: { display: true, text: 'Minutes' } } },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: (ctx) => {
+                        const d = data.durations[ctx.dataIndex];
+                        return `${ctx.dataset.label}: ${minutes(ctx.datasetIndex === 0 ? d.average : d.median)}`;
+                    },
+                    afterBody: (items) => {
+                        const d = data.durations[items[0].dataIndex];
+                        return `${d.games} matches, shortest ${minutes(d.shortest)}, longest ${minutes(d.longest)}`;
+                    },
+                },
+            },
+        },
+    },
+});
+
+draw('disconnects', data.disconnects.labels, {
+    data: {
+        labels: data.disconnects.labels,
+        datasets: [
+            { type: 'bar', label: 'Players that left', data: data.disconnects.quits, backgroundColor: palette[7], yAxisID: 'y' },
+            {
+                type: 'line', label: 'Hunters that left', data: data.disconnects.hunterRate, unit: '%',
+                borderColor: red, backgroundColor: red, yAxisID: 'rate', spanGaps: true, clip: false,
+            },
+            {
+                type: 'line', label: 'Scavengers that left', data: data.disconnects.runnerRate, unit: '%',
+                borderColor: blue, backgroundColor: blue, yAxisID: 'rate', spanGaps: true, clip: false,
+            },
+        ],
+    },
+    options: {
+        scales: { y: { beginAtZero: true }, rate: { ...percentAxis, position: 'right', grid: { drawOnChartArea: false } } },
+        plugins: { tooltip: percentTooltip },
+    },
+});
+
+draw('blood', data.blood, {
+    type: 'bar',
+    data: {
+        labels: data.blood.map((b) => b.name),
+        datasets: [
+            { label: 'Collected', data: data.blood.map((b) => b.collected), backgroundColor: red },
+            { label: 'Delivered', data: data.blood.map((b) => b.delivered), backgroundColor: amber },
+        ],
+    },
+    options: {
+        indexAxis: 'y',
+        scales: { x: { beginAtZero: true } },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    afterBody: (items) => {
+                        const b = data.blood[items[0].dataIndex];
+                        return `${b.deliveryRate ?? '–'}% delivered, ${b.players} Scavengers`;
+                    },
+                },
+            },
+        },
+    },
+});
+
+const factionColor = (name) => (name === 'Hunter' ? red : blue);
+
+draw('gains-xp', data.gains, {
+    type: 'bar',
+    data: {
+        labels: data.gains.map((g) => g.name),
+        datasets: [{ label: 'Experience without bonuses', data: data.gains.map((g) => g.experience), backgroundColor: data.gains.map((g) => factionColor(g.name)) }],
+    },
+    options: {
+        scales: { y: { beginAtZero: true } },
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    afterBody: (items) => {
+                        const g = data.gains[items[0].dataIndex];
+                        return `Paid out with bonuses: ${g.paidExperience.toLocaleString()} (${g.players} players)`;
+                    },
+                },
+            },
+        },
+    },
+});
+
+const currencies = [['Iron', 'iron', 'paidIron'], ['Blood Cells', 'bloodCells', 'paidBloodCells'], ['Ink', 'ink', 'paidInk']];
+draw('gains-currency', data.gains, {
+    type: 'bar',
+    data: {
+        labels: currencies.map((c) => c[0]),
+        datasets: data.gains.map((g) => ({
+            label: g.name, data: currencies.map((c) => g[c[1]]), backgroundColor: factionColor(g.name), paid: currencies.map((c) => g[c[2]]),
+        })),
+    },
+    options: {
+        scales: { y: { beginAtZero: true } },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toLocaleString()} (paid out with bonuses: ${ctx.dataset.paid[ctx.dataIndex].toLocaleString()})`,
                 },
             },
         },

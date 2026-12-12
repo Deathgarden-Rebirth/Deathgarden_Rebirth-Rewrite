@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('api')->prefix('api')->group(base_path('routes/api.php'));
             Route::middleware(['api', 'api.session'])->prefix('moderation')->group(base_path('routes/moderation.php'));
             Route::middleware('web')->group(base_path('routes/web.php'));
+            Route::middleware(['api', 'api.session'])->group(base_path('routes/files.php'));
             Route::middleware(['api', 'api.session'])->prefix('api')->group(base_path('routes/deathgardenApi.php'));
             Route::middleware(['api', 'api.session'])->prefix('metrics')->group(base_path('routes/metrics.php'));
             Route::middleware(['api', 'api.session'])->group(base_path('routes/messages.php'));

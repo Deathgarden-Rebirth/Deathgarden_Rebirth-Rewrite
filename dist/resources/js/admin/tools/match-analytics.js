@@ -182,31 +182,37 @@ draw('match-averages', data.timeline.labels, {
     },
 });
 
-draw('maps', data.maps.filter((m) => m.games > 0), {
-    type: 'bar',
-    data: {
-        labels: data.maps.map((m) => m.name),
-        datasets: [
-            { label: 'Share of matches', data: data.maps.map((m) => m.share ?? 0), backgroundColor: blue, unit: '%' },
-            { label: 'Hunter win rate', data: data.maps.map((m) => m.winRate), backgroundColor: red, unit: '%' },
-        ],
-    },
-    options: {
-        indexAxis: 'y',
-        scales: { x: percentAxis },
-        plugins: {
-            tooltip: {
-                callbacks: {
-                    label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.x ?? '–'}%`,
-                    afterBody: (items) => {
-                        const m = data.maps[items[0].dataIndex];
-                        return `${m.games} matches, average length ${minutes(m.averageLength)}`;
+/** Share of matches and Hunter win rate per entry (maps, game modes), with every entry listed. */
+function shareChart(id, rows) {
+    draw(id, rows.filter((r) => r.games > 0), {
+        type: 'bar',
+        data: {
+            labels: rows.map((r) => r.name),
+            datasets: [
+                { label: 'Share of matches', data: rows.map((r) => r.share ?? 0), backgroundColor: blue, unit: '%' },
+                { label: 'Hunter win rate', data: rows.map((r) => r.winRate), backgroundColor: red, unit: '%' },
+            ],
+        },
+        options: {
+            indexAxis: 'y',
+            scales: { x: percentAxis },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.x ?? '–'}%`,
+                        afterBody: (items) => {
+                            const r = rows[items[0].dataIndex];
+                            return `${r.games} matches, average length ${minutes(r.averageLength)}`;
+                        },
                     },
                 },
             },
         },
-    },
-});
+    });
+}
+
+shareChart('maps', data.maps);
+shareChart('game-modes', data.gameModes);
 
 draw('durations', data.durations, {
     type: 'bar',

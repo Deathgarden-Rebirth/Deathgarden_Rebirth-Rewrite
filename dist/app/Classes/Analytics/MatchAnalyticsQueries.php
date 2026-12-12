@@ -92,6 +92,7 @@ class MatchAnalyticsQueries
                 'gains' => static::gainsPerMatch($since),
                 'timeline' => static::matchTimeline($since),
                 'maps' => static::maps($since),
+                'gameModes' => static::gameModes($since),
                 'exitReasons' => static::exitReasons($since),
                 'generatedAt' => Carbon::now()->toDateTimeString(),
             ];
@@ -493,6 +494,44 @@ class MatchAnalyticsQueries
         }
 
         return $result;
+    }
+
+    /**
+     * Matches per game mode (match configuration), with every enabled configuration so unplayed ones show too.
+     * The configuration is stored on archived games since 2026-12-12.
+     */
+    private static function gameModes(?Carbon $since): array
+    {
+        $rows = DB::table('archived_games as g')
+            ->leftJoin('analytics_matches as m', 'm.id', '=', 'g.id')
+            ->when($since, fn ($q) => $q->where('g.created_at', '>=', $since))
+            ->whereNotNull('g.match_configuration')
+            ->selectRaw('g.match_configuration as name, COUNT(*) as games, SUM(g.dominant_faction = ?) as wins, AVG(m.round_length) as length', [Faction::Hunter->value])
+            ->groupBy('g.match_configuration')
+            ->get()
+            ->keyBy('name');
+
+        $total = (int) $rows->sum('games');
+        $names = array_unique([
+            ...DB::table('match_configurations')->where('enabled', true)->orderBy('name')->pluck('name')->all(),
+            ...$rows->keys()->all(),
+        ]);
+
+        $modes = array_map(function (string $name) use ($rows, $total) {
+            $row = $rows->get($name);
+            $games = (int) ($row->games ?? 0);
+
+            return [
+                'name' => $name,
+                'games' => $games,
+                'share' => static::rate($games, $total),
+                'winRate' => static::rate((int) ($row->wins ?? 0), $games),
+                'averageLength' => (int) round((float) ($row->length ?? 0)),
+            ];
+        }, $names);
+        usort($modes, fn ($a, $b) => [$b['games'], $a['name']] <=> [$a['games'], $b['name']]);
+
+        return $modes;
     }
 
     /**

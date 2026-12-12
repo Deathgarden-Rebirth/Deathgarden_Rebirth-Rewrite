@@ -64,6 +64,7 @@
                     ['runner-powers', 'Scavenger powers', 'Pick rate and escape rate per power.', ''],
                     ['weapons', 'Hunter weapon accuracy', 'Character hits per shot, and headshots per character hit.', ''],
                     ['exit-reasons', 'Why the exits opened', '', ''],
+                    ['game-modes', 'Game modes played', 'Share of the matches per game mode (match configuration), every enabled one. Matches since 2026-12-12. The tooltip has the matches and the average length.', 'lg:col-span-2'],
                     ['maps', 'Maps played', 'Share of the matches per map, every map of the pool. The tooltip has the matches and the average length.', 'lg:col-span-2'],
                 ];
             @endphp
@@ -75,7 +76,7 @@
                         @if($note !== '')
                             <div class="text-sm text-slate-500 dark:text-slate-400 mb-2">{{ $note }}</div>
                         @endif
-                        <div class="relative {{ $id === 'maps' ? 'h-[36rem]' : 'h-96' }}">
+                        <div class="relative {{ in_array($id, ['maps', 'game-modes']) ? 'h-[36rem]' : 'h-96' }}">
                             <canvas id="chart-{{ $id }}"></canvas>
                             <div class="chart-empty hidden absolute inset-0 items-center justify-center text-slate-400">
                                 No data in this period yet.

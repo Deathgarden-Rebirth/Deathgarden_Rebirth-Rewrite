@@ -6,7 +6,6 @@ use App\Enums\Game\CharacterState;
 use App\Enums\Game\Faction;
 use App\Enums\Game\Hunter;
 use App\Enums\Game\Runner;
-use App\Models\Admin\Analytics\AnalyticsEvent;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,12 +21,14 @@ class MatchAnalyticsQueries
 {
     public const PERIODS = [7 => 'Last 7 days', 30 => 'Last 30 days', 90 => 'Last 90 days', 0 => 'All time'];
 
-    public const HEATMAP_LAYERS = [
-        'downs' => 'Downs',
-        'deaths' => 'Deaths',
-        'loot' => 'Loot taken',
-        'chases' => 'Chase ends (Hunter position)',
+    /** Perks and powers every player of the faction has: their pick rate says nothing, so the charts leave them out. */
+    private const ALWAYS_EQUIPPED = [
+        'Hunter' => ['perks' => ['deny deny deny'], 'powers' => ['supercharge']],
+        'Runner' => ['perks' => [], 'powers' => []],
     ];
+
+    /** Longest match minute the timeline shows. */
+    private const TIMELINE_MINUTES = 20;
 
     private const CACHE_SECONDS = 300;
 
@@ -72,6 +73,8 @@ class MatchAnalyticsQueries
                 'hunterPowers' => static::loadoutStats($since, Faction::Hunter, 'powers'),
                 'runnerPowers' => static::loadoutStats($since, Faction::Runner, 'powers'),
                 'weapons' => static::weaponAccuracy($since),
+                'vambrace' => static::vambraceAccuracy($since),
+                'timeline' => static::matchTimeline($since),
                 'maps' => static::maps($since),
                 'exitReasons' => static::exitReasons($since),
                 'generatedAt' => Carbon::now()->toDateTimeString(),
@@ -155,6 +158,7 @@ class MatchAnalyticsQueries
             ->get();
 
         $total = $rows->count();
+        $hidden = static::ALWAYS_EQUIPPED[$faction->value][$column] ?? [];
         $stats = [];
         foreach ($rows as $row) {
             $won = $faction === Faction::Hunter
@@ -163,6 +167,9 @@ class MatchAnalyticsQueries
             $known = $faction === Faction::Hunter ? $row->dominant_faction !== null : $row->character_state !== null;
 
             foreach (array_unique(json_decode($row->items, true) ?: []) as $item) {
+                if (in_array(mb_strtolower($item), $hidden, true)) {
+                    continue;
+                }
                 $stats[$item] ??= ['name' => $item, 'picks' => 0, 'decided' => 0, 'wins' => 0];
                 $stats[$item]['picks']++;
                 if ($known) {
@@ -183,8 +190,10 @@ class MatchAnalyticsQueries
 
     private static function weaponAccuracy(?Carbon $since): array
     {
+        // Hunter weapons only: the Scavenger bow's shots mix arrows and vambrace bolts (see vambraceAccuracy)
         $rows = DB::table('analytics_match_players')
             ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+            ->where('faction', Faction::Hunter->value)
             ->select('faction', 'weapons')
             ->get();
 
@@ -192,6 +201,9 @@ class MatchAnalyticsQueries
         foreach ($rows as $row) {
             foreach (json_decode($row->weapons, true) ?: [] as $weapon) {
                 $name = $weapon['weapon'];
+                if ($name === 'BP_Bow_C') {
+                    continue;
+                }
                 $stats[$name] ??= ['name' => static::weaponName($name), 'faction' => $row->faction, 'shots' => 0, 'characterHits' => 0, 'headshots' => 0];
                 $stats[$name]['shots'] += $weapon['shots'];
                 $stats[$name]['characterHits'] += $weapon['characterHits'];
@@ -203,10 +215,98 @@ class MatchAnalyticsQueries
 
         return array_map(fn ($s) => [
             ...$s,
-            // Bows can hit several targets per shot, so this can go above 100%
             'hitRate' => static::rate($s['characterHits'], $s['shots']),
             'headshotRate' => static::rate($s['headshots'], $s['characterHits']),
         ], array_slice($stats, 0, 15));
+    }
+
+    /**
+     * Vambrace bolts per power: bolts fired and how many characters they affected (see MatchAnalyticsParser::vambraceBolts).
+     */
+    private static function vambraceAccuracy(?Carbon $since): array
+    {
+        $rows = DB::table('analytics_match_players as p')
+            ->leftJoin('analytics_loadouts as l', function ($join) {
+                $join->on('l.analytics_match_id', '=', 'p.analytics_match_id')->on('l.user_id', '=', 'p.user_id');
+            })
+            ->where('p.faction', Faction::Runner->value)
+            ->when($since, fn ($q) => $q->where('p.created_at', '>=', $since))
+            ->selectRaw("l.`character`, l.powers, JSON_EXTRACT(p.raw, '$.resourcesUsage') as resources, JSON_EXTRACT(p.raw, '$.effectsAppliedCounts') as effects")
+            ->get();
+
+        $stats = [];
+        foreach ($rows as $row) {
+            $bolts = MatchAnalyticsParser::vambraceBolts(json_decode($row->resources ?? '[]', true), json_decode($row->effects ?? '[]', true));
+            if ($bolts['bolts'] === 0) {
+                continue;
+            }
+            $power = (json_decode($row->powers ?? '[]', true) ?: [])[0] ?? 'Unknown power';
+            $name = $row->character ? $power.' ('.static::characterName($row->character).')' : $power;
+            $stats[$name] ??= ['name' => $name, 'players' => 0, 'bolts' => 0, 'effects' => 0];
+            $stats[$name]['players']++;
+            $stats[$name]['bolts'] += $bolts['bolts'];
+            $stats[$name]['effects'] += $bolts['effects'];
+        }
+        usort($stats, fn ($a, $b) => $b['bolts'] <=> $a['bolts']);
+
+        return array_map(fn ($s) => [
+            ...$s,
+            'hitRate' => static::rate($s['effects'], $s['bolts']),
+            'boltsPerMatch' => round($s['bolts'] / $s['players'], 1),
+        ], array_slice($stats, 0, 15));
+    }
+
+    /**
+     * Downs, deaths and chase ends per minute of the match, averaged over the matches with stored events.
+     */
+    private static function matchTimeline(?Carbon $since): array
+    {
+        $starts = DB::table('analytics_events')
+            ->where('event_type', 'gm_match_started')
+            ->whereNotNull('event_time')
+            ->when($since, fn ($q) => $q->where('created_at', '>=', $since))
+            ->groupBy('analytics_match_id')
+            ->selectRaw('analytics_match_id, MIN(event_time) as started_at');
+
+        $matches = DB::query()->fromSub($starts, 's')->count();
+
+        $rows = DB::table('analytics_events as e')
+            ->joinSub($starts, 's', 's.analytics_match_id', '=', 'e.analytics_match_id')
+            ->whereIn('e.event_type', ['gm_player_state_changed', 'gm_player_pursuit_ended'])
+            ->whereNotNull('e.event_time')
+            ->selectRaw("FLOOR(TIMESTAMPDIFF(SECOND, s.started_at, e.event_time) / 60) as minute,
+                CASE
+                    WHEN e.event_type = 'gm_player_pursuit_ended' AND JSON_UNQUOTE(JSON_EXTRACT(e.data, '$.pursuit_outcome')) = 'Resolved_Escape' THEN 'chaseEscapes'
+                    WHEN JSON_UNQUOTE(JSON_EXTRACT(e.data, '$.health_state')) = 'Downed' THEN 'downs'
+                    WHEN JSON_UNQUOTE(JSON_EXTRACT(e.data, '$.health_state')) = 'Dead' THEN 'deaths'
+                END as kind, COUNT(*) as events")
+            ->groupBy('minute', 'kind')
+            ->get();
+
+        $series = ['downs' => [], 'deaths' => [], 'chaseEscapes' => []];
+        $last = -1;
+        foreach ($rows as $row) {
+            $minute = (int) $row->minute;
+            if ($minute < 0 || $minute >= static::TIMELINE_MINUTES || ! isset($series[$row->kind])) {
+                continue;
+            }
+            $series[$row->kind][$minute] = (int) $row->events;
+            $last = max($last, $minute);
+        }
+
+        $labels = range(0, max($last, 0));
+        $average = fn (string $kind) => array_map(
+            fn (int $minute) => $matches > 0 ? round(($series[$kind][$minute] ?? 0) / $matches, 2) : 0,
+            $labels,
+        );
+
+        return [
+            'matches' => $matches,
+            'labels' => $last < 0 ? [] : array_map(fn ($m) => $m.'–'.($m + 1).' min', $labels),
+            'downs' => $average('downs'),
+            'deaths' => $average('deaths'),
+            'chaseEscapes' => $average('chaseEscapes'),
+        ];
     }
 
     private static function maps(?Carbon $since): array
@@ -237,59 +337,6 @@ class MatchAnalyticsQueries
             ->orderByDesc('games')
             ->get()
             ->map(fn ($r) => ['name' => $r->name, 'games' => (int) $r->games])
-            ->all();
-    }
-
-    /**
-     * Biomes that have stored events, for the heatmap selector.
-     *
-     * @return array<string, string> biome definition => readable name
-     */
-    public static function heatmapBiomes(): array
-    {
-        return Cache::remember('match-analytics-biomes', static::CACHE_SECONDS, function () {
-            return AnalyticsEvent::where('event_type', 'gm_world_built')
-                ->selectRaw("DISTINCT JSON_UNQUOTE(JSON_EXTRACT(data, '$.biome_name')) as biome")
-                ->pluck('biome')
-                ->filter()
-                ->sort()
-                ->mapWithKeys(fn ($biome) => [$biome => static::biomeName($biome)])
-                ->all();
-        });
-    }
-
-    /**
-     * Map positions (x, y in Unreal units) of one heatmap layer on one biome. Limited to the newest points.
-     *
-     * @return array<int, array{0: float, 1: float}>
-     */
-    public static function heatmapPoints(string $biome, string $layer, int $limit = 20000): array
-    {
-        if (! array_key_exists($layer, static::HEATMAP_LAYERS)) {
-            return [];
-        }
-
-        $matchIds = AnalyticsEvent::where('event_type', 'gm_world_built')
-            ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(data, '$.biome_name')) = ?", [$biome])
-            ->select('analytics_match_id');
-
-        $query = AnalyticsEvent::whereIn('analytics_match_id', $matchIds)
-            ->whereNotNull('pos_x')
-            ->whereNotNull('pos_y');
-
-        match ($layer) {
-            'downs' => $query->where('event_type', 'gm_player_state_changed')
-                ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(data, '$.health_state')) = 'Downed'"),
-            'deaths' => $query->where('event_type', 'gm_player_state_changed')
-                ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(data, '$.health_state')) = 'Dead'"),
-            'loot' => $query->where('event_type', 'gm_player_resource_looted'),
-            'chases' => $query->where('event_type', 'gm_player_pursuit_ended'),
-        };
-
-        return $query->orderByDesc('id')
-            ->limit($limit)
-            ->get(['pos_x', 'pos_y'])
-            ->map(fn ($e) => [round($e->pos_x), round($e->pos_y)])
             ->all();
     }
 

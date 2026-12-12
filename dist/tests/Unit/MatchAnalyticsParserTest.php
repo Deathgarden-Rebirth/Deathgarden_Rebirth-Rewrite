@@ -80,3 +80,19 @@ test('broken payloads are ignored', function (mixed $payload) {
     'no match id' => [['data' => ['event_id' => '8ddf6dde-4dca-6550-a582-98bfca24ed2b', 'event_type' => 'gm_world_built']]],
     'bad event id' => [['data' => ['event_id' => 'x', 'event_type' => 'gm_world_built', 'session_match_id' => 'a365b181-8b4c-44b6-b85d-cc0985857541']]],
 ]);
+
+test('vambrace bolts come from the NPI resource and the applied effects', function () {
+    // Deadfall with caltrops, dev match 01a26858 (2026-12-12)
+    $resources = [
+        ['type' => 'Resource.Ammo.ClipExpended', 'amount' => 25],
+        ['type' => 'Resource.NPIEarned', 'amount' => 17],
+        ['type' => 'Resource.NPIExpended', 'amount' => 12],
+    ];
+    $effects = [
+        ['effectSource' => 'BP_Arrow_StaminaBuff_C', 'count' => 2],
+        ['effectSource' => 'BP_Caltrop_Stun_T1_C', 'count' => 6],
+    ];
+
+    expect(MatchAnalyticsParser::vambraceBolts($resources, $effects))->toBe(['bolts' => 12, 'effects' => 8])
+        ->and(MatchAnalyticsParser::vambraceBolts(null, 'x'))->toBe(['bolts' => 0, 'effects' => 0]);
+});

@@ -139,6 +139,34 @@ class MatchAnalyticsParser
         return array_values($sums);
     }
 
+    /**
+     * Vambrace power bolts of a Scavenger, from the raw round data of an EndOfMatchMetric.
+     * The bow's shot count holds arrows and vambrace bolts together (totalShotsFired = Resource.Ammo.ClipExpended
+     * + Resource.NPIExpended in the live logs), so the bolts come from the NPI resource. A bolt that takes effect
+     * is counted in effectsAppliedCounts under its effect class (BP_Arrow_Heal_C, BP_Caltrop_Stun_T1_C ...),
+     * once per character it affects. Scavengers only apply effects through their vambrace power, so all of
+     * them are counted.
+     *
+     * @return array{bolts: int, effects: int}
+     */
+    public static function vambraceBolts(mixed $resourcesUsage, mixed $effectsApplied): array
+    {
+        $bolts = 0;
+        foreach (is_array($resourcesUsage) ? $resourcesUsage : [] as $resource) {
+            if (($resource['type'] ?? null) === 'Resource.NPIExpended') {
+                $bolts += self::count($resource['amount'] ?? 0);
+            }
+        }
+        $effects = 0;
+        foreach (is_array($effectsApplied) ? $effectsApplied : [] as $effect) {
+            if (is_string($effect['effectSource'] ?? null)) {
+                $effects += self::count($effect['count'] ?? 0);
+            }
+        }
+
+        return ['bolts' => $bolts, 'effects' => $effects];
+    }
+
     /** BP_AssaultRifle_C_0 -> BP_AssaultRifle_C */
     public static function weaponClass(string $key): string
     {

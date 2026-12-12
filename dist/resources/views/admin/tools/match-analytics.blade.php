@@ -1,4 +1,5 @@
 @php
+    use App\Classes\Analytics\MatchAnalyticsFilter;
     use App\Classes\Analytics\MatchAnalyticsQueries;
     use App\Models\Admin\Analytics\AnalyticsEvent;
 
@@ -15,20 +16,77 @@
     <div class="w-full p-2 md:px-16 bg-inherit">
         <div class="container mx-auto flex flex-col gap-6 my-6">
 
-            <form method="get" action="{{ route(\App\Http\Controllers\Web\Admin\Tools\MatchAnalyticsController::class) }}"
-                  class="flex flex-wrap items-center justify-between gap-4">
+            @php
+                $select = 'rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1';
+                $route = route(\App\Http\Controllers\Web\Admin\Tools\MatchAnalyticsController::class);
+            @endphp
+            <div class="flex flex-wrap items-baseline justify-between gap-4">
                 <span class="headline">Match Analytics</span>
-                <div class="flex items-center gap-3">
-                    <label for="days">Period</label>
-                    <select id="days" name="days" onchange="this.form.submit()"
-                            class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
-                        @foreach(MatchAnalyticsQueries::PERIODS as $value => $label)
-                            <option value="{{ $value }}" @selected($days === $value)>{{ $label }}</option>
+                <span class="text-sm text-slate-400">{{ $filter->describe() }} · Updated {{ $summary['generatedAt'] }}</span>
+            </div>
+
+            <form method="get" action="{{ $route }}"
+                  class="flex flex-wrap items-end gap-4 bg-slate-300 dark:bg-slate-800 border dark:border-slate-500 rounded-xl p-4">
+                <label class="flex flex-col gap-1 text-sm">
+                    Period
+                    <select name="period" id="analytics-period" class="{{ $select }}">
+                        @foreach(MatchAnalyticsFilter::PERIODS as $value => $label)
+                            <option value="{{ $value }}" @selected($filter->period === (string) $value)>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <span class="text-sm text-slate-400">Updated {{ $summary['generatedAt'] }}</span>
+                </label>
+                <label class="flex flex-col gap-1 text-sm" data-custom-range @style(['display: none' => $filter->period !== 'custom'])>
+                    From
+                    <input type="date" name="from" value="{{ $filter->period === 'custom' ? $filter->from?->toDateString() : '' }}" class="{{ $select }}">
+                </label>
+                <label class="flex flex-col gap-1 text-sm" data-custom-range @style(['display: none' => $filter->period !== 'custom'])>
+                    To
+                    <input type="date" name="to" value="{{ $filter->period === 'custom' ? $filter->until?->copy()->subDay()->toDateString() : '' }}" class="{{ $select }}">
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    Character
+                    <select name="character" class="{{ $select }}">
+                        <option value="">All characters</option>
+                        @foreach($options['characters'] as $group => $characters)
+                            <optgroup label="{{ $group }}">
+                                @foreach($characters as $value => $label)
+                                    <option value="{{ $value }}" @selected($filter->character === $value)>{{ $label }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    Map
+                    <select name="map" class="{{ $select }}">
+                        <option value="">All maps</option>
+                        @foreach($options['maps'] as $value => $label)
+                            <option value="{{ $value }}" @selected($filter->map === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    Game mode
+                    <select name="mode" class="{{ $select }}">
+                        <option value="">All game modes</option>
+                        @foreach($options['modes'] as $mode)
+                            <option value="{{ $mode }}" @selected($filter->mode === $mode)>{{ $mode }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <div class="flex gap-3">
+                    <button type="submit" class="rounded-md bg-blue-600 hover:bg-blue-500 text-white px-4 py-1">Apply</button>
+                    <a href="{{ $route }}" class="rounded-md border border-slate-500 px-4 py-1">Reset</a>
                 </div>
             </form>
+
+            @if($filter->character !== null)
+                <div class="text-sm text-slate-500 dark:text-slate-400 -mt-3">
+                    Match charts count the matches with {{ MatchAnalyticsQueries::characterName($filter->character) }}.
+                    {{ $filter->characterFaction() === \App\Enums\Game\Faction::Hunter ? 'Hunter' : 'Scavenger' }} perks, powers, weapons, vambrace and blood count {{ MatchAnalyticsQueries::characterName($filter->character) }} only;
+                    the other side's charts count the players in those matches. Map and game mode filters only cover matches with full stats or since 2026-12-12.
+                </div>
+            @endif
 
             <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 @foreach([

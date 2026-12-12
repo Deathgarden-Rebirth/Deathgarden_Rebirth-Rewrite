@@ -46,6 +46,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('players/ban/status', [PlayerController::class, 'getBanStatus']);
         Route::get('modifierCenter/modifiers/me', [ModifierCenterController::class, 'modifiersMe']);
+        Route::get('modifierCenter/modifiers/{userId}', [ModifierCenterController::class, 'modifiersOfUser']);
 
         Route::get('messages/count', [InboxController::class, 'count']);
         Route::get('messages/list', [InboxController::class, 'list']);

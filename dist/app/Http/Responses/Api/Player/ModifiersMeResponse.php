@@ -13,9 +13,19 @@ class ModifiersMeResponse
         'C50FFFBF-46866131-82F45890-651797CE',
     ];
 
-    public function __construct(string $userId, string $token)
+    /**
+     * Game modifiers (see GameModifierBuilder). The client reads root.modifiers; the same list is also sent
+     * at the top level in case the HTTP layer already wraps the body in "root".
+     */
+    public array $modifiers;
+
+    public array $root;
+
+    public function __construct(string $userId, string $token, array $modifiers = [])
     {
         $this->TokenId = $token;
         $this->UserId = $userId;
+        $this->modifiers = $modifiers;
+        $this->root = ['modifiers' => $modifiers];
     }
 }

@@ -50,14 +50,15 @@
                     ['matches-per-day', 'Matches per day', 'Bars: matches. Line: Hunter win rate.', 'lg:col-span-2'],
                     ['hunters', 'Hunter win rate', 'Share of matches where the Hunters were the dominant faction.', ''],
                     ['runners', 'Scavenger escape rate', 'Share of Scavengers that escaped.', ''],
-                    ['timeline', 'Match timeline', 'Average downs, deaths and escaped chases per match minute, over the matches with stored events (last '.AnalyticsEvent::RETENTION_DAYS.' days at most).', 'lg:col-span-2'],
+                    ['timeline', 'Match timeline', 'Average downs, deaths and escaped chases per match minute, over the matches with stored events (last '.AnalyticsEvent::RETENTION_DAYS.' days at most).', ''],
+                    ['match-averages', 'Average per match', 'Downs, deaths and escaped chases per match, over the same matches as the timeline.', ''],
                     ['hunter-perks', 'Hunter perks', 'Pick rate and win rate per perk. Deny Deny Deny is left out, every Hunter has it.', ''],
                     ['runner-perks', 'Scavenger perks', 'Pick rate and escape rate per perk.', ''],
                     ['hunter-powers', 'Hunter powers', 'Pick rate and win rate per power. Supercharge is left out, every Hunter has it.', ''],
                     ['runner-powers', 'Scavenger powers', 'Pick rate and escape rate per power.', ''],
                     ['weapons', 'Hunter weapon accuracy', 'Character hits per shot, and headshots per character hit.', ''],
                     ['vambrace', 'Vambrace power accuracy', 'Characters affected per vambrace bolt (special bolts only, no arrows). Area and team bolts can affect several characters, so this can pass 100%.', ''],
-                    ['maps', 'Maps', 'Bars: matches. Line: Hunter win rate.', ''],
+                    ['maps', 'Maps played', 'Share of the matches per map, every map of the pool. The tooltip has the matches and the average length.', 'lg:col-span-2'],
                     ['exit-reasons', 'Why the exits opened', '', ''],
                 ];
             @endphp
@@ -69,7 +70,7 @@
                         @if($note !== '')
                             <div class="text-sm text-slate-500 dark:text-slate-400 mb-2">{{ $note }}</div>
                         @endif
-                        <div class="relative h-96">
+                        <div class="relative {{ $id === 'maps' ? 'h-[36rem]' : 'h-96' }}">
                             <canvas id="chart-{{ $id }}"></canvas>
                             <div class="chart-empty hidden absolute inset-0 items-center justify-center text-slate-400">
                                 No data in this period yet.

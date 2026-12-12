@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web\Admin\Tools;
 
+use App\Classes\Analytics\MatchAnalyticsFilter;
 use App\Classes\Analytics\MatchAnalyticsQueries;
 use App\Enums\Auth\Permissions;
 use Illuminate\Http\Request;
@@ -18,11 +19,12 @@ class MatchAnalyticsController extends AdminToolController
 
     public function index(Request $request)
     {
-        $days = (int) $request->query('days', 30);
+        $filter = MatchAnalyticsFilter::fromInput($request->query());
 
         return view('admin.tools.match-analytics', [
-            'days' => $days,
-            'summary' => MatchAnalyticsQueries::summary($days),
+            'filter' => $filter,
+            'options' => MatchAnalyticsQueries::filterOptions(),
+            'summary' => MatchAnalyticsQueries::summary($filter),
         ]);
     }
 }

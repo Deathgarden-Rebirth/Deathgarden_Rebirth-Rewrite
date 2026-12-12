@@ -185,19 +185,23 @@ class InboxController extends Controller
             }
             else if($reward->type === 'Inventory') {
                 $itemUuid = Uuid::fromString($reward->id)->toString();
+                // The game reads inventory ids as 32 hex digits without dashes (like messages/list and the
+                // inventory list send them); a dashed UUID is not matched to the item, so it only showed up
+                // after the next full inventory load (restart or match end).
+                $itemHex = Uuid::fromString($reward->id)->getHex()->toString();
 
                 try {
                     $playerData->inventory()->attach($itemUuid);
                     // Since we can only have one occurrence of an item in the inventory, and an exception gets thrown when we try to add the same item twice
                     // we can just hard code the new and received amount to 1.
                     $response->inventories[] = new InboxMessageClaimedReward(
-                        $reward->id,
+                        $itemHex,
                         1,
                         1,
                     );
                 } catch(UniqueConstraintViolationException $e) {
                     $response->inventories[] = new InboxMessageClaimedReward(
-                        $reward->id,
+                        $itemHex,
                         1,
                         0,
                     );

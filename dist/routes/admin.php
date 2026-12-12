@@ -67,7 +67,6 @@ Route::post('match-configuration/bonus-schedule', [MatchConfigurationController:
 Route::post('match-configuration/matchmaking', [MatchConfigurationController::class, 'saveMatchmaking'])->name('match-configuration.save.matchmaking');
 
 Route::get('match-analytics', [MatchAnalyticsController::class, 'index'])->name(MatchAnalyticsController::class);
-Route::get('match-analytics/heatmap', [MatchAnalyticsController::class, 'heatmap'])->name('match-analytics.heatmap');
 
 Route::fallback(function () {
     return redirect(route('admin.dashboard'));

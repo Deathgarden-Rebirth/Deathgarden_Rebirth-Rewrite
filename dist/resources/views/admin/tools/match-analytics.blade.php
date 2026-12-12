@@ -50,11 +50,13 @@
                     ['matches-per-day', 'Matches per day', 'Bars: matches. Line: Hunter win rate.', 'lg:col-span-2'],
                     ['hunters', 'Hunter win rate', 'Share of matches where the Hunters were the dominant faction.', ''],
                     ['runners', 'Scavenger escape rate', 'Share of Scavengers that escaped.', ''],
-                    ['hunter-perks', 'Hunter perks', 'Pick rate and win rate per perk.', ''],
+                    ['timeline', 'Match timeline', 'Average downs, deaths and escaped chases per match minute, over the matches with stored events (last '.AnalyticsEvent::RETENTION_DAYS.' days at most).', 'lg:col-span-2'],
+                    ['hunter-perks', 'Hunter perks', 'Pick rate and win rate per perk. Deny Deny Deny is left out, every Hunter has it.', ''],
                     ['runner-perks', 'Scavenger perks', 'Pick rate and escape rate per perk.', ''],
-                    ['hunter-powers', 'Hunter powers', 'Pick rate and win rate per power.', ''],
+                    ['hunter-powers', 'Hunter powers', 'Pick rate and win rate per power. Supercharge is left out, every Hunter has it.', ''],
                     ['runner-powers', 'Scavenger powers', 'Pick rate and escape rate per power.', ''],
-                    ['weapons', 'Weapon accuracy', 'Character hits per shot. Bows can hit several targets per shot, so this can pass 100%.', 'lg:col-span-2'],
+                    ['weapons', 'Hunter weapon accuracy', 'Character hits per shot, and headshots per character hit.', ''],
+                    ['vambrace', 'Vambrace power accuracy', 'Characters affected per vambrace bolt (special bolts only, no arrows). Area and team bolts can affect several characters, so this can pass 100%.', ''],
                     ['maps', 'Maps', 'Bars: matches. Line: Hunter win rate.', ''],
                     ['exit-reasons', 'Why the exits opened', '', ''],
                 ];
@@ -75,36 +77,6 @@
                         </div>
                     </div>
                 @endforeach
-
-                <div class="bg-slate-300 dark:bg-slate-800 border dark:border-slate-500 rounded-xl p-4 lg:col-span-2">
-                    <div class="flex flex-wrap items-center justify-between gap-4">
-                        <div>
-                            <div class="text-lg font-semibold">Heatmap</div>
-                            <div class="text-sm text-slate-500 dark:text-slate-400">
-                                Map positions of the last {{ AnalyticsEvent::RETENTION_DAYS }} days (top-down, Unreal units). Brighter means more events.
-                            </div>
-                        </div>
-                        <div class="flex gap-3">
-                            <select id="heatmap-biome" class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
-                                @forelse($biomes as $value => $label)
-                                    <option value="{{ $value }}">{{ $label }}</option>
-                                @empty
-                                    <option value="">No maps recorded yet</option>
-                                @endforelse
-                            </select>
-                            <select id="heatmap-layer" class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
-                                @foreach(MatchAnalyticsQueries::HEATMAP_LAYERS as $value => $label)
-                                    <option value="{{ $value }}">{{ $label }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-                    <div class="flex justify-center mt-4">
-                        <canvas id="heatmap" width="800" height="800" class="max-w-full bg-slate-950 rounded-lg"
-                                data-url="{{ route('match-analytics.heatmap') }}"></canvas>
-                    </div>
-                    <div id="heatmap-info" class="text-sm text-center text-slate-400 mt-2"></div>
-                </div>
             </div>
         </div>
     </div>

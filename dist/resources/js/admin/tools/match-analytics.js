@@ -101,7 +101,7 @@ loadoutChart('runner-powers', data.runnerPowers, 'Escape rate');
 draw('weapons', data.weapons, {
     type: 'bar',
     data: {
-        labels: data.weapons.map((w) => `${w.name} (${w.faction === 'Hunter' ? 'Hunter' : 'Scavenger'})`),
+        labels: data.weapons.map((w) => w.name),
         datasets: [
             { label: 'Hit rate', data: data.weapons.map((w) => w.hitRate), backgroundColor: blue, unit: '%' },
             { label: 'Headshots per hit', data: data.weapons.map((w) => w.headshotRate), backgroundColor: amber, unit: '%' },
@@ -111,6 +111,50 @@ draw('weapons', data.weapons, {
         indexAxis: 'y',
         scales: { x: { min: 0, ticks: { callback: (v) => `${v}%` } } },
         plugins: { tooltip: percentTooltip },
+    },
+});
+
+draw('vambrace', data.vambrace, {
+    type: 'bar',
+    data: {
+        labels: data.vambrace.map((v) => v.name),
+        datasets: [{
+            label: 'Characters affected per bolt', data: data.vambrace.map((v) => v.hitRate), backgroundColor: blue, unit: '%',
+        }],
+    },
+    options: {
+        indexAxis: 'y',
+        scales: { x: { min: 0, ticks: { callback: (v) => `${v}%` } } },
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    label: (ctx) => {
+                        const v = data.vambrace[ctx.dataIndex];
+                        return `${v.hitRate ?? '–'}% (${v.effects} of ${v.bolts} bolts, ${v.boltsPerMatch} bolts per match)`;
+                    },
+                },
+            },
+        },
+    },
+});
+
+draw('timeline', data.timeline.labels, {
+    type: 'line',
+    data: {
+        labels: data.timeline.labels,
+        datasets: [
+            { label: 'Downs', data: data.timeline.downs, borderColor: red, backgroundColor: red },
+            { label: 'Deaths', data: data.timeline.deaths, borderColor: amber, backgroundColor: amber },
+            { label: 'Escaped chases', data: data.timeline.chaseEscapes, borderColor: blue, backgroundColor: blue },
+        ].map((d) => ({ ...d, cubicInterpolationMode: 'monotone', pointRadius: 3 })),
+    },
+    options: {
+        interaction: { mode: 'index', intersect: false },
+        scales: { y: { beginAtZero: true, title: { display: true, text: 'Average per match' } } },
+        plugins: {
+            tooltip: { callbacks: { footer: () => `${data.timeline.matches} matches` } },
+        },
     },
 });
 
@@ -139,75 +183,3 @@ draw('exit-reasons', data.exitReasons, {
     },
     options: { plugins: { legend: { position: 'right' } } },
 });
-
-/* Heatmap: the points are binned into a grid, then each cell is drawn with a colour by its count. */
-const heatmap = document.getElementById('heatmap');
-const biomeSelect = document.getElementById('heatmap-biome');
-const layerSelect = document.getElementById('heatmap-layer');
-const info = document.getElementById('heatmap-info');
-
-function heatColor(t) {
-    // dark blue -> red -> yellow -> white
-    const stops = [[15, 23, 42], [220, 38, 38], [250, 204, 21], [255, 255, 255]];
-    const scaled = Math.min(t, 0.999) * (stops.length - 1);
-    const i = Math.floor(scaled);
-    const f = scaled - i;
-    const c = stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f));
-    return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
-}
-
-function drawHeatmap(points) {
-    const ctx = heatmap.getContext('2d');
-    const size = heatmap.width;
-    ctx.fillStyle = '#020617';
-    ctx.fillRect(0, 0, size, size);
-    if (points.length === 0) {
-        info.textContent = 'No events of this kind on this map yet.';
-        return;
-    }
-
-    let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
-    for (const [x, y] of points) {
-        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-    }
-    // Square extent with a margin, so the map is not stretched
-    const span = Math.max(maxX - minX, maxY - minY, 1) * 1.08;
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    const cells = 64;
-    const grid = new Array(cells * cells).fill(0);
-    for (const [x, y] of points) {
-        const gx = Math.min(cells - 1, Math.floor(((x - cx) / span + 0.5) * cells));
-        const gy = Math.min(cells - 1, Math.floor(((y - cy) / span + 0.5) * cells));
-        grid[gy * cells + gx]++;
-    }
-    const max = Math.max(...grid);
-    const cell = size / cells;
-    grid.forEach((count, index) => {
-        if (count === 0) return;
-        ctx.fillStyle = heatColor(Math.sqrt(count / max));
-        ctx.fillRect((index % cells) * cell, Math.floor(index / cells) * cell, Math.ceil(cell), Math.ceil(cell));
-    });
-    info.textContent = `${points.length.toLocaleString()} events. Area shown: ${Math.round(span / 100)} m across.`;
-}
-
-async function loadHeatmap() {
-    if (!biomeSelect.value) {
-        drawHeatmap([]);
-        return;
-    }
-    info.textContent = 'Loading…';
-    const params = new URLSearchParams({ biome: biomeSelect.value, layer: layerSelect.value });
-    try {
-        const response = await fetch(`${heatmap.dataset.url}?${params}`, { headers: { Accept: 'application/json' } });
-        const json = await response.json();
-        drawHeatmap(json.points ?? []);
-    } catch {
-        info.textContent = 'The heatmap could not be loaded.';
-    }
-}
-
-biomeSelect.addEventListener('change', loadHeatmap);
-layerSelect.addEventListener('change', loadHeatmap);
-loadHeatmap();

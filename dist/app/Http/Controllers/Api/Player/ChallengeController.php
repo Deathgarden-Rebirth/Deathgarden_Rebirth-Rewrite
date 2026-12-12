@@ -21,7 +21,9 @@ use App\Models\User\User;
 use Auth;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Response;
@@ -78,10 +80,22 @@ class ChallengeController extends Controller
 
         $challengeIdsToCheck = UuidHelper::convertFromHexToUuidCollecton($request->challengeIds, true);
 
+        // Picked challenges are created by the character metadata update the game sends at the same moment.
+        // Wait for a running update, and when challenges are still missing, give a just-started one a moment.
+        // A challenge missing from this answer is not tracked by the game for the whole match.
+        static::waitForCharacterMetadataUpdate($user->id);
+
         /** @var Challenge[]|Collection $challengesToCheck */
         $challengesToCheck = Challenge::findMany($challengeIdsToCheck);
         /** @var PickedChallenge[]|Collection $pickedChallengesToCheck */
         $pickedChallengesToCheck = PickedChallenge::findMany($challengeIdsToCheck);
+
+        if ($challengesToCheck->count() + $pickedChallengesToCheck->count() < $challengeIdsToCheck->unique()->count()) {
+            usleep(500_000);
+            static::waitForCharacterMetadataUpdate($user->id);
+            $challengesToCheck = Challenge::findMany($challengeIdsToCheck);
+            $pickedChallengesToCheck = PickedChallenge::findMany($challengeIdsToCheck);
+        }
         /** @var TimedChallenge[]|Collection $timedChallengesToCheck */
         $timedChallengesToCheck = TimedChallenge::findMany($timedChallengeIds);
 
@@ -124,6 +138,15 @@ class ChallengeController extends Controller
         foreach ($challengesToCheck as $challenge) {}
 
         return json_encode($response);
+    }
+
+    private static function waitForCharacterMetadataUpdate(string $userId): void
+    {
+        try {
+            Cache::lock(MetadataController::characterMetadataLockKey($userId), 15)->block(5, fn () => null);
+        } catch (LockTimeoutException) {
+            // An update still running after 5 s: answer with what exists
+        }
     }
 
     public function executeChallengeProgressionBatch(ExecuteChallengeProgressionBatchRequest $request)

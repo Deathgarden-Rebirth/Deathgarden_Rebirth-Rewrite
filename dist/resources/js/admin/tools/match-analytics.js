@@ -2,6 +2,14 @@ import Chart from 'chart.js/auto';
 
 const data = JSON.parse(document.getElementById('match-analytics-data').textContent);
 
+// The From / To fields only belong to the custom period
+const periodSelect = document.getElementById('analytics-period');
+periodSelect?.addEventListener('change', () => {
+    document.querySelectorAll('[data-custom-range]').forEach((field) => {
+        field.style.display = periodSelect.value === 'custom' ? '' : 'none';
+    });
+});
+
 const textColor = '#cbd5e1';
 const gridColor = 'rgba(148, 163, 184, 0.15)';
 const blue = '#60a5fa';

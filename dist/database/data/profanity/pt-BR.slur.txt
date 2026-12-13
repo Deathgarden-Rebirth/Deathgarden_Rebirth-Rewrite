@@ -1,0 +1,13 @@
+# Brazilian Portuguese slurs (blocked). Accents are folded (ã -> a).
+
+viado*
+bicha
+bichas
+sapatão
+sapatona
+traveco*
+seu macaco
+macaco imundo
+preto imundo
+judeu de merda
+retardado mental

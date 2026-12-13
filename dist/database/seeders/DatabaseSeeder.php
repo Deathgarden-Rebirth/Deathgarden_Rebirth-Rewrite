@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
        $this->call([
            RolesAndPermissionsSeeder::class,
            MatchConfigSeeder::class,
+           ProfanityTermSeeder::class,
        ]);
     }
 }

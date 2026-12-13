@@ -1,0 +1,14 @@
+# Dutch insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("kut", "godverdomme", "kanker" on its own) is intentionally not listed.
+
+kankerhoer*
+kankerlijer*
+teringlijer*
+tyfuslijer*
+hoer
+hoeren
+hoerenjong*
+pleeg zelfmoord
+ga toch dood
+hang jezelf op
+ik hoop dat je doodgaat

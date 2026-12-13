@@ -1,0 +1,12 @@
+# Brazilian Portuguese insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("porra", "caralho", "merda") is intentionally not listed.
+
+filho da puta
+filha da puta
+fdp
+vagabunda*
+arrombado*
+arrombada*
+se mate
+vai se matar
+se enforca

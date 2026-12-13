@@ -1,0 +1,51 @@
+# English insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("shit", "fuck", "damn") is intentionally not listed.
+
+# Insults
+cunt*
+whore*
+slut*
+asshole*
+arsehole*
+dickhead*
+cocksucker*
+twat
+twats
+wanker*
+bellend*
+dumb bitch
+stupid bitch
+you bitch
+
+# Self-harm incitement and gaming toxicity
+kys
+kill yourself
+kill yourselves
+kill urself
+kill ur self
+kill your self
+kill yoself
+kill yo self
+kill youself
+go die
+go and die
+uninstall and die
+neck yourself
+neck urself
+hang yourself
+hang urself
+rope yourself
+drink bleach
+die in a fire
+i hope you die
+hope you die
+hope u die
+hope you get cancer
+get cancer
+end yourself
+end your life
+slit your wrists
+i will rape you
+ill rape you
+rape you
+get raped

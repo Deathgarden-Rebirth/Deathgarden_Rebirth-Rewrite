@@ -1,0 +1,12 @@
+# Polish insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("kurwa", "cholera", "spierdalaj") is intentionally not listed.
+
+dziwka*
+skurwysyn*
+skurwiel*
+debil
+debile
+debilu
+zabij się
+powieś się
+idź umrzyj

@@ -1,0 +1,39 @@
+# Russian slurs (blocked). ё is folded to е, й to и. Latin transliterations are listed too.
+
+# Ethnic and religious
+хохол
+хохлы
+хохлов
+хач
+хачи
+хачик*
+чурка
+чурки
+жид
+жиды
+жидов*
+жидяра*
+черножоп*
+ниггер*
+нигга*
+негритос*
+москаль*
+кацап*
+русня
+
+# Homophobic
+пидор*
+пидар*
+пидр
+пидры
+пидорас*
+педик*
+pidor*
+pidar*
+pidoras*
+
+# Ableist
+даун
+дауны
+даунов
+аутяга*

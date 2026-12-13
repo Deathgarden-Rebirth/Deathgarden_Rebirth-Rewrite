@@ -53,6 +53,22 @@
                                 <label>Ban Status</label>
                                 <x-misc.ban-status class="border-none" :$user />
                             </div>
+                            @php $chatMute = \App\Models\Game\Moderation\ChatMute::activeFor($user->id); @endphp
+                            <div class="attribute">
+                                <label>Chat</label>
+                                @if($chatMute !== null)
+                                    <form method="post" action="{{ route('chat-filter.unmute', ['chatMute' => $chatMute->id]) }}" class="flex items-center gap-2 border-none"
+                                          onsubmit="return confirm('Lift this chat mute now?')">
+                                        @csrf
+                                        <span>Muted until {{ \App\Services\Moderation\ModerationInbox::formatTime($chatMute->muted_until) }}</span>
+                                        @can(\App\Enums\Auth\Permissions::CHAT_REPORTS->value)
+                                            <button type="submit" class="underline">Unmute</button>
+                                        @endcan
+                                    </form>
+                                @else
+                                    <span class="border-none">Not muted</span>
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>

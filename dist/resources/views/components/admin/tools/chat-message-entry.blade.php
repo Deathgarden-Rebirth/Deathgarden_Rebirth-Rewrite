@@ -10,6 +10,7 @@
     $user = $message->user;
     $host = $message->hostUser;
     $isName = $message->type === BadChatMessage::TYPE_USERNAME;
+    $canBan = auth()->user()?->can(\App\Enums\Auth\Permissions::USER_BANS->value) ?? false;
 
     $allowOptions = $disableOptions = [];
     foreach ($message->matches ?? [] as $hit) {
@@ -79,6 +80,17 @@
                 <a href="{{ route('user.details', ['user' => $host->id]) }}" target="_blank" class="underline">{{ $host->last_known_username ?? $host->id }}</a>
             </span>
         @endif
+
+        @if($mute !== null)
+            <form method="post" action="{{ route('chat-filter.unmute', ['chatMute' => $mute->id]) }}" class="flex items-center gap-2 text-sm"
+                  onsubmit="return confirm('Lift this chat mute now?')">
+                @csrf
+                <span class="rounded-md px-2 py-0.5 bg-purple-700 text-white" title="{{ $mute->muted_until->toDateTimeString() }}">
+                    Chat muted until {{ \App\Services\Moderation\ModerationInbox::formatTime($mute->muted_until) }}
+                </span>
+                <button type="submit" class="underline text-slate-400 hover:text-white">Unmute</button>
+            </form>
+        @endif
     </div>
 
     <div class="bg-slate-200 dark:bg-slate-700 border border-slate-500 rounded-md px-3 py-2 whitespace-pre-wrap break-words text-lg">{{ $message->highlightedMessage() }}</div>
@@ -96,6 +108,27 @@
         <div class="text-sm">
             <span class="text-slate-500 dark:text-slate-400">Consequences:</span>
             <span class="whitespace-pre-wrap">{{ $message->consequences }}</span>
+        </div>
+    @endif
+
+    @if($actions !== [])
+        <div class="flex flex-col gap-1 text-sm border-l-2 border-slate-500 pl-3">
+            @foreach($actions as $action)
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-slate-400" title="{{ $action->created_at?->toDateTimeString() }}">{{ $action->created_at?->format('Y-m-d H:i') }}</span>
+                    <span class="font-semibold">{{ $action->label() }}</span>
+                    @if(!empty($action->details['until']))
+                        <span>until {{ \App\Services\Moderation\ModerationInbox::formatTime(\Illuminate\Support\Carbon::parse($action->details['until'])) }}</span>
+                    @endif
+                    @if(!empty($action->details['ban_id']))
+                        <a href="{{ route('user.bans', ['user' => $action->user_id]) }}" target="_blank" class="underline">ban #{{ $action->details['ban_id'] }}</a>
+                    @endif
+                    @if(!empty($action->details['inbox_message_id']))
+                        <a href="{{ route('user.inbox', ['user' => $action->user_id]) }}" target="_blank" class="underline">inbox message sent</a>
+                    @endif
+                    <span class="text-slate-400">by {{ $action->admin?->last_known_username ?? 'unknown' }}</span>
+                </div>
+            @endforeach
         </div>
     @endif
 
@@ -166,6 +199,7 @@
                 <fieldset class="grid grid-cols-2 gap-2">
                     <legend class="mb-2 text-sm text-slate-400">Consequence</legend>
                     @foreach(BadChatMessage::CONSEQUENCES as $value => $label)
+                        @continue(!$canBan && str_ends_with($value, '-ban'))
                         <label class="flex items-center gap-2 rounded-md border border-slate-500 px-3 py-2 cursor-pointer has-checked:bg-indigo-700 has-checked:text-white">
                             <input type="radio" name="consequence" value="{{ $value }}" data-consequence required @checked($loop->first)>
                             {{ $label }}
@@ -173,13 +207,60 @@
                     @endforeach
                 </fieldset>
 
+                <div data-for="warning" class="flex flex-col gap-1 rounded-md border border-slate-500 p-3 text-sm">
+                    Sends an official warning to the player's inbox, quoting the {{ $isName ? 'player name' : 'message' }} with the offensive words masked.
+                </div>
+
+                <div data-for="chat-mute" class="hidden flex-col gap-2 rounded-md border border-slate-500 p-3 text-sm">
+                    <span>Blocks every chat message of the player until the mute ends, and tells them in the inbox.</span>
+                    <label class="flex items-center gap-2">
+                        Duration
+                        <select name="mute_duration" data-duration="mute" class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
+                            @foreach(\App\Http\Requests\Api\Admin\Tools\HandleChatMessageRequest::MUTE_DURATIONS as $value => $label)
+                                <option value="{{ $value }}" @selected($value === '24h')>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label data-custom-until="mute" class="hidden">
+                        Until ({{ config('app.timezone') }})
+                        <input type="datetime-local" name="mute_until" class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
+                    </label>
+                </div>
+
+                @if($canBan)
+                    <div data-for="temporary-ban permanent-ban" class="hidden flex-col gap-2 rounded-md border border-rose-600 p-3 text-sm">
+                        <span>Creates a ban in the ban system. The game shows the reason on its ban screen.</span>
+                        <label data-for="temporary-ban" class="hidden items-center gap-2">
+                            Duration
+                            <select name="ban_duration" data-duration="ban" class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
+                                @foreach(\App\Http\Requests\Api\Admin\Tools\HandleChatMessageRequest::BAN_DURATIONS as $value => $label)
+                                    <option value="{{ $value }}" @selected($value === '3d')>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <label data-custom-until="ban" class="hidden">
+                            Until ({{ config('app.timezone') }})
+                            <input type="datetime-local" name="ban_until" class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
+                        </label>
+                        <label class="flex flex-col gap-1">
+                            Reason (shown to the player)
+                            <input type="text" name="ban_reason" maxlength="255" value="{{ \App\Services\Moderation\ChatConsequences::defaultBanReason($message) }}"
+                                   class="rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-1">
+                        </label>
+                        <label class="flex items-center gap-2">
+                            <x-inputs.checkbox name="confirm_ban" value="1"/>
+                            I confirm this ban
+                        </label>
+                    </div>
+                @endif
+
                 <label class="flex flex-col gap-1">
-                    <span class="text-sm text-slate-400">Notes (optional): ban length, what was sent ...</span>
+                    <span class="text-sm text-slate-400">Notes (optional, only for moderators)</span>
                     <x-inputs.text-area name="consequences" rows="3" class="w-full!"/>
                 </label>
 
                 @if($allowOptions !== [] || $disableOptions !== [])
-                    <div data-false-positive class="hidden flex-col gap-2 rounded-md border border-slate-500 p-3">
+                    <div data-for="false-positive" class="hidden flex-col gap-2 rounded-md border border-slate-500 p-3">
                         <span class="text-sm text-slate-400">Stop flagging this:</span>
                         @foreach($allowOptions as $value => [$word, $language])
                             <label class="flex items-center gap-2">

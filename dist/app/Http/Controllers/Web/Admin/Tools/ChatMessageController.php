@@ -32,6 +32,7 @@ class ChatMessageController extends AdminToolController
         'handled' => 'Handled',
         'all' => 'All',
         'names' => 'Player names',
+        'mutes' => 'Mutes',
     ];
 
     protected static string $name = 'Chat Profanity Alarm';
@@ -51,9 +52,11 @@ class ChatMessageController extends AdminToolController
         $category = ProfanityCategory::tryFrom((string) $request->query('category', ''));
         $like = '%'.addcslashes($search, '\\%_').'%';
 
-        $data = $tab === 'names'
-            ? $this->nameEntries($search, $like)
-            : $this->cases($tab, $search, $like, $category);
+        $data = match ($tab) {
+            'names' => $this->nameEntries($search, $like),
+            'mutes' => $this->muteEntries($search, $like),
+            default => $this->cases($tab, $search, $like, $category),
+        };
 
         return view('admin.tools.chat-messages', $data + [
             'stats' => $this->stats(),
@@ -266,6 +269,22 @@ class ChatMessageController extends AdminToolController
                 ->orderBy('created_at')->orderBy('id')->get()->groupBy('bad_chat_message_id'),
             'mutes' => $this->activeMutes($userIds),
         ];
+    }
+
+    /**
+     * All active chat mutes, soonest end first.
+     */
+    private function muteEntries(string $search, string $like): array
+    {
+        $query = ChatMute::active()->with(['user', 'creator']);
+
+        if ($search !== '') {
+            $query->where(fn (Builder $query) => $query->where('user_id', $search)
+                ->orWhere('reason', 'like', $like)
+                ->orWhereHas('user', fn (Builder $user) => $user->where('last_known_username', 'like', $like)));
+        }
+
+        return ['activeMutes' => $query->orderBy('muted_until')->orderBy('id')->paginate(20)->withQueryString()];
     }
 
     private function activeMutes($userIds)

@@ -301,6 +301,23 @@ test('a warning on a case sends exactly one inbox message summarising the case',
         ->and(ChatModerationAction::where('chat_filter_case_id', $case->id)->pluck('action')->all())->toBe(['warning', 'reopen']);
 });
 
+test('the mutes tab lists active mutes with an unmute button that works', function () {
+    chatAs($this->host, $this->sender, 'kys');
+    finishMatch($this->gameId);
+    handleCase(senderCase(), ['consequence' => 'chat-mute', 'mute_duration' => '7d']);
+    $mute = ChatMute::sole();
+
+    $html = $this->actingAs($this->admin)->get('/admin/chat-filter?tab=mutes')->assertOk()->getContent();
+    expect($html)->toContain('Sender')
+        ->toContain('/admin/chat-filter/unmute/'.$mute->id)
+        ->toContain('>Unmute</button>');
+
+    $this->actingAs($this->admin)->post('/admin/chat-filter/unmute/'.$mute->id)->assertRedirect();
+
+    expect(chatAs($this->host, $this->sender, 'hi'))->toBe('true');
+    $this->actingAs($this->admin)->get('/admin/chat-filter?tab=mutes')->assertOk()->assertSee('Nobody is muted.');
+});
+
 test('a chat mute on a case mutes the player with one inbox message', function () {
     chatAs($this->host, $this->sender, 'kys');
     finishMatch($this->gameId);

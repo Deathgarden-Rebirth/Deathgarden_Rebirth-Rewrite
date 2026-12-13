@@ -18,7 +18,13 @@
     ]));
     $select = 'rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-2';
     $card = 'bg-slate-300 dark:bg-slate-800 border dark:border-slate-500 rounded-xl p-4';
-    $list = $tab === 'names' ? $messages : $cases;
+    // Mutes tab: $activeMutes
+    $list = match ($tab) {
+        'names' => $messages,
+        'mutes' => $activeMutes,
+        default => $cases,
+    };
+    $activeMuteCount = \App\Models\Game\Moderation\ChatMute::active()->count();
 @endphp
 
 <x-layouts.admin>
@@ -92,6 +98,9 @@
                             @if($value === 'names' && $stats['names'] > 0)
                                 <span class="ml-1 rounded-full bg-yellow-300 text-black text-xs px-2">{{ $stats['names'] }}</span>
                             @endif
+                            @if($value === 'mutes' && $activeMuteCount > 0)
+                                <span class="ml-1 rounded-full bg-slate-400 text-black text-xs px-2">{{ $activeMuteCount }}</span>
+                            @endif
                         </a>
                     @endforeach
                 </div>
@@ -100,7 +109,7 @@
                     <input type="hidden" name="tab" value="{{ $tab }}">
                     <input type="search" name="search" value="{{ $search }}" placeholder="Message, word, player name or ID"
                            class="{{ $select }} w-64">
-                    @if($tab !== 'names')
+                    @if(! in_array($tab, ['names', 'mutes'], true))
                         <select name="category" class="{{ $select }}">
                             <option value="">All categories</option>
                             @foreach([ProfanityCategory::Slur, ProfanityCategory::Insult] as $option)
@@ -119,9 +128,56 @@
                 <div class="{{ $card }} text-center text-xl py-12 text-slate-400">
                     @if($tab === 'open' && $search === '' && $category === null)
                         Nothing to handle.
+                    @elseif($tab === 'mutes' && $search === '')
+                        Nobody is muted.
                     @else
                         Nothing matches.
                     @endif
+                </div>
+            @elseif($tab === 'mutes')
+                <div class="{{ $card }} overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="text-sm text-slate-500 dark:text-slate-400">
+                            <tr>
+                                <th class="py-2 pr-4">Player</th>
+                                <th class="py-2 pr-4">Muted until</th>
+                                <th class="py-2 pr-4">Reason</th>
+                                <th class="py-2 pr-4">By</th>
+                                <th class="py-2"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($activeMutes as $mute)
+                                <tr class="border-t border-slate-500">
+                                    <td class="py-2 pr-4">
+                                        @if($mute->user)
+                                            <a href="{{ route('user.details', ['user' => $mute->user_id]) }}" class="flex items-center gap-2 hover:underline" target="_blank">
+                                                @if($mute->user->avatar_small)
+                                                    <img src="{{ $mute->user->avatar_small }}" alt="" class="size-6 rounded-sm">
+                                                @endif
+                                                {{ $mute->user->last_known_username ?? $mute->user_id }}
+                                            </a>
+                                        @else
+                                            {{ $mute->user_id }}
+                                        @endif
+                                    </td>
+                                    <td class="py-2 pr-4 whitespace-nowrap" title="{{ $mute->muted_until }}">
+                                        {{ \App\Services\Moderation\ModerationInbox::formatTime($mute->muted_until) }}
+                                        <span class="text-slate-400 text-sm">({{ $mute->muted_until->diffForHumans() }})</span>
+                                    </td>
+                                    <td class="py-2 pr-4">{{ $mute->reason ?? '---' }}</td>
+                                    <td class="py-2 pr-4">{{ $mute->creator?->last_known_username ?? '---' }}</td>
+                                    <td class="py-2 text-right">
+                                        <form method="post" action="{{ route('chat-filter.unmute', ['chatMute' => $mute->id]) }}"
+                                              onsubmit="return confirm('Lift this chat mute now?')">
+                                            @csrf
+                                            <button type="submit" class="rounded-md bg-blue-600 hover:bg-blue-500 text-white px-3 py-1">Unmute</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
             @elseif($tab === 'names')
                 <div class="flex flex-col gap-4">

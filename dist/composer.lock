@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ee03ceebe919873af4f5f064aa33c09e",
+    "content-hash": "a101e4c8702b1068ae7386e61ebf9a97",
     "packages": [
         {
             "name": "brick/math",
@@ -139,56 +139,6 @@
                 }
             ],
             "time": "2026-09-06T14:11:38+00:00"
-        },
-        {
-            "name": "consoletvs/profanity",
-            "version": "3.5.2",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/ConsoleTVs/Profanity.git",
-                "reference": "941215af82d69999a57c1d7124273b594d54515d"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/ConsoleTVs/Profanity/zipball/941215af82d69999a57c1d7124273b594d54515d",
-                "reference": "941215af82d69999a57c1d7124273b594d54515d",
-                "shasum": ""
-            },
-            "require": {
-                "illuminate/support": "5.4.*|5.5.*|5.6.*|5.7.*|5.8.*|6.*|7.*|8.*|9.*|10.*|11.*|12.*|13.*"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "aliases": {
-                        "Profanity": "ConsoleTVs\\Profanity\\Facades\\Profanity"
-                    },
-                    "providers": [
-                        "ConsoleTVs\\Profanity\\ProfanityServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "ConsoleTVs\\Profanity\\": "."
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Erik Campobadal",
-                    "email": "ConsoleTVs@gmail.com"
-                }
-            ],
-            "description": "PHP library to block bad words in a string",
-            "support": {
-                "issues": "https://github.com/ConsoleTVs/Profanity/issues",
-                "source": "https://github.com/ConsoleTVs/Profanity/tree/3.5.2"
-            },
-            "time": "2026-03-28T19:39:37+00:00"
         },
         {
             "name": "dflydev/dot-access-data",
@@ -11628,5 +11578,5 @@
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }

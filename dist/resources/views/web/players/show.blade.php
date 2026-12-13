@@ -140,10 +140,10 @@
             <h2 class="{{ $section }}">Characters</h2>
             <ul class="flex flex-col gap-2">
                 @foreach($characters as $c)
-                    <li class="{{ $card }} relative overflow-hidden flex items-center gap-4 pr-4">
-                        <span class="absolute inset-y-0 left-0 {{ $c['isHunter'] ? 'bg-red-700/30' : 'bg-teal-600/25' }}" style="width: {{ max(4, round($c['matches'] / $maxMatches * 100)) }}%" aria-hidden="true"></span>
+                    <li class="{{ $card }} relative overflow-hidden flex items-center gap-4 pr-4 {{ $c['matches'] === 0 ? 'opacity-60' : '' }}">
+                        <span class="absolute inset-y-0 left-0 {{ $c['isHunter'] ? 'bg-red-700/30' : 'bg-teal-600/25' }}" style="width: {{ $c['matches'] > 0 ? max(4, round($c['matches'] / $maxMatches * 100)) : 0 }}%" aria-hidden="true"></span>
                         @if($c['image'])
-                            <img src="{{ $c['image'] }}" alt="" loading="lazy" class="relative size-14 object-cover object-[center_30%]">
+                            <img src="{{ $c['image'] }}" alt="" loading="lazy" class="relative size-14 object-cover object-top bg-gray-800">
                         @else
                             <span class="relative size-14 bg-gray-800 flex items-center justify-center text-lg font-bold text-gray-300" aria-hidden="true">{{ mb_substr($c['name'], 0, 2) }}</span>
                         @endif
@@ -214,7 +214,7 @@
                                 <td class="px-4 py-2">
                                     <span class="flex items-center gap-3">
                                         @if($m['image'])
-                                            <img src="{{ $m['image'] }}" alt="" loading="lazy" class="size-9 object-cover object-[center_30%]">
+                                            <img src="{{ $m['image'] }}" alt="" loading="lazy" class="size-9 object-cover object-top bg-gray-800 rounded-sm">
                                         @endif
                                         <span class="font-semibold">{{ $m['name'] }}</span>
                                     </span>

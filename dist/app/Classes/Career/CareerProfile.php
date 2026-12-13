@@ -23,18 +23,21 @@ class CareerProfile
 {
     const CACHE_SECONDS = 300;
 
-    /** Character images in public/img/characters, by Characters value. Missing ones show the initials. */
+    /**
+     * Character renders (256x256, transparent) in public/img/characters, by Characters value.
+     * Characters without a render show their initials.
+     */
     const CHARACTER_IMAGES = [
-        'Stalker' => 'Stalker.jpg',
-        'Poacher' => 'Poacher.jpg',
-        'Inquisitor' => 'Inquisitor.jpg',
-        'Mass' => 'Veteran.jpg',
-        'Smoke' => 'Fog.jpg',
-        'Ink' => 'Ink.jpg',
-        'Ghost' => 'Ghost.jpg',
-        'Sawbones' => 'Sawbones.jpg',
-        'Switch' => 'Switch.jpg',
-        'Dash' => 'Dash.jpg',
+        'Stalker' => 'Stalker.webp',
+        'Poacher' => 'Poacher.webp',
+        'Mass' => 'Veteran.webp',
+        'Smoke' => 'Fog.webp',
+        'Ink' => 'Inked.webp',
+        'Ghost' => 'Ghost.webp',
+        'Sawbones' => 'Sawbones.webp',
+        'Switch' => 'Switch.webp',
+        'Dash' => 'Dash.webp',
+        'Runner' => 'Deadfall.webp',
     ];
 
     const RECENT_MATCHES = 10;
@@ -159,7 +162,7 @@ class CareerProfile
         ];
     }
 
-    /** One entry per character the player has played, most played first. */
+    /** One entry per playable character (unplayed ones with 0 matches), most played first. */
     private static function characters(User $user): array
     {
         $rows = DB::table('archived_player_progressions as p')
@@ -171,15 +174,20 @@ class CareerProfile
             ->selectRaw('SUM(p.character_state = ?) as escapes', [CharacterState::Escaped->value])
             ->selectRaw('SUM(g.dominant_faction = ?) as hunter_wins', [Faction::Hunter->value])
             ->selectRaw('SUM(COALESCE(m.round_length, 0)) as seconds')
-            ->get();
+            ->get()
+            ->keyBy('character_name');
 
         $progression = static::progression($user)['characters'];
+        $all = array_map(
+            fn ($c) => $c->value,
+            [...Faction::Hunter->getCharacterList(), ...Faction::Runner->getCharacterList()],
+        );
 
-        return $rows->map(function ($row) use ($progression) {
-            $character = (string) $row->character_name;
+        return collect($all)->map(function (string $character) use ($rows, $progression) {
+            $row = $rows->get($character);
             $isHunter = static::isHunter($character);
-            $matches = (int) $row->matches;
-            $wins = $isHunter ? (int) $row->hunter_wins : (int) $row->escapes;
+            $matches = (int) ($row->matches ?? 0);
+            $wins = $isHunter ? (int) ($row->hunter_wins ?? 0) : (int) ($row->escapes ?? 0);
 
             return [
                 'character' => $character,
@@ -189,11 +197,11 @@ class CareerProfile
                 'matches' => $matches,
                 'wins' => $wins,
                 'winRate' => static::rate($wins, $matches),
-                'seconds' => (int) $row->seconds,
+                'seconds' => (int) ($row->seconds ?? 0),
                 'level' => $progression[$character]['level'] ?? 1,
                 'prestige' => $progression[$character]['prestige'] ?? 0,
             ];
-        })->sortByDesc('matches')->values()->all();
+        })->sortBy([['matches', 'desc'], ['name', 'asc']])->values()->all();
     }
 
     /**

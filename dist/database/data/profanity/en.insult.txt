@@ -22,7 +22,7 @@ twat
 twats
 wanker*
 bellend*
-idiot*
+idiot* # allow-collision: "idiota"/"idiot" is the same insult in es, pt and sv
 moron*
 loser
 losers

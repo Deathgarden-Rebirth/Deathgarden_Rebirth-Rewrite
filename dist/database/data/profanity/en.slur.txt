@@ -115,7 +115,18 @@ troon
 troons
 
 # Ableist
-retard*
+# "retard" alone is the French word for "delay", so only these forms and phrases
+retarded
+retardo
+retardos
+you retard
+ur retard
+youre a retard
+you're a retard
+ur a retard
+fucking retard
+stupid retard
+such a retard
 retart*
 reetard*
 spaz

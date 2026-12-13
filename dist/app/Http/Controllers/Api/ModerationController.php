@@ -11,6 +11,7 @@ use App\Http\Requests\Api\Player\CheckUsernameRequest;
 use App\Http\Responses\Api\Player\CheckUsernameResponse;
 use App\Models\Admin\BadChatMessage;
 use App\Models\Game\Matchmaking\Game;
+use App\Models\Game\Moderation\ChatMute;
 use App\Models\Game\Moderation\MatchChatMessage;
 use App\Models\Game\Moderation\PlayerReport;
 use App\Models\User\User;
@@ -58,6 +59,16 @@ class ModerationController extends Controller
             $hostUser = Auth::user();
 
             $activeGame = $hostUser->games()->whereNotIn('status', [MatchStatus::Killed])->first();
+
+            // Muted players can't chat anywhere. Their match messages are kept for moderation but don't raise an alarm.
+            if ($this->isMuted($request->userId)) {
+                if ($activeGame !== null) {
+                    $this->storeMatchChatMessage($activeGame, $request->userId, $request->message, true, MatchChatMessage::BLOCKED_MUTED);
+                }
+
+                return $this->chatVerdict(false);
+            }
+
             if ($activeGame === null) {
                 // Don't log and check anything if the user is not in a game, we don't care about chatting in the locker room.
                 return $this->chatVerdict(true);
@@ -73,7 +84,7 @@ class ModerationController extends Controller
             Cache::put(static::CHAT_CACHE_KEY.$activeGame->id, $gameMessages, 1800 /** 30 Minutes */);
 
             $result = $filter->check($request->message);
-            $this->storeMatchChatMessage($activeGame, $request->userId, $request->message, $result->blocked());
+            $this->storeMatchChatMessage($activeGame, $request->userId, $request->message, $result->blocked(), $result->blocked() ? MatchChatMessage::BLOCKED_FILTER : null);
 
             if (! $result->blocked()) {
                 return $this->chatVerdict(true);
@@ -132,10 +143,21 @@ class ModerationController extends Controller
         $badName->save();
     }
 
+    private function isMuted(string $userId): bool
+    {
+        try {
+            return ChatMute::activeFor($userId) !== null;
+        } catch (Throwable $e) {
+            Log::error('Could not check the chat mute of '.$userId.': '.$e->getMessage(), ['exception' => $e]);
+
+            return false;
+        }
+    }
+
     /**
      * Keeps the full match chat for moderation. A failure here must not change the verdict.
      */
-    private function storeMatchChatMessage(Game $match, string $userId, string $message, bool $blocked): void
+    private function storeMatchChatMessage(Game $match, string $userId, string $message, bool $blocked, ?string $blockReason = null): void
     {
         try {
             MatchChatMessage::create([
@@ -143,6 +165,7 @@ class ModerationController extends Controller
                 'user_id' => Str::isUuid($userId) ? $userId : null,
                 'message' => $message,
                 'blocked' => $blocked,
+                'block_reason' => $blockReason,
             ]);
         } catch (Throwable $e) {
             Log::error('Could not store a match chat message: '.$e->getMessage(), ['exception' => $e]);

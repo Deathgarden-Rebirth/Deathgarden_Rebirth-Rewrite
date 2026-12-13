@@ -29,7 +29,7 @@
                 </span>
                 <span class="grow whitespace-pre-wrap break-words">{{ $line['message'] }}</span>
                 @if($line['blocked'])
-                    <span class="shrink-0 rounded-md px-2 text-xs bg-red-600 text-white">blocked</span>
+                    <span class="shrink-0 rounded-md px-2 text-xs bg-red-600 text-white">{{ ($line['blockReason'] ?? null) === 'muted' ? 'muted' : 'blocked' }}</span>
                 @endif
             </div>
         @endforeach

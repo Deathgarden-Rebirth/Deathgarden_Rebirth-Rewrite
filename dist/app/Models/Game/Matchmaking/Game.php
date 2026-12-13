@@ -16,7 +16,9 @@ use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
 use App\Models\Game\Moderation\MatchChatMessage;
 use App\Models\User\User;
+use App\Services\Moderation\ChatFilterSummaries;
 use Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -137,5 +139,12 @@ class Game extends Model
         }
 
         $archived->save();
+
+        // The match is over: tell the players whose chat messages were blocked (once per match and player)
+        try {
+            app(ChatFilterSummaries::class)->sendForMatch($this->id);
+        } catch (\Throwable $e) {
+            Log::error("Could not send the chat filter summaries of match {$this->id}: ".$e->getMessage(), ['exception' => $e]);
+        }
     }
 }

@@ -32,6 +32,14 @@
         <div class="container mx-auto flex flex-col gap-6 my-6">
             <div class="flex flex-wrap items-baseline justify-between gap-4">
                 <span class="headline">Chat Profanity Alarm</span>
+                @unless(extension_loaded('mbstring') && extension_loaded('intl'))
+                    <div class="w-full rounded-md bg-red-700 text-white px-4 py-2">
+                        The PHP extensions
+                        {{ implode(' and ', array_filter([extension_loaded('mbstring') ? null : 'mbstring', extension_loaded('intl') ? null : 'intl'])) }}
+                        are missing on this server. The chat filter and this page run very slowly without them, and chat checks may time out
+                        (the game then lets messages through). Install them in the server's Docker image.
+                    </div>
+                @endunless
                 <a href="{{ route(ProfanityTermsController::class) }}" class="text-sm underline text-slate-400 hover:text-white">
                     Edit word lists and test messages
                 </a>

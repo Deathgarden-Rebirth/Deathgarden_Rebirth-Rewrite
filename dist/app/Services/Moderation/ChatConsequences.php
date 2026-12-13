@@ -3,6 +3,7 @@
 namespace App\Services\Moderation;
 
 use App\Models\Admin\BadChatMessage;
+use App\Models\Admin\ChatFilterCase;
 use App\Models\Game\Moderation\ChatModerationAction;
 use App\Models\Game\Moderation\ChatMute;
 use App\Models\User\Ban;
@@ -11,7 +12,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What the consequence presets of the Chat Profanity Alarm do. Every action is kept in the history.
+ * What the consequence presets of the Chat Profanity Alarm do, for a match case or a flagged player name.
+ * Every action is kept in the history; each action sends at most one inbox message.
  */
 class ChatConsequences
 {
@@ -20,6 +22,23 @@ class ChatConsequences
 
     public function __construct(private readonly ModerationInbox $inbox) {}
 
+    /**
+     * Warning about a whole match: the masked words of the case with counts.
+     */
+    public function warnCase(ChatFilterCase $case, User $admin): ChatModerationAction
+    {
+        $inboxMessage = $this->inbox->sendCaseWarning(
+            $case->user_id,
+            ChatFilterSummaries::maskedTerms($case),
+            $case->last_hit_at ?? $case->opened_at ?? Carbon::now(),
+        );
+
+        return $this->record('warning', $case->user_id, $admin, null, ['inbox_message_id' => $inboxMessage->id], $case);
+    }
+
+    /**
+     * Warning about a single flagged entry (player names).
+     */
     public function warn(BadChatMessage $message, User $admin): ChatModerationAction
     {
         $quote = ModerationInbox::maskMatches($message->message, $message->matches ?? []);
@@ -28,9 +47,9 @@ class ChatConsequences
         return $this->record('warning', $message->user_id, $admin, $message, ['inbox_message_id' => $inboxMessage->id]);
     }
 
-    public function mute(string $userId, Carbon $until, ?string $reason, User $admin, ?BadChatMessage $message = null): ChatMute
+    public function mute(string $userId, Carbon $until, ?string $reason, User $admin, ?BadChatMessage $message = null, ?ChatFilterCase $case = null): ChatMute
     {
-        return DB::transaction(function () use ($userId, $until, $reason, $admin, $message) {
+        return DB::transaction(function () use ($userId, $until, $reason, $admin, $message, $case) {
             $mute = ChatMute::create([
                 'user_id' => $userId,
                 'muted_until' => $until,
@@ -45,7 +64,7 @@ class ChatConsequences
                 'chat_mute_id' => $mute->id,
                 'until' => $until->toIso8601String(),
                 'inbox_message_id' => $inboxMessage->id,
-            ]);
+            ], $case);
 
             return $mute;
         });
@@ -72,38 +91,43 @@ class ChatConsequences
      *
      * @param  Carbon|null  $until  Null for a permanent ban
      */
-    public function ban(BadChatMessage $message, ?Carbon $until, string $reason, User $admin): Ban
+    public function ban(string $userId, ?Carbon $until, string $reason, User $admin, ?BadChatMessage $message = null, ?ChatFilterCase $case = null): Ban
     {
-        return DB::transaction(function () use ($message, $until, $reason, $admin) {
+        return DB::transaction(function () use ($userId, $until, $reason, $admin, $message, $case) {
             $ban = new Ban();
-            $ban->user_id = $message->user_id;
+            $ban->user_id = $userId;
             $ban->ban_reason = $reason;
             $ban->start_date = Carbon::now();
             $ban->end_date = $until ?? Carbon::now()->addYears(self::PERMANENT_BAN_YEARS);
             $ban->save();
 
-            $this->record($until === null ? 'permanent-ban' : 'temporary-ban', $message->user_id, $admin, $message, [
+            $this->record($until === null ? 'permanent-ban' : 'temporary-ban', $userId, $admin, $message, [
                 'ban_id' => $ban->id,
                 'until' => $until?->toIso8601String(),
-            ]);
+            ], $case);
 
             return $ban;
         });
     }
 
-    public static function defaultBanReason(BadChatMessage $message): string
+    public static function defaultBanReason(BadChatMessage|ChatFilterCase $subject): string
     {
-        return $message->match_id !== null
-            ? "Chat: offensive language (match {$message->match_id})"
-            : ($message->type === BadChatMessage::TYPE_USERNAME ? 'Offensive player name' : 'Chat: offensive language');
+        if ($subject instanceof BadChatMessage && $subject->type === BadChatMessage::TYPE_USERNAME) {
+            return 'Offensive player name';
+        }
+
+        return $subject->match_id !== null
+            ? "Chat: offensive language (match {$subject->match_id})"
+            : 'Chat: offensive language';
     }
 
     /**
      * @param  array<string, mixed>  $details
      */
-    public function record(string $action, string $userId, ?User $admin, ?BadChatMessage $message = null, array $details = []): ChatModerationAction
+    public function record(string $action, string $userId, ?User $admin, ?BadChatMessage $message = null, array $details = [], ?ChatFilterCase $case = null): ChatModerationAction
     {
         return ChatModerationAction::create([
+            'chat_filter_case_id' => $case?->id,
             'bad_chat_message_id' => $message?->id,
             'user_id' => $userId,
             'admin_id' => $admin?->id,

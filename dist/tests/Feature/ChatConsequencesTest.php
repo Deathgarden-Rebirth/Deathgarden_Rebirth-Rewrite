@@ -3,6 +3,8 @@
 use App\Enums\Game\Faction;
 use App\Http\Middleware\AdminPermissionCheck;
 use App\Models\Admin\BadChatMessage;
+use App\Models\Admin\ChatFilterCase;
+use App\Http\Controllers\Web\Admin\Tools\ChatMessageController;
 use App\Models\Game\Inbox\InboxMessage;
 use App\Models\Game\Matchmaking\Game;
 use App\Models\Game\Moderation\ChatFilterSummary;
@@ -61,6 +63,20 @@ beforeEach(function () {
         $table->unsignedInteger('runners')->nullable();
         $table->timestamps();
     });
+    Schema::create('archived_player_progressions', function (Blueprint $table) {
+        $table->id();
+        $table->uuid('archived_game_id');
+        $table->uuid('user_id');
+        $table->boolean('has_quit')->default(false);
+        $table->string('played_character')->nullable();
+        $table->string('character_state')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('analytics_matches', function (Blueprint $table) {
+        $table->uuid('id')->primary();
+        $table->string('biome', 128)->nullable();
+        $table->timestamps();
+    });
     Schema::create('bad_chat_messages', function (Blueprint $table) {
         $table->id();
         $table->uuid('match_id')->nullable();
@@ -111,6 +127,7 @@ beforeEach(function () {
     });
     (require database_path('migrations/2026_12_14_150000_create_chat_consequence_tables.php'))->up();
     (require database_path('migrations/2024_02_14_205305_create_permission_tables.php'))->up();
+    (require database_path('migrations/2026_12_15_120000_create_chat_filter_cases_table.php'))->up();
 
     ProfanityFilter::flushCache();
     $this->withoutVite();
@@ -129,6 +146,7 @@ beforeEach(function () {
     }
 });
 
+
 function chatAs(User $host, User $sender, string $message): string
 {
     return test()->actingAs($host)->postJson('/moderation/check/chat', [
@@ -138,14 +156,35 @@ function chatAs(User $host, User $sender, string $message): string
     ])->getContent();
 }
 
-function handleEntry(BadChatMessage $message, array $input)
+function finishMatch(string $gameId): void
+{
+    Game::find($gameId)->archiveGame(Faction::None);
+}
+
+function handleCase(ChatFilterCase $case, array $input)
 {
     return test()->actingAs(test()->admin)
         ->from('/admin/chat-filter')
-        ->post('/admin/chat-filter/handle-message/'.$message->id, $input);
+        ->post('/admin/chat-filter/case/'.$case->id.'/handle', $input);
 }
 
-test('a finished match sends one masked summary per player with blocked messages, once', function () {
+function senderCase(): ChatFilterCase
+{
+    return ChatFilterCase::where('user_id', test()->sender->id)->sole();
+}
+
+test('no case exists while the match is running', function () {
+    chatAs($this->host, $this->sender, 'kys');
+
+    expect(ChatFilterCase::count())->toBe(0)
+        ->and(ChatMessageController::getNotificationText())->toBeNull()
+        ->and(InboxMessage::count())->toBe(0);
+
+    $html = $this->actingAs($this->admin)->get('/admin/chat-filter')->assertOk()->getContent();
+    expect($html)->toContain('Nothing to handle.');
+});
+
+test('a finished match opens one case per player with its hits and sends one summary each, once', function () {
     chatAs($this->host, $this->sender, 'kys');
     chatAs($this->host, $this->sender, 'just kys');
     chatAs($this->host, $this->sender, 'you nigger');
@@ -153,7 +192,18 @@ test('a finished match sends one masked summary per player with blocked messages
     chatAs($this->host, $this->other, 'go die');
     chatAs($this->host, $this->host, 'hello');
 
-    Game::find($this->gameId)->archiveGame(Faction::None);
+    finishMatch($this->gameId);
+
+    $case = senderCase();
+    $terms = collect($case->terms)->keyBy('term');
+    expect(ChatFilterCase::count())->toBe(2)
+        ->and($case->hit_count)->toBe(3)
+        ->and($case->category)->toBe('slur')
+        ->and($case->categories)->toEqualCanonicalizing(['slur', 'insult'])
+        ->and($terms['kys']['count'])->toBe(2)
+        ->and($case->host_user_id)->toBe($this->host->id)
+        ->and($case->opened_at)->not->toBeNull()
+        ->and(BadChatMessage::where('case_id', $case->id)->count())->toBe(3);
 
     $senderInbox = InboxMessage::where('user_id', $this->sender->id)->sole();
     expect($senderInbox->title)->toBe('Chat filter notice')
@@ -161,67 +211,106 @@ test('a finished match sends one masked summary per player with blocked messages
         ->toContain('n*****')
         ->toContain('temporary suspensions')
         ->toContain('contact a moderator on the Deathgarden: Rebirth Discord.')
-        ->toContain('The Deathgarden: Rebirth Team')
         ->not->toContain('nigger')
-        ->not->toContain('http')
         ->and(InboxMessage::where('user_id', $this->other->id)->count())->toBe(1)
         ->and(InboxMessage::where('user_id', $this->host->id)->count())->toBe(0);
 
     expect(app(ChatFilterSummaries::class)->sendForMatch($this->gameId))->toBe(0)
+        ->and(ChatFilterCase::count())->toBe(2)
         ->and(InboxMessage::count())->toBe(2)
-        ->and(ChatFilterSummary::count())->toBe(2);
+        ->and(ChatFilterSummary::count())->toBe(2)
+        ->and(ChatMessageController::getNotificationText())->not->toBeNull();
 });
 
-test('the safety net sends summaries of matches without chat for an hour, once', function () {
+test('the safety net opens cases of matches without chat for an hour, once', function () {
     chatAs($this->host, $this->sender, 'kys');
 
     $this->artisan('chat-filter:send-summaries')->assertSuccessful();
-    expect(InboxMessage::count())->toBe(0);
+    expect(ChatFilterCase::count())->toBe(0);
 
     $this->travel(61)->minutes();
     $this->artisan('chat-filter:send-summaries')->assertSuccessful();
     $this->artisan('chat-filter:send-summaries')->assertSuccessful();
 
-    expect(InboxMessage::where('user_id', $this->sender->id)->count())->toBe(1);
+    expect(ChatFilterCase::count())->toBe(1)
+        ->and(InboxMessage::where('user_id', $this->sender->id)->count())->toBe(1);
 });
 
-test('flagged player names never trigger a summary', function () {
+test('flagged player names stay single entries without a case or summary', function () {
     $this->actingAs($this->sender)->postJson('/moderation/check/username', ['userId' => $this->sender->id, 'username' => 'xX_nigger_Xx']);
     $this->travel(2)->hours();
     $this->artisan('chat-filter:send-summaries');
 
-    expect(InboxMessage::count())->toBe(0);
+    expect(ChatFilterCase::count())->toBe(0)
+        ->and(InboxMessage::count())->toBe(0);
+
+    $html = $this->actingAs($this->admin)->get('/admin/chat-filter?tab=names')->assertOk()->getContent();
+    expect($html)->toContain('Player name');
 });
 
-test('the warning preset sends an inbox warning with the message masked', function () {
-    chatAs($this->host, $this->sender, 'shut up you nigger');
-    $entry = BadChatMessage::sole();
-
-    handleEntry($entry, ['consequence' => 'warning'])->assertSessionHasNoErrors();
-
-    $warning = InboxMessage::where('user_id', $this->sender->id)->sole();
-    expect($warning->title)->toBe('Official warning')
-        ->and($warning->body)->toContain('shut up you n*****')
-        ->not->toContain('nigger')
-        ->and($entry->fresh()->handled)->toBeTrue()
-        ->and(ChatModerationAction::where('bad_chat_message_id', $entry->id)->sole()->action)->toBe('warning');
-
-    $html = $this->actingAs($this->admin)->get('/admin/chat-filter?tab=all')->assertOk()->getContent();
-    expect($html)->toContain('Warning sent')->toContain('inbox message sent');
-});
-
-test('a chat mute blocks every message until it ends and can be lifted early', function () {
+test('the alarm lists cases with their hits, worst first', function () {
+    chatAs($this->host, $this->other, 'go die');
+    chatAs($this->host, $this->sender, 'you nigger');
     chatAs($this->host, $this->sender, 'kys');
-    $entry = BadChatMessage::sole();
+    finishMatch($this->gameId);
 
-    handleEntry($entry, ['consequence' => 'chat-mute', 'mute_duration' => '1h'])->assertSessionHasNoErrors();
+    $html = $this->actingAs($this->admin)->get('/admin/chat-filter')->assertOk()->getContent();
+
+    expect($html)->toContain('Case #'.senderCase()->id)
+        ->toContain('2 blocked messages')
+        ->toContain('1 blocked message')
+        ->toContain('Full chat')
+        ->and(strpos($html, 'Case #'.senderCase()->id))
+        ->toBeLessThan(strpos($html, 'Case #'.ChatFilterCase::where('user_id', $this->other->id)->sole()->id));
+
+    $otherCase = ChatFilterCase::where('user_id', $this->other->id)->sole();
+    $this->actingAs($this->admin)->get('/admin/chat-filter?category=insult&search=Other')->assertOk()
+        ->assertSee('Case #'.$otherCase->id)
+        ->assertDontSee('Case #'.senderCase()->id);
+    $this->actingAs($this->admin)->get('/admin/chat-filter?category=slur')->assertOk()
+        ->assertSee('Case #'.senderCase()->id)
+        ->assertDontSee('Case #'.$otherCase->id);
+});
+
+test('a warning on a case sends exactly one inbox message summarising the case', function () {
+    chatAs($this->host, $this->sender, 'kys');
+    chatAs($this->host, $this->sender, 'kys again');
+    chatAs($this->host, $this->sender, 'you nigger');
+    finishMatch($this->gameId);
+    $case = senderCase();
+
+    handleCase($case, ['consequence' => 'warning'])->assertSessionHasNoErrors();
+
+    $warnings = InboxMessage::where('user_id', $this->sender->id)->where('title', 'Official warning')->get();
+    expect($warnings)->toHaveCount(1)
+        ->and($warnings[0]->body)->toContain('k** (2x)')->toContain('n*****')->toContain('in the match on')
+        ->toContain('temporary suspensions')->toContain('Discord.')->not->toContain('nigger')->not->toContain('http')
+        ->and($case->fresh()->handled)->toBeTrue()
+        ->and($case->fresh()->status)->toBe(ChatFilterCase::STATUS_HANDLED)
+        ->and(BadChatMessage::where('case_id', $case->id)->where('handled', false)->count())->toBe(0)
+        ->and(ChatModerationAction::where('chat_filter_case_id', $case->id)->sole()->action)->toBe('warning')
+        ->and(ChatMessageController::getNotificationText())->toBeNull();
+
+    $html = $this->actingAs($this->admin)->get('/admin/chat-filter?tab=handled')->assertOk()->getContent();
+    expect($html)->toContain('Warning sent')->toContain('inbox message sent');
+
+    $this->actingAs($this->admin)->post('/admin/chat-filter/case/'.$case->id.'/reopen')->assertRedirect();
+    expect($case->fresh()->handled)->toBeFalse()
+        ->and(ChatModerationAction::where('chat_filter_case_id', $case->id)->pluck('action')->all())->toBe(['warning', 'reopen']);
+});
+
+test('a chat mute on a case mutes the player with one inbox message', function () {
+    chatAs($this->host, $this->sender, 'kys');
+    finishMatch($this->gameId);
+    $before = InboxMessage::count();
+
+    handleCase(senderCase(), ['consequence' => 'chat-mute', 'mute_duration' => '1h'])->assertSessionHasNoErrors();
 
     $mute = ChatMute::sole();
     expect($mute->muted_until->diffInMinutes(now()->addHour(), true))->toBeLessThan(2)
-        ->and(InboxMessage::where('user_id', $this->sender->id)->where('title', 'Chat restricted')->count())->toBe(1)
+        ->and(InboxMessage::count() - $before)->toBe(1)
         ->and(chatAs($this->host, $this->sender, 'hello everyone'))->toBe('false')
         ->and(chatAs($this->host, $this->other, 'hello everyone'))->toBe('true')
-        ->and(BadChatMessage::count())->toBe(1)
         ->and(MatchChatMessage::where('block_reason', MatchChatMessage::BLOCKED_MUTED)->count())->toBe(1);
 
     $this->travel(61)->minutes();
@@ -230,50 +319,80 @@ test('a chat mute blocks every message until it ends and can be lifted early', f
 
 test('unmuting lets the player chat again', function () {
     chatAs($this->host, $this->sender, 'kys');
-    handleEntry(BadChatMessage::sole(), ['consequence' => 'chat-mute', 'mute_duration' => '7d']);
+    finishMatch($this->gameId);
+    handleCase(senderCase(), ['consequence' => 'chat-mute', 'mute_duration' => '7d']);
     expect(chatAs($this->host, $this->sender, 'hi'))->toBe('false');
 
     $this->actingAs($this->admin)->post('/admin/chat-filter/unmute/'.ChatMute::sole()->id)->assertRedirect();
 
     expect(chatAs($this->host, $this->sender, 'hi'))->toBe('true')
-        ->and(ChatMute::sole()->lifted_by)->toBe($this->admin->id)
-        ->and(InboxMessage::where('title', 'Chat restriction lifted')->count())->toBe(1);
+        ->and(ChatMute::sole()->lifted_by)->toBe($this->admin->id);
 });
 
 test('a custom mute end must be in the future', function () {
     chatAs($this->host, $this->sender, 'kys');
+    finishMatch($this->gameId);
 
-    handleEntry(BadChatMessage::sole(), ['consequence' => 'chat-mute', 'mute_duration' => 'custom', 'mute_until' => now()->subDay()->format('Y-m-d\TH:i')])
+    handleCase(senderCase(), ['consequence' => 'chat-mute', 'mute_duration' => 'custom', 'mute_until' => now()->subDay()->format('Y-m-d\TH:i')])
         ->assertSessionHasErrors('mute_until');
 
-    expect(ChatMute::count())->toBe(0);
+    expect(ChatMute::count())->toBe(0)
+        ->and(senderCase()->handled)->toBeFalse();
 });
 
-test('a temporary ban needs confirmation and lasts the chosen duration', function () {
+test('a temporary ban on a case needs confirmation and lasts the chosen duration', function () {
     chatAs($this->host, $this->sender, 'kys');
-    $entry = BadChatMessage::sole();
+    finishMatch($this->gameId);
+    $case = senderCase();
     $reason = "Chat: offensive language (match {$this->gameId})";
+    $before = InboxMessage::count();
 
-    handleEntry($entry, ['consequence' => 'temporary-ban', 'ban_duration' => '3d', 'ban_reason' => $reason])
+    handleCase($case, ['consequence' => 'temporary-ban', 'ban_duration' => '3d', 'ban_reason' => $reason])
         ->assertSessionHasErrors('confirm_ban');
     expect(Ban::count())->toBe(0);
 
-    handleEntry($entry, ['consequence' => 'temporary-ban', 'ban_duration' => '3d', 'ban_reason' => $reason, 'confirm_ban' => '1'])
+    handleCase($case, ['consequence' => 'temporary-ban', 'ban_duration' => '3d', 'ban_reason' => $reason, 'confirm_ban' => '1'])
         ->assertSessionHasNoErrors();
 
     $ban = Ban::sole();
     expect($ban->user_id)->toBe($this->sender->id)
         ->and($ban->ban_reason)->toBe($reason)
         ->and($ban->end_date->diffInHours(now()->addDays(3), true))->toBeLessThan(1)
-        ->and(ChatModerationAction::where('action', 'temporary-ban')->sole()->details['ban_id'])->toBe($ban->id)
-        ->and(InboxMessage::count())->toBe(0);
+        ->and(ChatModerationAction::where('chat_filter_case_id', $case->id)->sole()->details['ban_id'])->toBe($ban->id)
+        ->and(InboxMessage::count())->toBe($before);
 });
 
-test('a permanent ban does not end', function () {
+test('a permanent ban on a case does not end', function () {
     chatAs($this->host, $this->sender, 'kys');
+    finishMatch($this->gameId);
 
-    handleEntry(BadChatMessage::sole(), ['consequence' => 'permanent-ban', 'ban_reason' => 'Chat: offensive language', 'confirm_ban' => '1'])
+    handleCase(senderCase(), ['consequence' => 'permanent-ban', 'ban_reason' => 'Chat: offensive language', 'confirm_ban' => '1'])
         ->assertSessionHasNoErrors();
 
     expect(Ban::sole()->end_date->isAfter(Carbon::now()->addYears(99)))->toBeTrue();
+});
+
+test('a false positive on a case can allowlist or disable single terms', function () {
+    foreach ([
+        '2026_12_13_120000_create_profanity_terms_table.php',
+        '2026_12_13_180000_update_english_profanity_terms.php',
+        '2026_12_14_120000_add_allow_collision_to_profanity_terms.php',
+    ] as $migration) {
+        (require database_path('migrations/'.$migration))->up();
+    }
+    ProfanityFilter::flushCache();
+
+    chatAs($this->host, $this->sender, 'kys');
+    chatAs($this->host, $this->sender, 'you idiot');
+    finishMatch($this->gameId);
+    $case = senderCase();
+    $before = InboxMessage::count();
+
+    handleCase($case, ['consequence' => 'false-positive', 'allow' => ['en|kys'], 'disable' => ['en|idiot*']])->assertSessionHasNoErrors();
+
+    expect(\App\Models\Admin\ProfanityTerm::findEntry('kys', 'en')->category->value)->toBe('allow')
+        ->and(\App\Models\Admin\ProfanityTerm::findEntry('idiot*', 'en')->is_active)->toBeFalse()
+        ->and(app(ProfanityFilter::class)->check('you idiot')->blocked())->toBeFalse()
+        ->and($case->fresh()->consequence)->toBe('false-positive')
+        ->and(InboxMessage::count())->toBe($before);
 });

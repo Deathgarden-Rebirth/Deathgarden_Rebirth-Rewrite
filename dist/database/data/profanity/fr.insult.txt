@@ -1,0 +1,24 @@
+# French insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("merde", "putain", "bordel") is intentionally not listed.
+
+# Insults
+connard*
+connasse*
+salope*
+pute
+putes
+fils de pute
+fdp
+enculé*
+nique ta mère
+nique ta race
+ntm
+
+# Self-harm incitement
+va mourir
+va crever
+suicide toi
+tue toi
+pends toi
+va te pendre
+j'espère que tu meurs

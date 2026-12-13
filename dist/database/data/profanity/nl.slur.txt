@@ -1,0 +1,14 @@
+# Dutch slurs (blocked). "nicht" is intentionally not listed (German "not").
+
+neger
+negers
+flikker
+flikkers
+makak
+makakken
+zwartjoekel*
+rotjood*
+vuile jood
+kankerjood*
+mongool
+mongolen

@@ -1,0 +1,22 @@
+# Spanish insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("mierda", "joder", "coño", "puta madre") is intentionally not listed.
+
+# Insults
+hijo de puta
+hijos de puta
+hija de puta
+hdp
+hijueputa*
+hijo de perra
+malparido*
+gilipollas
+pendejo*
+pendeja*
+
+# Self-harm incitement
+mátate
+suicídate
+muérete
+ojalá te mueras
+vete a morir
+ahórcate

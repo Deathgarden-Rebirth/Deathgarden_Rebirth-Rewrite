@@ -1,0 +1,16 @@
+# Polish slurs (blocked). Accents are folded (ż -> z), "ł" is kept.
+
+pedał
+pedały
+pedałów
+ciota
+cioty
+cioto
+cwel*
+czarnuch*
+żydek
+żydki
+parszywy żyd
+parszywe żydy
+upośledzony
+upośledzona

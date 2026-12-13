@@ -1,0 +1,41 @@
+# German insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("scheiße", "verdammt", "fuck") is intentionally not listed.
+
+# Insults
+hurensohn*
+hurensöhne
+hurensoehne
+hurenkind*
+hure
+huren
+nutte
+nutten
+fotze*
+schlampe*
+wichser*
+arschloch*
+arschlöcher
+arschloecher
+missgeburt*
+kinderficker*
+mutterficker*
+spacko*
+deine mutter ist eine hure
+
+# Self-harm incitement
+töte dich
+toete dich
+bring dich um
+häng dich auf
+haeng dich auf
+erhäng dich
+erhaeng dich
+erschieß dich
+geh sterben
+geh verrecken
+verreck
+verrecke
+krepier
+geh krepieren
+stirb einfach
+ich hoffe du stirbst

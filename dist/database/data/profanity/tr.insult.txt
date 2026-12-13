@@ -1,0 +1,10 @@
+# Turkish insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("siktir", "lan") is intentionally not listed.
+
+orospu*
+kahpe*
+pezevenk*
+şerefsiz*
+geber
+kendini öldür
+intihar et

@@ -4,6 +4,11 @@ return [
     // Days the chat of a match is kept in match_chat_messages (pruned by the daily model:prune).
     'match_chat_retention_days' => (int) env('MATCH_CHAT_RETENTION_DAYS', 90),
 
+    // Experiment: answer every game request of a banned player (except login and ban status) with this status,
+    // so running games notice a ban within ~30 seconds (richPresence heartbeat). 401 or 403.
+    'reject_banned_players' => (bool) env('REJECT_BANNED_PLAYERS', true),
+    'reject_banned_status' => (int) env('REJECT_BANNED_STATUS', 401),
+
     // Inbox tag of the moderation messages.
     'inbox_tag' => 'Moderation',
 

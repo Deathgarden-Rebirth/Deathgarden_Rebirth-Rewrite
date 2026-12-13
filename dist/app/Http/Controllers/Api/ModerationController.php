@@ -11,6 +11,7 @@ use App\Http\Requests\Api\Player\CheckUsernameRequest;
 use App\Http\Responses\Api\Player\CheckUsernameResponse;
 use App\Models\Admin\BadChatMessage;
 use App\Models\Game\Matchmaking\Game;
+use App\Models\Game\Moderation\MatchChatMessage;
 use App\Models\Game\Moderation\PlayerReport;
 use App\Models\User\User;
 use App\Services\Moderation\ProfanityFilter;
@@ -20,6 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class ModerationController extends Controller
@@ -71,6 +73,7 @@ class ModerationController extends Controller
             Cache::put(static::CHAT_CACHE_KEY.$activeGame->id, $gameMessages, 1800 /** 30 Minutes */);
 
             $result = $filter->check($request->message);
+            $this->storeMatchChatMessage($activeGame, $request->userId, $request->message, $result->blocked());
 
             if (! $result->blocked()) {
                 return $this->chatVerdict(true);
@@ -127,6 +130,23 @@ class ModerationController extends Controller
         $badName->category = $result->category()?->value;
         $badName->matches = $result->toArray();
         $badName->save();
+    }
+
+    /**
+     * Keeps the full match chat for moderation. A failure here must not change the verdict.
+     */
+    private function storeMatchChatMessage(Game $match, string $userId, string $message, bool $blocked): void
+    {
+        try {
+            MatchChatMessage::create([
+                'match_id' => $match->id,
+                'user_id' => Str::isUuid($userId) ? $userId : null,
+                'message' => $message,
+                'blocked' => $blocked,
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Could not store a match chat message: '.$e->getMessage(), ['exception' => $e]);
+        }
     }
 
     private function chatVerdict(bool $deliver): Response

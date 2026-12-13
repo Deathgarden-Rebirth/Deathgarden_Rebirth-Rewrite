@@ -2,6 +2,7 @@
 
 namespace App\Models\Game\Matchmaking;
 
+use App\Classes\Frontend\ChatMessage;
 use App\Classes\Matchmaking\MatchmakingPlayerCount;
 use App\Classes\Matchmaking\WorldFileStore;
 use App\Enums\Game\Characters;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\ModerationController;
 use App\Http\Requests\Api\Matchmaking\PlayerEndOfMatchRequest;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
+use App\Models\Game\Moderation\MatchChatMessage;
 use App\Models\User\User;
 use Cache;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -124,6 +126,15 @@ class Game extends Model
         $archived->runners = $this->matchConfiguration?->runners;
 
         $archived->chat_messages = Cache::get(ModerationController::CHAT_CACHE_KEY . $this->id, []);
+        // The cache forgets the chat 30 minutes after the last message, the stored messages don't
+        if (empty($archived->chat_messages)) {
+            $archived->chat_messages = MatchChatMessage::where('match_id', $this->id)
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (MatchChatMessage $message) => new ChatMessage($this->id, (string) $message->user_id, $message->created_at, $message->message))
+                ->all();
+        }
 
         $archived->save();
     }

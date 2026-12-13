@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web\Admin\Tools;
 
+use App\Classes\Moderation\MatchChatHistory;
 use App\Enums\Auth\Permissions;
 use App\Http\Requests\Api\Admin\Tools\HandleChatMessageRequest;
 use App\Models\Admin\Archive\ArchivedGame;
@@ -81,10 +82,13 @@ class ChatMessageController extends AdminToolController
             ->get()
             ->keyBy('id');
 
+        $chats = MatchChatHistory::forMatches($messages->pluck('match_id'), $matches);
+
         return view('admin.tools.chat-messages', [
             'messages' => $messages,
             'offenses' => $offenses,
             'matches' => $matches,
+            'chats' => $chats,
             'stats' => $this->stats(),
             'tab' => $tab,
             'search' => $search,

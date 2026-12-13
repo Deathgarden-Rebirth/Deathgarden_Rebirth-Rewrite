@@ -6,6 +6,7 @@
     /** @var \Illuminate\Pagination\LengthAwarePaginator|\App\Models\Admin\BadChatMessage[] $messages */
     /** @var \Illuminate\Support\Collection $offenses */
     /** @var \Illuminate\Support\Collection $matches */
+    /** @var array $chats */
     /** @var array $stats */
     /** @var string $tab */
     /** @var string $search */
@@ -120,6 +121,7 @@
                             :$message
                             :offenses="(int) ($offenses[$message->user_id] ?? 0)"
                             :match="$message->match_id ? $matches->get($message->match_id) : null"
+                            :chat="$message->match_id ? ($chats[$message->match_id] ?? []) : []"
                         />
                     @endforeach
                 </div>

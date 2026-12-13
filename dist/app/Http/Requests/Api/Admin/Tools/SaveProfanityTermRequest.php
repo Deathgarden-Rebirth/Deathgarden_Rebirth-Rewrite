@@ -22,6 +22,9 @@ class SaveProfanityTermRequest extends FormRequest
 
     public bool $isActive;
 
+    // Saved even though it blocks common words ("Save anyway" / known collision)
+    public bool $allowCollision;
+
     public function authorize(): bool
     {
         return Auth::check();
@@ -35,6 +38,7 @@ class SaveProfanityTermRequest extends FormRequest
             'language' => ['required', Rule::in(array_keys(ProfanityTerm::LANGUAGES))],
             'notes' => 'nullable|string|max:1000',
             'is_active' => 'nullable|boolean',
+            'allow_collision' => 'nullable|boolean',
         ];
     }
 
@@ -68,5 +72,6 @@ class SaveProfanityTermRequest extends FormRequest
         $this->language = $this->input('language');
         $this->notes = $this->input('notes');
         $this->isActive = $this->boolean('is_active', true);
+        $this->allowCollision = $this->boolean('allow_collision');
     }
 }

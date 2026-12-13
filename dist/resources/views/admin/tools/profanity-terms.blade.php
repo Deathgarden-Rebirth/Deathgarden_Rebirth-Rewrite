@@ -18,6 +18,12 @@
     $input = 'rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-2';
     $card = 'bg-slate-300 dark:bg-slate-800 border dark:border-slate-500 rounded-xl p-4';
     $categories = ProfanityCategory::cases();
+    $languageName = fn (string $code) => ProfanityTerm::LANGUAGES[$code] ?? (['sv' => 'Swedish', 'ja' => 'Japanese', 'ko' => 'Korean', 'ar' => 'Arabic'][$code] ?? $code);
+    $collisionTitle = fn (\App\Services\Moderation\ProfanityCollision $collision) => collect($collision->wordsByLanguage())
+        ->map(fn ($words, $code) => $languageName($code).': '.implode(', ', array_slice($words, 0, 10)))
+        ->push(count($collision->sentences) > 0 ? count($collision->sentences).' sample sentences' : null)
+        ->filter()
+        ->implode("\n");
 @endphp
 
 <x-layouts.admin>
@@ -38,6 +44,74 @@
                 </div>
             @endif
 
+            @if(session('profanity-collision'))
+                @php
+                    $warning = session('profanity-collision');
+                    $warningCollision = \App\Services\Moderation\ProfanityCollision::fromArray($warning['collision']);
+                @endphp
+                <div class="rounded-xl border-2 border-orange-500 bg-orange-950/40 p-4 flex flex-col gap-3">
+                    <span class="text-lg font-semibold">
+                        Not saved: <span class="font-mono">"{{ $warning['term'] }}"</span> would also block normal chat
+                    </span>
+                    <span class="text-sm text-slate-300">
+                        Every message is checked against every language, so a word that is harmless in one language gets blocked there too.
+                    </span>
+
+                    @if($warningCollision->words !== [])
+                        <div class="flex flex-col gap-1">
+                            <span class="text-sm text-slate-400">Common words it matches:</span>
+                            @foreach($warningCollision->wordsByLanguage() as $code => $words)
+                                <div>
+                                    <span class="font-semibold">{{ $languageName($code) }}:</span>
+                                    <span class="font-mono">{{ implode(', ', array_slice($words, 0, 25)) }}{{ count($words) > 25 ? ' ...' : '' }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    @if($warningCollision->sentences !== [])
+                        <div class="flex flex-col gap-1">
+                            <span class="text-sm text-slate-400">Sample chat it would block:</span>
+                            @foreach(array_slice($warningCollision->sentences, 0, 10) as $sentence)
+                                <div><span class="text-slate-400">{{ $sentence['language'] }}</span> <span class="font-mono">{{ $sentence['text'] }}</span></div>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <div class="flex flex-col gap-2">
+                        <span class="text-sm text-slate-400">Add a phrase instead:</span>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach($warning['suggestions'] as $suggestion)
+                                <form method="post" action="{{ route('profanity-terms.store') }}">
+                                    @csrf
+                                    <input type="hidden" name="term" value="{{ $suggestion }}">
+                                    <input type="hidden" name="category" value="{{ $warning['category'] }}">
+                                    <input type="hidden" name="language" value="{{ $warning['language'] }}">
+                                    <input type="hidden" name="notes" value="{{ $warning['notes'] }}">
+                                    <x-inputs.button class="create text-sm! px-2 py-1">{{ $suggestion }}</x-inputs.button>
+                                </form>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <form method="post" action="{{ $warning['action'] }}" class="flex flex-wrap items-center gap-3">
+                        @csrf
+                        <input type="hidden" name="term" value="{{ $warning['term'] }}">
+                        <input type="hidden" name="category" value="{{ $warning['category'] }}">
+                        <input type="hidden" name="language" value="{{ $warning['language'] }}">
+                        <input type="hidden" name="notes" value="{{ $warning['notes'] }}">
+                        <input type="hidden" name="is_active" value="{{ $warning['is_active'] ? 1 : 0 }}">
+                        <input type="hidden" name="allow_collision" value="1">
+                        <label class="flex items-center gap-2">
+                            <x-inputs.checkbox required/>
+                            I know this blocks the words above
+                        </label>
+                        <x-inputs.button class="delete">Save anyway</x-inputs.button>
+                        <a href="{{ $route }}" class="rounded-md border border-slate-500 px-4 py-2">Cancel</a>
+                    </form>
+                </div>
+            @endif
+
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <form method="get" action="{{ $route }}" class="{{ $card }} flex flex-col gap-3">
                     <span class="text-lg font-semibold">Test a message</span>
@@ -50,7 +124,7 @@
                     </div>
 
                     @if($testResult !== null)
-                        @php($result = $testResult['result'])
+                        @php $result = $testResult['result']; @endphp
                         <div class="flex flex-wrap items-center gap-2">
                             @if($result->blocked())
                                 <span class="rounded-md px-2 py-0.5 bg-red-600 text-white">Blocked</span>
@@ -69,15 +143,31 @@
                                     <th>Entry</th>
                                     <th>Category</th>
                                     <th>Language</th>
+                                    <th>Common word?</th>
                                 </tr>
                                 </thead>
                                 <tbody>
-                                @foreach($result->matches as $match)
+                                @foreach($result->matches as $index => $match)
+                                    @php
+                                        $matchCollision = $testResult['collisions'][$index] ?? null;
+                                        $wordLanguages = $matchCollision?->languagesOfWord($match->text) ?? [];
+                                    @endphp
                                     <tr>
                                         <td class="font-mono">{{ $match->text }}</td>
                                         <td class="font-mono">{{ $match->term }}</td>
                                         <td><span class="rounded-md px-2 py-0.5 {{ BadChatMessage::badgeClass($match->category) }}">{{ $match->category->label() }}</span></td>
                                         <td>{{ $match->language }}</td>
+                                        <td class="text-sm">
+                                            @if($wordLanguages !== [])
+                                                <span class="rounded-md px-2 py-0.5 bg-orange-500 text-black">
+                                                    "{{ $match->text }}" is a common word in {{ implode(', ', array_map($languageName, $wordLanguages)) }}
+                                                </span>
+                                            @elseif($matchCollision !== null && !$matchCollision->isEmpty())
+                                                <span class="whitespace-pre-line text-orange-400" title="{{ $collisionTitle($matchCollision) }}">Entry collides with common words</span>
+                                            @else
+                                                <span class="text-slate-400">no</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                                 </tbody>
@@ -179,6 +269,10 @@
                     <option value="active" @selected($status === 'active')>Active</option>
                     <option value="inactive" @selected($status === 'inactive')>Disabled</option>
                 </select>
+                <label class="flex items-center gap-2 py-2">
+                    <x-inputs.checkbox name="colliding" value="1" :checked="$onlyColliding"/>
+                    Show colliding terms
+                </label>
                 <button type="submit" class="rounded-md bg-blue-600 hover:bg-blue-500 text-white px-4 py-2">Filter</button>
                 <a href="{{ $route }}" class="rounded-md border border-slate-500 px-4 py-2">Reset</a>
             </form>
@@ -201,8 +295,22 @@
                     </thead>
                     <tbody>
                     @foreach($terms as $term)
+                        @php $termCollision = $collisions[$term->id] ?? null; @endphp
                         <tr @class(['opacity-50' => !$term->is_active])>
-                            <td class="font-mono">{{ $term->term }}</td>
+                            <td>
+                                <span class="font-mono">{{ $term->term }}</span>
+                                @if($termCollision !== null && !$termCollision->isEmpty())
+                                    @if($term->allow_collision)
+                                        <span class="ml-2 rounded-md px-2 py-0.5 text-xs bg-slate-600 text-white whitespace-pre-line" title="{{ $collisionTitle($termCollision) }}">
+                                            known collision
+                                        </span>
+                                    @else
+                                        <span class="ml-2 rounded-md px-2 py-0.5 text-xs bg-orange-500 text-black whitespace-pre-line" title="{{ $collisionTitle($termCollision) }}">
+                                            collides: {{ implode(', ', array_keys($termCollision->wordsByLanguage()) ?: ['sample chat']) }}
+                                        </span>
+                                    @endif
+                                @endif
+                            </td>
                             <td>
                                 <span class="rounded-md px-2 py-0.5 {{ $term->category === ProfanityCategory::Allow ? 'bg-green-700 text-white' : BadChatMessage::badgeClass($term->category) }}">
                                     {{ $term->category->label() }}
@@ -249,6 +357,11 @@
                                             <input type="hidden" name="is_active" value="0">
                                             <x-inputs.checkbox name="is_active" value="1" :checked="$term->is_active"/>
                                             Active
+                                        </label>
+                                        <label class="flex items-center gap-2" title="Don't warn that this entry also blocks common words">
+                                            <input type="hidden" name="allow_collision" value="0">
+                                            <x-inputs.checkbox name="allow_collision" value="1" :checked="$term->allow_collision"/>
+                                            Known collision (genuine slur/insult that is also a common word)
                                         </label>
                                         <div class="flex gap-4 justify-end">
                                             <x-inputs.button type="button" href="#close" rel="modal:close">Cancel</x-inputs.button>

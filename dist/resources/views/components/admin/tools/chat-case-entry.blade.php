@@ -84,7 +84,7 @@
         </a>
 
         <span class="text-sm text-slate-500 dark:text-slate-400">
-            Match <span class="font-mono" title="{{ $case->match_id }}">{{ \Illuminate\Support\Str::limit((string) $case->match_id, 8, '') }}</span>
+            Match <span class="font-mono" title="{{ $case->match_id }}">{{ substr((string) $case->match_id, 0, 8) }}</span>
             @if($map) · {{ $map }} @endif
             @if($match?->match_configuration) · {{ $match->match_configuration }} @endif
             @if($case->first_hit_at) · {{ $case->first_hit_at->format('Y-m-d H:i') }}–{{ $case->last_hit_at?->format('H:i') }} @endif

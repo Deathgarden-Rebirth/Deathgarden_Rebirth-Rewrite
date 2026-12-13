@@ -62,15 +62,15 @@ function heartbeat(User $user)
     return test()->actingAs($user)->postJson('/api/v1/me/richPresence', ['online' => true, 'gameState' => 'Arena', 'gameVersion' => 'te']);
 }
 
-test('a banned player gets 401 on the heartbeat and other game routes', function () {
+test('a banned player only gets rejected on the heartbeat', function () {
     banPlayer($this->player);
 
     heartbeat($this->player)->assertStatus(401)->assertJson(['message' => 'Unauthenticated.', 'reason' => 'banned']);
-    $this->actingAs($this->player)->getJson('/api/v1/messages/count')->assertStatus(401);
-    $this->actingAs($this->player)->postJson('/api/v1/gameDataAnalytics/batch', [])->assertStatus(401);
-    $this->actingAs($this->player)->postJson('/moderation/check/chat', [])->assertStatus(401);
-
     expect(DB::table('player_presences')->count())->toBe(0);
+
+    expect($this->actingAs($this->player)->getJson('/api/v1/messages/count')->status())->not->toBe(401);
+    expect($this->actingAs($this->player)->postJson('/api/v1/gameDataAnalytics/batch', [])->status())->not->toBe(401);
+    expect($this->actingAs($this->player)->postJson('/moderation/check/chat', [])->status())->not->toBe(401);
 });
 
 test('a banned player can still log in and read the ban status', function () {

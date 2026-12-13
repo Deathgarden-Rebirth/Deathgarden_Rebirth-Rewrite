@@ -13,9 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Experiment: answers every game request of a banned player with 401/403, so a running game (also mid-match,
- * through the richPresence heartbeat every 30 seconds) notices the ban without waiting for the next locker room.
- * Login, the ban status and what the game needs to reach its ban screen stay reachable.
+ * Answers the richPresence heartbeat (sent every 30 seconds, also mid-match) of a banned player with 451.
+ * The patched game client (patch_kickbanned.py) disconnects on that status; back in the locker room the
+ * game asks players/ban/status and shows its ban message. All other requests are left alone.
  */
 class RejectBannedPlayers
 {
@@ -26,20 +26,13 @@ class RejectBannedPlayers
     public const CACHE_SECONDS = 20;
 
     // Relative to the site root
-    public const EXEMPT_PATHS = [
-        'api/v1/auth/*',
-        'api/v1/players/ban/status',
-        'api/v1/healthcheck',
-        'api/v1/config/*',
-        'api/v1/utils/contentVersion/*',
-        'api/v1/services/tex',
-        'api/v1/consent/*',
-        'metrics/*',
+    public const REJECTED_PATHS = [
+        'api/v1/me/richPresence',
     ];
 
     public function handle(Request $request, Closure $next): Response
     {
-        if (! config('moderation.reject_banned_players', false) || $request->is(...self::EXEMPT_PATHS)) {
+        if (! config('moderation.reject_banned_players', false) || ! $request->is(...self::REJECTED_PATHS)) {
             return $next($request);
         }
 

@@ -64,8 +64,47 @@ test('ordinary swearing and harmless words are delivered', function (string $mes
     'assassin', 'classic', 'Scunthorpe', 'therapist', 'cocktail', 'skyscraper',
     'niger', 'Niger is a country', 'Nigeria', 'nigerian food', 'snigger', 'niggardly', 'Nigel',
     'raccoon', 'pro and con', 'spice', 'Japan', 'Pakistan', 'pedal', 'kyss',
-    'je suis en retard', 'désolé du retard', 'plus tard', 'nicht', 'negro', 'idiot!',
+    'je suis en retard', 'désolé du retard', 'plus tard', 'nicht', 'negro', 'gg wp',
     'gg 2 ez', '1v1 me', 'I died to the hunter lol', 'kill the hunter', 'ich gehe sterben',
+]);
+
+test('directed english insults, harassment and threats are blocked', function (string $message) {
+    expect(profanityMatcher()->check($message)->blocked())->toBeTrue();
+})->with([
+    'fuck you' => 'fuck you',
+    'fuck u' => 'FUCK U hunter',
+    'f u' => 'f u',
+    'fuck off' => 'just fuck off',
+    'stfu' => 'stfu',
+    'bitch' => 'shut up bitch',
+    'bitches' => 'bitches',
+    'idiot' => 'you idiot',
+    'moron' => 'what a moron',
+    'loser' => 'loser',
+    'dumbass' => 'dumbass',
+    'ez noob' => 'ez noob',
+    'trash player' => 'trash player',
+    'you are trash' => "you're trash",
+    'your mom' => 'ur mom gay',
+    'cuck' => 'cuck',
+    'autist' => 'youre autistic',
+    'slut phrase' => 'you slut',
+    'rape' => 'we got raped',
+    'sexual' => 'suck my dick',
+    'nudes' => 'send nudes',
+    'threat' => 'i know where you live',
+    'dox' => 'gonna doxx you',
+    'kill irl' => 'i will kill you irl',
+    'slur misspelling' => 'niqqa',
+    'slur misspelling 2' => 'fagget',
+]);
+
+test('ordinary english swearing and harmless words still pass', function (string $message) {
+    expect(profanityMatcher()->check($message)->blocked())->toBeFalse();
+})->with([
+    'fuck', 'fucking hunter', 'fuck this map', 'wtf', 'oh shit', 'damn it', 'i fucked up',
+    'slut', 'sluta', 'det är slut', 'prick', 'noob', 'this perk is trash', 'worthless perk', 'pathetic aim lol',
+    'if you go left', 'grapes', 'rapeseed', 'the rapero', 'autism awareness', 'thank you',
 ]);
 
 test('chinese entries match inside text', function () {

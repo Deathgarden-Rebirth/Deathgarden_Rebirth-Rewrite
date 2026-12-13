@@ -8,5 +8,9 @@ nigerien*
 retardant*
 retardation
 fagging
+rapeseed*
+# Spanish "rapper"
+rapero*
+rapera*
 # Swedish "kiss", collapses to "kys"
 kyss*

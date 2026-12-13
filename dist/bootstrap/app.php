@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AccessLogger;
 use App\Http\Middleware\AdminPermissionCheck;
+use App\Http\Middleware\RejectBannedPlayers;
 use App\Http\Middleware\VerifyMigrationKey;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -25,12 +26,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             Route::middleware('api')->prefix('api')->group(base_path('routes/api.php'));
-            Route::middleware(['api', 'api.session'])->prefix('moderation')->group(base_path('routes/moderation.php'));
+            Route::middleware(['api', 'api.session', RejectBannedPlayers::class])->prefix('moderation')->group(base_path('routes/moderation.php'));
             Route::middleware('web')->group(base_path('routes/web.php'));
             Route::middleware(['api', 'api.session'])->group(base_path('routes/files.php'));
-            Route::middleware(['api', 'api.session'])->prefix('api')->group(base_path('routes/deathgardenApi.php'));
+            Route::middleware(['api', 'api.session', RejectBannedPlayers::class])->prefix('api')->group(base_path('routes/deathgardenApi.php'));
             Route::middleware(['api', 'api.session'])->prefix('metrics')->group(base_path('routes/metrics.php'));
-            Route::middleware(['api', 'api.session'])->group(base_path('routes/messages.php'));
+            Route::middleware(['api', 'api.session', RejectBannedPlayers::class])->group(base_path('routes/messages.php'));
             Route::middleware(['web', 'auth', AdminPermissionCheck::class])->prefix('admin')->group(base_path('routes/admin.php'));
         },
     )

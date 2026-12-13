@@ -57,14 +57,14 @@
                             <div class="attribute">
                                 <label>Chat</label>
                                 @if($chatMute !== null)
-                                    <form method="post" action="{{ route('chat-filter.unmute', ['chatMute' => $chatMute->id]) }}" class="flex items-center gap-2 border-none"
-                                          onsubmit="return confirm('Lift this chat mute now?')">
-                                        @csrf
+                                    {{-- The unmute form sits after the user form: forms can't be nested, the button points to it via form="..." --}}
+                                    <span class="flex items-center gap-2 border-none">
                                         <span>Muted until {{ \App\Services\Moderation\ModerationInbox::formatTime($chatMute->muted_until) }}</span>
                                         @can(\App\Enums\Auth\Permissions::CHAT_REPORTS->value)
-                                            <button type="submit" class="underline">Unmute</button>
+                                            <button type="submit" form="unmute-form" class="underline"
+                                                    onclick="return confirm('Lift this chat mute now?')">Unmute</button>
                                         @endcan
-                                    </form>
+                                    </span>
                                 @else
                                     <span class="border-none">Not muted</span>
                                 @endif
@@ -293,6 +293,9 @@
             <form id="reset-form"
                   action="{{ route('user.reset', ['user' => $user->id]) }}"
                   method="post">@csrf</form>
+        @endif
+        @if(isset($chatMute) && $chatMute !== null)
+            <form id="unmute-form" action="{{ route('chat-filter.unmute', ['chatMute' => $chatMute->id]) }}" method="post">@csrf</form>
         @endif
     </div>
 </x-layouts.admin>

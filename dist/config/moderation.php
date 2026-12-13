@@ -10,6 +10,10 @@ return [
     // 451 is what the patched game client (patch_kickbanned.py) reacts to with an immediate disconnect.
     'reject_banned_status' => (int) env('REJECT_BANNED_STATUS', 451),
 
+    // check/chat answer for messages of muted players. The patched game client blocks "muted" and shows the
+    // sender a mute notice; unpatched hosts only block "false", so switch to false if old clients are a problem.
+    'muted_response' => env('CHAT_MUTED_RESPONSE', 'muted'),
+
     // Inbox tag of the moderation messages.
     'inbox_tag' => 'Moderation',
 

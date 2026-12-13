@@ -211,6 +211,7 @@ test('a finished match opens one case per player with its hits and sends one sum
         ->toContain('n*****')
         ->toContain('temporary suspensions')
         ->toContain('contact a moderator on the Deathgarden: Rebirth Discord.')
+        ->toEndWith("\n\nThis is an automated message.\n\nThe Deathgarden: Rebirth Team")
         ->not->toContain('nigger')
         ->and(InboxMessage::where('user_id', $this->other->id)->count())->toBe(1)
         ->and(InboxMessage::where('user_id', $this->host->id)->count())->toBe(0);
@@ -285,6 +286,7 @@ test('a warning on a case sends exactly one inbox message summarising the case',
     expect($warnings)->toHaveCount(1)
         ->and($warnings[0]->body)->toContain('k** (2x)')->toContain('n*****')->toContain('in the match on')
         ->toContain('temporary suspensions')->toContain('Discord.')->not->toContain('nigger')->not->toContain('http')
+        ->toEndWith("\n\nThis is an automated message sent after a review by our moderation team.\n\nThe Deathgarden: Rebirth Team")
         ->and($case->fresh()->handled)->toBeTrue()
         ->and($case->fresh()->status)->toBe(ChatFilterCase::STATUS_HANDLED)
         ->and(BadChatMessage::where('case_id', $case->id)->where('handled', false)->count())->toBe(0)
@@ -307,11 +309,23 @@ test('a chat mute on a case mutes the player with one inbox message', function (
     handleCase(senderCase(), ['consequence' => 'chat-mute', 'mute_duration' => '1h'])->assertSessionHasNoErrors();
 
     $mute = ChatMute::sole();
+    $badBefore = BadChatMessage::count();
     expect($mute->muted_until->diffInMinutes(now()->addHour(), true))->toBeLessThan(2)
         ->and(InboxMessage::count() - $before)->toBe(1)
-        ->and(chatAs($this->host, $this->sender, 'hello everyone'))->toBe('false')
+        ->and(InboxMessage::where('title', 'Chat restricted')->sole()->body)
+        ->toContain('This is an automated message sent after a review by our moderation team.')
+        ->and(chatAs($this->host, $this->sender, 'hello everyone'))->toBe('muted')
+        // A muted player's profane message is still answered "muted" and raises no alarm
+        ->and(chatAs($this->host, $this->sender, 'kys'))->toBe('muted')
+        ->and(BadChatMessage::count())->toBe($badBefore)
         ->and(chatAs($this->host, $this->other, 'hello everyone'))->toBe('true')
-        ->and(MatchChatMessage::where('block_reason', MatchChatMessage::BLOCKED_MUTED)->count())->toBe(1);
+        ->and(chatAs($this->host, $this->other, 'kys'))->toBe('false')
+        ->and(MatchChatMessage::where('block_reason', MatchChatMessage::BLOCKED_MUTED)->count())->toBe(2);
+
+    // Switch back for unpatched hosts
+    config(['moderation.muted_response' => 'false']);
+    expect(chatAs($this->host, $this->sender, 'hello everyone'))->toBe('false');
+    config(['moderation.muted_response' => 'muted']);
 
     $this->travel(61)->minutes();
     expect(chatAs($this->host, $this->sender, 'hello again'))->toBe('true');
@@ -321,12 +335,14 @@ test('unmuting lets the player chat again', function () {
     chatAs($this->host, $this->sender, 'kys');
     finishMatch($this->gameId);
     handleCase(senderCase(), ['consequence' => 'chat-mute', 'mute_duration' => '7d']);
-    expect(chatAs($this->host, $this->sender, 'hi'))->toBe('false');
+    expect(chatAs($this->host, $this->sender, 'hi'))->toBe('muted');
 
     $this->actingAs($this->admin)->post('/admin/chat-filter/unmute/'.ChatMute::sole()->id)->assertRedirect();
 
     expect(chatAs($this->host, $this->sender, 'hi'))->toBe('true')
-        ->and(ChatMute::sole()->lifted_by)->toBe($this->admin->id);
+        ->and(ChatMute::sole()->lifted_by)->toBe($this->admin->id)
+        ->and(InboxMessage::where('title', 'Chat restriction lifted')->sole()->body)
+        ->toEndWith("\n\nThis is an automated message sent after a review by our moderation team.\n\nThe Deathgarden: Rebirth Team");
 });
 
 test('a custom mute end must be in the future', function () {

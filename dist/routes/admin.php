@@ -47,6 +47,7 @@ Route::post('mailer', [InboxMailerController::class, 'send'])->name('mailer.send
 Route::get('chat-filter', [ChatMessageController::class, 'index'])->name(ChatMessageController::class);
 Route::post('chat-filter/handle-message/{message}', [ChatMessageController::class, 'handleMessage'])->name('chat-filter.handle');
 Route::post('chat-filter/reopen-message/{message}', [ChatMessageController::class, 'reopenMessage'])->name('chat-filter.reopen');
+Route::post('chat-filter/unmute/{chatMute}', [ChatMessageController::class, 'unmute'])->name('chat-filter.unmute');
 
 Route::get('profanity-terms', [ProfanityTermsController::class, 'index'])->name(ProfanityTermsController::class);
 Route::post('profanity-terms', [ProfanityTermsController::class, 'store'])->name('profanity-terms.store');

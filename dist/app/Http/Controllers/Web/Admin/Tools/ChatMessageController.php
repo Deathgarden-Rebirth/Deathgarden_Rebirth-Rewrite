@@ -8,6 +8,10 @@ use App\Http\Requests\Api\Admin\Tools\HandleChatMessageRequest;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\BadChatMessage;
 use App\Models\Admin\ProfanityTerm;
+use App\Models\Game\Moderation\ChatModerationAction;
+use App\Models\Game\Moderation\ChatMute;
+use App\Services\Moderation\ChatConsequences;
+use App\Services\Moderation\ModerationInbox;
 use App\Models\User\User;
 use App\Services\Moderation\ProfanityCategory;
 use App\Services\Moderation\ProfanityMatcher;
@@ -84,11 +88,22 @@ class ChatMessageController extends AdminToolController
 
         $chats = MatchChatHistory::forMatches($messages->pluck('match_id'), $matches);
 
+        $actions = ChatModerationAction::with('admin')
+            ->whereIn('bad_chat_message_id', $messages->pluck('id'))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('bad_chat_message_id');
+
+        $mutes = ChatMute::active()->whereIn('user_id', $userIds)->orderByDesc('muted_until')->get()->unique('user_id')->keyBy('user_id');
+
         return view('admin.tools.chat-messages', [
             'messages' => $messages,
             'offenses' => $offenses,
             'matches' => $matches,
             'chats' => $chats,
+            'actions' => $actions,
+            'mutes' => $mutes,
             'stats' => $this->stats(),
             'tab' => $tab,
             'search' => $search,
@@ -97,18 +112,46 @@ class ChatMessageController extends AdminToolController
         ]);
     }
 
-    public function handleMessage(HandleChatMessageRequest $request, BadChatMessage $message)
+    public function handleMessage(HandleChatMessageRequest $request, BadChatMessage $message, ChatConsequences $consequences)
     {
+        $admin = \Auth::user();
         $label = BadChatMessage::CONSEQUENCES[$request->consequence];
         $notes = trim((string) $request->consequences);
+        $changes = [];
+
+        if ($message->user === null && in_array($request->consequence, ['warning', 'chat-mute', ...HandleChatMessageRequest::BAN_CONSEQUENCES], true)) {
+            Session::flash('alert-error', 'The player of this entry no longer exists.');
+
+            return Redirect::back();
+        }
+
+        switch ($request->consequence) {
+            case 'warning':
+                $consequences->warn($message, $admin);
+                $changes[] = 'Warning sent to the player\'s inbox.';
+                break;
+            case 'chat-mute':
+                $consequences->mute($message->user_id, $request->until, $notes === '' ? null : $notes, $admin, $message);
+                $label .= ' until '.ModerationInbox::formatTime($request->until);
+                $changes[] = 'Chat muted until '.ModerationInbox::formatTime($request->until).', the player was told in the inbox.';
+                break;
+            case 'temporary-ban':
+            case 'permanent-ban':
+                $until = $request->consequence === 'temporary-ban' ? $request->until : null;
+                $ban = $consequences->ban($message, $until, $request->banReason, $admin);
+                $label .= $until === null ? '' : ' until '.ModerationInbox::formatTime($until);
+                $changes[] = "Ban #{$ban->id} created.";
+                break;
+            default:
+                $consequences->record($request->consequence, $message->user_id, $admin, $message, $notes === '' ? [] : ['notes' => $notes]);
+        }
 
         $message->consequence = $request->consequence;
         $message->consequences = $notes === '' ? $label : $label.': '.$notes;
         $message->handled = true;
-        $message->handledBy()->associate(\Auth::user());
+        $message->handledBy()->associate($admin);
         $message->save();
 
-        $changes = [];
         if ($request->consequence === BadChatMessage::CONSEQUENCE_FALSE_POSITIVE) {
             $changes = $this->applyFalsePositive($request, $message);
         }
@@ -118,12 +161,24 @@ class ChatMessageController extends AdminToolController
         return Redirect::back();
     }
 
-    public function reopenMessage(BadChatMessage $message)
+    public function reopenMessage(BadChatMessage $message, ChatConsequences $consequences)
     {
         $message->handled = false;
         $message->save();
 
-        Session::flash('alert-success', 'Message moved back to unhandled.');
+        $consequences->record('reopen', $message->user_id, \Auth::user(), $message);
+
+        Session::flash('alert-success', 'Message moved back to unhandled. Mutes and bans stay until they are lifted.');
+
+        return Redirect::back();
+    }
+
+    public function unmute(ChatMute $chatMute, ChatConsequences $consequences)
+    {
+        if ($chatMute->isActive()) {
+            $consequences->unmute($chatMute, \Auth::user());
+            Session::flash('alert-success', 'Chat mute lifted, the player was told in the inbox.');
+        }
 
         return Redirect::back();
     }

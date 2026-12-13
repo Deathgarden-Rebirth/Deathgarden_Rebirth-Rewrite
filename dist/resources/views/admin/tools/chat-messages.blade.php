@@ -34,6 +34,15 @@
                 </a>
             </div>
 
+            @if($errors->any())
+                <div class="rounded-md border border-red-600 bg-red-900/40 px-4 py-2">
+                    <span class="font-semibold">Not saved:</span>
+                    @foreach($errors->all() as $error)
+                        <div>{{ $error }}</div>
+                    @endforeach
+                </div>
+            @endif
+
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 @foreach([
                     ['Unhandled', $stats['unhandled'], route(ChatMessageController::class, ['tab' => 'unhandled'])],
@@ -122,6 +131,8 @@
                             :offenses="(int) ($offenses[$message->user_id] ?? 0)"
                             :match="$message->match_id ? $matches->get($message->match_id) : null"
                             :chat="$message->match_id ? ($chats[$message->match_id] ?? []) : []"
+                            :actions="$actions->get($message->id, collect())->all()"
+                            :mute="$mutes->get($message->user_id)"
                         />
                     @endforeach
                 </div>
@@ -134,15 +145,33 @@
     </div>
 
     <script>
-        // Shows the allowlist options of a handle form only while "False positive" is selected.
+        // Shows the options of the selected consequence in a handle form (mute duration, ban reason, allowlist ...).
         document.addEventListener('change', (event) => {
-            if (!event.target.matches('[data-consequence]')) return;
             const form = event.target.closest('form');
-            const show = event.target.value === 'false-positive';
-            form.querySelectorAll('[data-false-positive]').forEach((element) => {
-                element.classList.toggle('hidden', !show);
-                element.classList.toggle('flex', show);
-            });
+            if (!form) return;
+
+            if (event.target.matches('[data-consequence]')) {
+                const selected = event.target.value;
+                form.querySelectorAll('[data-for]').forEach((element) => {
+                    const show = element.dataset.for.split(' ').includes(selected);
+                    element.classList.toggle('hidden', !show);
+                    element.classList.toggle('flex', show);
+                });
+            }
+
+            if (event.target.matches('[data-duration]')) {
+                form.querySelectorAll('[data-custom-until="' + event.target.dataset.duration + '"]').forEach((element) => {
+                    element.classList.toggle('hidden', event.target.value !== 'custom');
+                });
+            }
+        });
+
+        // Bans need a second confirmation
+        document.addEventListener('submit', (event) => {
+            const selected = event.target.querySelector('[data-consequence]:checked');
+            if (selected && selected.value.endsWith('-ban') && !confirm('Create this ban now?')) {
+                event.preventDefault();
+            }
         });
     </script>
 </x-layouts.admin>

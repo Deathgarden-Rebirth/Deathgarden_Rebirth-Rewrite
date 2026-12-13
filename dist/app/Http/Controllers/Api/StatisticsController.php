@@ -24,8 +24,18 @@ class StatisticsController extends Controller
 
     public function getOnlinePlayers()
     {
-        // Only plain values are cached: objects must be allow-listed in cache.serializable_classes to unserialize
-        $counts = Cache::remember(static::CACHE_KEY, 10, function () {
+        return Response::json(new OnlinePlayersResponse(...array_values(static::onlineCounts())));
+    }
+
+    /**
+     * Player counts shown in the game's matchmaking screen and on the website, cached for 10 seconds.
+     * Only plain values are cached: objects must be allow-listed in cache.serializable_classes to unserialize.
+     *
+     * @return array{queuedRunners: int, queuedHunters: int, inGamePlayers: int, onlinePlayers: int}
+     */
+    public static function onlineCounts(): array
+    {
+        [$queuedRunners, $queuedHunters, $inGamePlayers, $onlinePlayers] = Cache::remember(static::CACHE_KEY, 10, function () {
             $queuedHunters = QueuedPlayer::whereSide(MatchmakingSide::Hunter)->count();
             $queuedRunners = QueuedPlayer::whereSide(MatchmakingSide::Runner)->count();
             $inGamePlayers = DB::table('game_user')
@@ -40,7 +50,12 @@ class StatisticsController extends Controller
             return [$queuedRunners, $queuedHunters, $inGamePlayers, $onlinePlayers];
         });
 
-        return Response::json(new OnlinePlayersResponse(...$counts));
+        return [
+            'queuedRunners' => (int) $queuedRunners,
+            'queuedHunters' => (int) $queuedHunters,
+            'inGamePlayers' => (int) $inGamePlayers,
+            'onlinePlayers' => (int) $onlinePlayers,
+        ];
     }
 
     /**

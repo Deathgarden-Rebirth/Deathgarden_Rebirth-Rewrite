@@ -72,6 +72,16 @@
             <span class="font-bold">Credits</span>
         </x-web.sidebar.button>
 
+        <x-web.sidebar.button routeName="players.index">
+            <span class="font-bold">Players</span>
+        </x-web.sidebar.button>
+
+        @auth
+            <x-web.sidebar.button routeName="career.mine">
+                <span class="font-bold">My Career</span>
+            </x-web.sidebar.button>
+        @endauth
+
         @can(Permissions::ADMIN_AREA->value)
             <x-web.sidebar.button routeName="admin.dashboard"
                                   class="flex justify-between items-center object-scale-down w-full">

@@ -17,6 +17,9 @@
             </x-inputs.button>
         </a>
 
+        <x-web.online-status class="mt-10 max-w-4xl"/>
+        <a href="{{ route('players.index') }}" class="weblink mt-3">Look up players and career profiles</a>
+
         <x-web.headline class="w-full mt-16">
             What is Deathgarden: Rebirth?
         </x-web.headline>

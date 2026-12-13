@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Catalog\CatalogController;
 use App\Http\Controllers\Api\Matchmaking\MatchmakingController;
 use App\Http\Controllers\Api\PatchController;
+use App\Http\Controllers\Web\CareerController;
 use App\Http\Controllers\Web\Homepage\HomepageController;
 use App\Http\Controllers\Web\LauncherFileController;
 use App\Http\Controllers\Web\LoginController;
@@ -34,6 +35,14 @@ Route::get('how-to-play', [HomepageController::class, 'howToPlay'])->name('how-t
 Route::get('known-issues', [HomepageController::class, 'knownIssues'])->name('known-issues');
 Route::get('eula', [HomepageController::class, 'eula'])->name('eula');
 Route::get('credits', [HomepageController::class, 'credits'])->name('credits');
+
+// Career profiles: private unless the player agrees that others may view theirs
+Route::get('players', [CareerController::class, 'index'])->middleware('throttle:60,1')->name('players.index');
+Route::get('players/{user}', [CareerController::class, 'show'])->whereUuid('user')->name('players.show');
+Route::middleware('auth')->group(function () {
+    Route::get('career', [CareerController::class, 'mine'])->name('career.mine');
+    Route::post('career/visibility', [CareerController::class, 'updateVisibility'])->name('career.visibility');
+});
 Route::get('/', [HomepageController::class, 'index'])->name('homepage');
 
 Route::middleware('verify_migration_key')->get('/migrate-database', function () {

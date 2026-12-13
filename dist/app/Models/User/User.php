@@ -32,6 +32,11 @@ class User extends AuthUser
         'last_known_username',
     ];
 
+    protected $casts = [
+        'career_profile_public' => 'boolean',
+        'career_profile_consented_at' => 'datetime',
+    ];
+
     public function bans(): HasMany
     {
         return $this->hasMany(Ban::class);
@@ -70,6 +75,14 @@ class User extends AuthUser
     public function inboxMessages(): HasMany
     {
         return $this->hasMany(InboxMessage::class);
+    }
+
+    /**
+     * Whether other people may view this player's career profile on the website (private by default).
+     */
+    public function hasPublicCareerProfile(): bool
+    {
+        return (bool) $this->career_profile_public;
     }
 
     public static function findBySteamID(int $steamId): User|null

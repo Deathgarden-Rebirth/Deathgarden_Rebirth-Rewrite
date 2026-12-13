@@ -25,6 +25,7 @@ class ChatModerationAction extends Model
     ];
 
     protected $fillable = [
+        'chat_filter_case_id',
         'bad_chat_message_id',
         'user_id',
         'admin_id',

@@ -24,6 +24,14 @@ class ProfanityFilter
 
     private static ?string $matcherVersion = null;
 
+    public const COLLISION_CACHE_KEY = 'profanity-collision-';
+
+    public const CORPUS_CACHE_KEY = 'profanity-common-words-';
+
+    private static ?CommonWordCorpus $corpus = null;
+
+    private static ?string $corpusFingerprint = null;
+
     public function check(string $text): ProfanityResult
     {
         return $this->matcher()->check($text);
@@ -58,6 +66,41 @@ class ProfanityFilter
         self::$matcherVersion = $version;
 
         return self::$matcher;
+    }
+
+    /**
+     * Common words and sample sentences of any language the entry would block (cached).
+     */
+    public function collisions(string $term, ProfanityCategory $category, string $language): ProfanityCollision
+    {
+        if (! $category->blocks()) {
+            return new ProfanityCollision();
+        }
+
+        $fingerprint = CommonWordCorpus::fingerprint();
+        $key = self::COLLISION_CACHE_KEY.md5(implode('|', [$fingerprint, $this->version(), $term, $category->value, $language]));
+
+        $data = Cache::rememberForever($key, fn () => $this->collisionChecker($fingerprint)->check($term, $category, $language)->toArray());
+
+        return ProfanityCollision::fromArray($data);
+    }
+
+    private function collisionChecker(string $fingerprint): ProfanityCollisionChecker
+    {
+        if (self::$corpus === null || self::$corpusFingerprint !== $fingerprint) {
+            $data = Cache::rememberForever(self::CORPUS_CACHE_KEY.$fingerprint, fn () => CommonWordCorpus::fromDirectories()->toArray());
+            self::$corpus = CommonWordCorpus::fromArray($data);
+            self::$corpusFingerprint = $fingerprint;
+        }
+
+        return new ProfanityCollisionChecker(self::$corpus, $this->matcher()->toCompiled()['allowed']);
+    }
+
+    private function version(): string
+    {
+        $this->matcher();
+
+        return (string) self::$matcherVersion;
     }
 
     /**

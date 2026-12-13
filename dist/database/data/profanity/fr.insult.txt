@@ -15,8 +15,13 @@ nique ta race
 ntm
 
 # Self-harm incitement
-va mourir
-va crever
+# "va mourir"/"va crever" alone also means "is going to die" ("il va mourir")
+va mourir connard
+va donc mourir
+allez mourir
+va crever connard
+va donc crever
+crève connard
 suicide toi
 tue toi
 pends toi

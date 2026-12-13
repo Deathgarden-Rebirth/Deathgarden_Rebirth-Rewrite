@@ -4,7 +4,8 @@ namespace App\Services\Moderation;
 
 /**
  * Reads the bundled word lists: database/data/profanity/{language}.{category}.txt,
- * one entry per line, "#" starts a comment.
+ * one entry per line, "#" starts a comment. "# allow-collision" after an entry marks a genuine slur or insult
+ * that is also a common word somewhere, so the Profanity Terms page doesn't flag it.
  */
 final class ProfanityTermFiles
 {
@@ -14,7 +15,7 @@ final class ProfanityTermFiles
     }
 
     /**
-     * @return list<array{term: string, category: string, language: string}>
+     * @return list<array{term: string, category: string, language: string, allow_collision: bool}>
      */
     public static function load(?string $directory = null): array
     {
@@ -32,12 +33,19 @@ final class ProfanityTermFiles
             }
 
             foreach (file($file, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
-                $line = trim(preg_replace('/#.*$/u', '', str_replace("\u{FEFF}", '', $line)) ?? '');
+                $line = str_replace("\u{FEFF}", '', $line);
+                $allowCollision = preg_match('/#.*\ballow-collision\b/u', $line) === 1;
+                $line = trim(preg_replace('/#.*$/u', '', $line) ?? '');
                 if ($line === '') {
                     continue;
                 }
 
-                $entries[] = ['term' => $line, 'category' => $category->value, 'language' => $name['language']];
+                $entries[] = [
+                    'term' => $line,
+                    'category' => $category->value,
+                    'language' => $name['language'],
+                    'allow_collision' => $allowCollision,
+                ];
             }
         }
 

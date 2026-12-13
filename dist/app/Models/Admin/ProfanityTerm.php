@@ -35,6 +35,7 @@ class ProfanityTerm extends Model
         'category',
         'language',
         'is_active',
+        'allow_collision',
         'source',
         'notes',
     ];
@@ -42,6 +43,7 @@ class ProfanityTerm extends Model
     protected $casts = [
         'category' => ProfanityCategory::class,
         'is_active' => 'bool',
+        'allow_collision' => 'bool',
     ];
 
     protected static function booted(): void

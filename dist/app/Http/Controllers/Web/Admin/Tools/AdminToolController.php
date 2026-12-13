@@ -36,6 +36,7 @@ abstract class AdminToolController extends Controller
             MatchAnalyticsController::class,
             UsersController::class,
             ChatMessageController::class,
+            ProfanityTermsController::class,
             InboxMailerController::class,
             PlayerReportsController::class,
         ];

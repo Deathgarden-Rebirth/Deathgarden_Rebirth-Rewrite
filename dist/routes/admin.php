@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\Admin\Tools\LogViewerController;
 use App\Http\Controllers\Web\Admin\Tools\MatchAnalyticsController;
 use App\Http\Controllers\Web\Admin\Tools\MatchConfigurationController;
 use App\Http\Controllers\Web\Admin\Tools\PlayerReportsController;
+use App\Http\Controllers\Web\Admin\Tools\ProfanityTermsController;
 use App\Http\Controllers\Web\Admin\Tools\UsersController;
 use App\Http\Controllers\Web\Admin\Tools\VersioningController;
 use App\Models\Admin\LauncherRelease;
@@ -45,6 +46,14 @@ Route::post('mailer', [InboxMailerController::class, 'send'])->name('mailer.send
 
 Route::get('chat-filter', [ChatMessageController::class, 'index'])->name(ChatMessageController::class);
 Route::post('chat-filter/handle-message/{message}', [ChatMessageController::class, 'handleMessage'])->name('chat-filter.handle');
+Route::post('chat-filter/reopen-message/{message}', [ChatMessageController::class, 'reopenMessage'])->name('chat-filter.reopen');
+
+Route::get('profanity-terms', [ProfanityTermsController::class, 'index'])->name(ProfanityTermsController::class);
+Route::post('profanity-terms', [ProfanityTermsController::class, 'store'])->name('profanity-terms.store');
+Route::post('profanity-terms/import', [ProfanityTermsController::class, 'import'])->name('profanity-terms.import');
+Route::post('profanity-terms/{profanityTerm}', [ProfanityTermsController::class, 'update'])->name('profanity-terms.update');
+Route::post('profanity-terms/{profanityTerm}/toggle', [ProfanityTermsController::class, 'toggle'])->name('profanity-terms.toggle');
+Route::post('profanity-terms/{profanityTerm}/delete', [ProfanityTermsController::class, 'destroy'])->name('profanity-terms.delete');
 
 Route::get('reports', [PlayerReportsController::class, 'index'])->name(PlayerReportsController::class);
 Route::post('reports/handle-report/{report}', [PlayerReportsController::class, 'handleReport'])->name('reports.handle');

@@ -4,6 +4,7 @@ namespace App\Services\Moderation;
 
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\BadChatMessage;
+use App\Models\Admin\ChatFilterCase;
 use App\Models\Game\Moderation\ChatFilterSummary;
 use App\Models\Game\Moderation\MatchChatMessage;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -13,125 +14,125 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * After a match, every player with blocked chat messages in it gets one inbox message listing the
- * (masked) blocked words. Sent once per match and player.
+ * When a match is over, the blocked chat messages of every player in it become one Chat Profanity Alarm
+ * case, and the player gets one inbox summary of the (masked) blocked words. Once per match and player.
  */
 class ChatFilterSummaries
 {
     public function __construct(private readonly ModerationInbox $inbox) {}
 
     /**
-     * @return int Summaries sent
+     * @return int Cases opened
      */
     public function sendForMatch(string $matchId): int
     {
-        $userIds = $this->flaggedMessages()
+        $userIds = $this->uncasedMessages()
             ->where('match_id', $matchId)
             ->distinct()
             ->pluck('user_id');
 
-        $sent = 0;
+        $opened = 0;
         foreach ($userIds as $userId) {
-            $sent += $this->sendFor($matchId, $userId) ? 1 : 0;
+            $opened += $this->sendFor($matchId, $userId) ? 1 : 0;
         }
 
-        return $sent;
+        return $opened;
     }
 
     /**
-     * Safety net for matches whose end was never reported: sends the summaries of matches that are
-     * archived or had no chat for $delayMinutes. Only looks at the last $hours hours.
+     * Safety net for matches whose end was never reported: handles matches that are archived or had
+     * no chat for $delayMinutes. Only looks at the last $hours hours.
      *
-     * @return int Summaries sent
+     * @return int Cases opened
      */
     public function sendPending(int $delayMinutes, int $hours = 24): int
     {
-        $pairs = $this->flaggedMessages()
+        $pairs = $this->uncasedMessages()
             ->where('created_at', '>=', Carbon::now()->subHours($hours))
-            ->whereNotExists(fn ($query) => $query->select(DB::raw(1))
-                ->from('chat_filter_summaries')
-                ->whereColumn('chat_filter_summaries.match_id', 'bad_chat_messages.match_id')
-                ->whereColumn('chat_filter_summaries.user_id', 'bad_chat_messages.user_id'))
             ->select('match_id', 'user_id')
             ->distinct()
             ->get();
 
-        $sent = 0;
+        $opened = 0;
         foreach ($pairs->groupBy('match_id') as $matchId => $matchPairs) {
             if (! $this->matchIsOver($matchId, $delayMinutes)) {
                 continue;
             }
 
             foreach ($matchPairs as $pair) {
-                $sent += $this->sendFor($matchId, $pair->user_id) ? 1 : 0;
+                $opened += $this->sendFor($matchId, $pair->user_id) ? 1 : 0;
             }
         }
 
-        return $sent;
+        return $opened;
     }
 
     /**
-     * @return bool Whether a summary was sent (false when it was sent before or there is nothing to send)
+     * Opens the case of a player in a finished match and sends the summary. Messages flagged after the
+     * case was opened are added to it without a second summary.
+     *
+     * @return bool Whether a new case was opened
      */
     public function sendFor(string $matchId, string $userId): bool
     {
-        $messages = $this->flaggedMessages()->where('match_id', $matchId)->where('user_id', $userId)->get();
-        if ($messages->isEmpty()) {
-            return false;
-        }
-
         try {
-            DB::transaction(function () use ($matchId, $userId, $messages) {
-                // The unique (match, user) row is created first, so a second run fails here and sends nothing
-                $summary = ChatFilterSummary::create([
-                    'match_id' => $matchId,
-                    'user_id' => $userId,
-                    'blocked_messages' => $messages->count(),
-                ]);
+            return DB::transaction(function () use ($matchId, $userId) {
+                $messages = $this->uncasedMessages()->where('match_id', $matchId)->where('user_id', $userId)->lockForUpdate()->get();
+                if ($messages->isEmpty()) {
+                    return false;
+                }
 
-                $summary->inbox_message_id = $this->inbox->sendChatFilterSummary($userId, $this->maskedTerms($messages->all()))->id;
-                $summary->save();
+                $case = ChatFilterCase::where('match_id', $matchId)->where('user_id', $userId)->first();
+                $isNew = $case === null;
+
+                if ($isNew) {
+                    $case = new ChatFilterCase(['match_id' => $matchId, 'user_id' => $userId, 'host_user_id' => $messages->first()->host_user_id]);
+                    $case->status = ChatFilterCase::STATUS_OPEN;
+                    $case->handled = false;
+                    $case->opened_at = Carbon::now();
+                    $case->save();
+                }
+
+                BadChatMessage::whereIn('id', $messages->pluck('id'))->update(['case_id' => $case->id]);
+                $case->refreshFromMessages();
+                $case->save();
+
+                if ($isNew && ! ChatFilterSummary::where('match_id', $matchId)->where('user_id', $userId)->exists()) {
+                    $summary = ChatFilterSummary::create([
+                        'match_id' => $matchId,
+                        'user_id' => $userId,
+                        'blocked_messages' => $case->hit_count,
+                    ]);
+                    $summary->inbox_message_id = $this->inbox->sendChatFilterSummary($userId, self::maskedTerms($case))->id;
+                    $summary->save();
+                }
+
+                return $isNew;
             });
         } catch (UniqueConstraintViolationException) {
+            // Another run opened the case at the same moment
             return false;
         } catch (Throwable $e) {
-            Log::error("Could not send the chat filter summary of match {$matchId} to {$userId}: ".$e->getMessage(), ['exception' => $e]);
+            Log::error("Could not open the chat filter case of match {$matchId} for {$userId}: ".$e->getMessage(), ['exception' => $e]);
 
             return false;
         }
-
-        return true;
     }
 
     /**
-     * Matched words, masked and counted, one entry per word list entry.
+     * The case's matched words, masked and counted.
      *
-     * @param  list<BadChatMessage>  $messages
      * @return array<string, int>
      */
-    public function maskedTerms(array $messages): array
+    public static function maskedTerms(ChatFilterCase $case): array
     {
-        $terms = [];
-        $labels = [];
-
-        foreach ($messages as $message) {
-            foreach ($message->matches ?? [] as $match) {
-                if (! (ProfanityCategory::tryFrom($match['category'] ?? '')?->blocks() ?? false)) {
-                    continue;
-                }
-
-                $key = ($match['language'] ?? '').'|'.($match['term'] ?? '');
-                $labels[$key] ??= ModerationInbox::mask(mb_strtolower($match['text'] ?? $match['term'] ?? '', 'UTF-8'));
-                $terms[$key] = ($terms[$key] ?? 0) + 1;
-            }
-        }
-
         $result = [];
-        foreach ($terms as $key => $count) {
-            $result[$labels[$key]] = ($result[$labels[$key]] ?? 0) + $count;
+        foreach ($case->terms ?? [] as $term) {
+            $label = ModerationInbox::mask($term['text'] !== '' ? $term['text'] : $term['term']);
+            $result[$label] = ($result[$label] ?? 0) + (int) $term['count'];
         }
 
-        return $result === [] ? ['(offensive language)' => count($messages)] : $result;
+        return $result === [] ? ['(offensive language)' => max(1, (int) $case->hit_count)] : $result;
     }
 
     private function matchIsOver(string $matchId, int $delayMinutes): bool
@@ -146,12 +147,12 @@ class ChatFilterSummaries
         return $lastMessage !== null && Carbon::parse($lastMessage)->lt(Carbon::now()->subMinutes($delayMinutes));
     }
 
-    private function flaggedMessages()
+    private function uncasedMessages()
     {
-        // Player names and messages from before the filter stored its matches don't count
+        // Player name flags stay single entries
         return BadChatMessage::query()
             ->where('type', BadChatMessage::TYPE_CHAT)
             ->whereNotNull('match_id')
-            ->whereNotNull('matches');
+            ->whereNull('case_id');
     }
 }

@@ -50,6 +50,11 @@ class BadChatMessage extends Model
         return $this->belongsTo(User::class, 'host_user_id');
     }
 
+    public function case(): BelongsTo
+    {
+        return $this->belongsTo(ChatFilterCase::class, 'case_id');
+    }
+
     public function categoryEnum(): ?ProfanityCategory
     {
         return $this->category === null ? null : ProfanityCategory::tryFrom($this->category);

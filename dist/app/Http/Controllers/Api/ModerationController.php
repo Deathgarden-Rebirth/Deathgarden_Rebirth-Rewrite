@@ -66,7 +66,8 @@ class ModerationController extends Controller
                     $this->storeMatchChatMessage($activeGame, $request->userId, $request->message, true, MatchChatMessage::BLOCKED_MUTED);
                 }
 
-                return $this->chatVerdict(false);
+                // The patched client blocks "muted" and tells the sender; an unpatched host only blocks "false"
+                return $this->chatBody((string) config('moderation.muted_response', 'muted'));
             }
 
             if ($activeGame === null) {
@@ -174,7 +175,12 @@ class ModerationController extends Controller
 
     private function chatVerdict(bool $deliver): Response
     {
-        return response($deliver ? 'true' : 'false', 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        return $this->chatBody($deliver ? 'true' : 'false');
+    }
+
+    private function chatBody(string $body): Response
+    {
+        return response($body, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     public function playerReport(ReportPlayerRequest $request) {

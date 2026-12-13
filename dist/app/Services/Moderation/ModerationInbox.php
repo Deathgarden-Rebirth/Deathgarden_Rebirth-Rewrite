@@ -13,6 +13,11 @@ class ModerationInbox
 {
     public const SIGNATURE = 'The Deathgarden: Rebirth Team';
 
+    // Players asked to tell automatic messages apart from personal ones
+    public const AUTOMATED = 'This is an automated message.';
+
+    public const AUTOMATED_AFTER_REVIEW = 'This is an automated message sent after a review by our moderation team.';
+
     // The game shows the body in a small panel, keep quoted text short.
     private const MAX_QUOTE_LENGTH = 120;
 
@@ -46,7 +51,7 @@ class ModerationInbox
             'Some of your chat messages in your last match were blocked by the chat filter and were not delivered to the other players.',
             'Blocked: '.self::formatTerms($maskedTerms),
             'Please keep the chat respectful. Repeated offensive language may lead to temporary suspensions.',
-        ]));
+        ], self::AUTOMATED));
     }
 
     /**
@@ -84,7 +89,7 @@ class ModerationInbox
     {
         return $this->send($userId, 'Chat restriction lifted', $this->body([
             'A moderator has lifted your chat restriction. Your chat messages are delivered again.',
-        ], false));
+        ], self::AUTOMATED_AFTER_REVIEW, false));
     }
 
     /**
@@ -161,11 +166,12 @@ class ModerationInbox
     /**
      * @param  list<string>  $paragraphs
      */
-    private function body(array $paragraphs, bool $withContact = true): string
+    private function body(array $paragraphs, string $automatedNote = self::AUTOMATED_AFTER_REVIEW, bool $withContact = true): string
     {
         if ($withContact) {
             $paragraphs[] = 'If you think this was a mistake, please contact a moderator on the Deathgarden: Rebirth Discord.';
         }
+        $paragraphs[] = $automatedNote;
         $paragraphs[] = self::SIGNATURE;
 
         return implode("\n\n", $paragraphs);

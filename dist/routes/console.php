@@ -14,4 +14,6 @@ Schedule::command('app:cleanup-logs')->daily();
 Schedule::command('match-bonuses:expire')->everyMinute()->withoutOverlapping();
 // Shared match worlds are deleted when their match ends; this removes those of matches that never ended properly
 Schedule::command('world-files:prune')->hourly()->withoutOverlapping();
+// Post-match chat filter inbox summaries are sent when a match is archived; this catches matches whose end was never reported
+Schedule::command('chat-filter:send-summaries')->everyTenMinutes()->withoutOverlapping();
 // Schedule::command('app:set-currency-modifiers')->hourlyAt(1);

@@ -62,7 +62,15 @@ beforeEach(function () {
         $table->uuid('user_id')->nullable();
         $table->text('message');
         $table->boolean('blocked')->default(false);
+        $table->string('block_reason', 16)->nullable();
         $table->timestamp('created_at')->useCurrent();
+    });
+    Schema::create('chat_mutes', function (Blueprint $table) {
+        $table->id();
+        $table->uuid('user_id');
+        $table->dateTime('muted_until');
+        $table->dateTime('lifted_at')->nullable();
+        $table->timestamps();
     });
     Schema::create('archived_games', function (Blueprint $table) {
         $table->uuid('id')->primary();

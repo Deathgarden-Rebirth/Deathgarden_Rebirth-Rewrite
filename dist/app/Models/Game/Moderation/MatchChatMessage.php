@@ -18,11 +18,16 @@ class MatchChatMessage extends Model
 
     public const UPDATED_AT = null;
 
+    public const BLOCKED_FILTER = 'filter';
+
+    public const BLOCKED_MUTED = 'muted';
+
     protected $fillable = [
         'match_id',
         'user_id',
         'message',
         'blocked',
+        'block_reason',
     ];
 
     protected $casts = [

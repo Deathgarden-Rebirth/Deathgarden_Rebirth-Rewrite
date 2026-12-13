@@ -44,6 +44,7 @@ class MatchChatHistory
                     'userId' => $message->user_id,
                     'message' => $message->message,
                     'blocked' => $message->blocked,
+                    'blockReason' => $message->block_reason,
                 ])->all();
             } elseif ($archivedGames->has($id) && ! empty($archivedGames->get($id)->chat_messages)) {
                 $lines[$id] = array_map(fn ($message) => [

@@ -3,4 +3,11 @@
 return [
     // Days the chat of a match is kept in match_chat_messages (pruned by the daily model:prune).
     'match_chat_retention_days' => (int) env('MATCH_CHAT_RETENTION_DAYS', 90),
+
+    // Inbox tag of the moderation messages.
+    'inbox_tag' => 'Moderation',
+
+    // Chat filter summaries are sent this many minutes after the last chat message of a match
+    // when the match end was missed (crashed host).
+    'summary_delay_minutes' => (int) env('CHAT_FILTER_SUMMARY_DELAY_MINUTES', 60),
 ];

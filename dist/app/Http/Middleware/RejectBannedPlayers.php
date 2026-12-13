@@ -64,7 +64,10 @@ class RejectBannedPlayers
             Log::info("Rejected game request of banned player {$userId}: {$request->method()} /{$request->path()}");
         }
 
-        $status = (int) config('moderation.reject_banned_status', 401) === 403 ? 403 : 401;
+        $status = (int) config('moderation.reject_banned_status', 451);
+        if (! in_array($status, [401, 403, 451], true)) {
+            $status = 451;
+        }
 
         return response()->json(['message' => 'Unauthenticated.', 'reason' => 'banned'], $status);
     }

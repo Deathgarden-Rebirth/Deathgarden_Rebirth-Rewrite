@@ -114,6 +114,16 @@ test('the status can be 403 and the rejection can be switched off', function () 
     heartbeat($this->player)->assertOk();
 });
 
+test('the status can be 451 for the patched client and unknown values fall back to 451', function () {
+    banPlayer($this->player);
+
+    config(['moderation.reject_banned_status' => 451]);
+    heartbeat($this->player)->assertStatus(451)->assertJson(['reason' => 'banned']);
+
+    config(['moderation.reject_banned_status' => 500]);
+    heartbeat($this->player)->assertStatus(451);
+});
+
 test('rejections are logged once per player and minute', function () {
     banPlayer($this->player);
     Log::spy();

@@ -7,7 +7,8 @@ return [
     // Experiment: answer every game request of a banned player (except login and ban status) with this status,
     // so running games notice a ban within ~30 seconds (richPresence heartbeat). 401 or 403.
     'reject_banned_players' => (bool) env('REJECT_BANNED_PLAYERS', true),
-    'reject_banned_status' => (int) env('REJECT_BANNED_STATUS', 401),
+    // 451 is what the patched game client (patch_kickbanned.py) reacts to with an immediate disconnect.
+    'reject_banned_status' => (int) env('REJECT_BANNED_STATUS', 451),
 
     // Inbox tag of the moderation messages.
     'inbox_tag' => 'Moderation',

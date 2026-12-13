@@ -10,6 +10,16 @@
 niggah
 niggaz
 nigguh
+niggur*
+nigglet*
+niqqa*
+niqqer*
+nibba*
+nigra
+nigras
+negroid*
+wigger*
+wigga*
 nig
 nigs
 nignog
@@ -43,8 +53,13 @@ slant eye
 slant eyes
 slanteye*
 ching chong
+chingchong*
+chink eyes
 raghead*
+rag head
 towelhead*
+towel head
+sand monkeys
 camel jockey
 camel jockeys
 sand monkey
@@ -81,6 +96,10 @@ white power
 # Homophobic and transphobic
 *faggot*
 faggit*
+fagget*
+fagit*
+phaggot*
+fgt
 fagg*
 fag
 fags
@@ -89,12 +108,16 @@ dykes
 tranny
 trannies
 trannys
+trannie
+trany
 shemale*
 troon
 troons
 
 # Ableist
 retard*
+retart*
+reetard*
 spaz
 spazz*
 spastic*

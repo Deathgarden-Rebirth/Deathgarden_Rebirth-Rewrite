@@ -1,6 +1,9 @@
 <?php
 
+use App\Classes\Moderation\MatchChatHistory;
+use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\BadChatMessage;
+use App\Models\Game\Moderation\MatchChatMessage;
 use App\Models\User\User;
 use App\Services\Moderation\ProfanityFilter;
 use Illuminate\Database\Schema\Blueprint;
@@ -50,6 +53,20 @@ beforeEach(function () {
         $table->uuid('handled_by_id')->nullable();
         $table->text('consequences')->nullable();
         $table->string('consequence', 32)->nullable();
+        $table->timestamps();
+    });
+
+    Schema::create('match_chat_messages', function (Blueprint $table) {
+        $table->id();
+        $table->uuid('match_id')->index();
+        $table->uuid('user_id')->nullable();
+        $table->text('message');
+        $table->boolean('blocked')->default(false);
+        $table->timestamp('created_at')->useCurrent();
+    });
+    Schema::create('archived_games', function (Blueprint $table) {
+        $table->uuid('id')->primary();
+        $table->json('chat_messages')->nullable();
         $table->timestamps();
     });
 
@@ -147,4 +164,61 @@ test('a clean player name comes back unchanged', function () {
     ])->assertJson(['PlayerName' => 'Scunthorpe Assassin']);
 
     expect(BadChatMessage::count())->toBe(0);
+});
+
+test('every checked match message is stored in order with its verdict', function () {
+    joinGame($this->gameId, $this->host, $this->sender);
+
+    foreach (['hello', 'kys', 'gg'] as $message) {
+        $this->actingAs($this->host)->postJson('/moderation/check/chat', [
+            'userId' => $this->sender->id,
+            'language' => 'en',
+            'message' => $message,
+        ])->assertOk();
+    }
+
+    $lines = MatchChatHistory::forMatch($this->gameId);
+
+    expect(array_column($lines, 'message'))->toBe(['hello', 'kys', 'gg'])
+        ->and(array_column($lines, 'blocked'))->toBe([false, true, false])
+        ->and($lines[0]['user']->id)->toBe($this->sender->id);
+});
+
+test('the full chat falls back to the chat archived with the match', function () {
+    $archived = new ArchivedGame();
+    $archived->id = $this->gameId;
+    $archived->chat_messages = [['gameId' => $this->gameId, 'userId' => $this->sender->id, 'messageTime' => now()->toJSON(), 'message' => 'old chat']];
+    $archived->save();
+
+    $lines = MatchChatHistory::forMatch($this->gameId);
+
+    expect($lines)->toHaveCount(1)
+        ->and($lines[0]['message'])->toBe('old chat')
+        ->and($lines[0]['blocked'])->toBeNull();
+});
+
+test('stored match chat older than the retention is pruned', function () {
+    config(['moderation.match_chat_retention_days' => 90]);
+    MatchChatMessage::create(['match_id' => $this->gameId, 'user_id' => $this->sender->id, 'message' => 'new']);
+    $old = MatchChatMessage::create(['match_id' => $this->gameId, 'user_id' => $this->sender->id, 'message' => 'old']);
+    $old->created_at = now()->subDays(91);
+    $old->save();
+
+    (new MatchChatMessage())->pruneAll();
+
+    expect(MatchChatMessage::pluck('message')->all())->toBe(['new']);
+});
+
+test('the full chat view highlights the flagged line and escapes messages', function () {
+    $lines = [
+        ['time' => now(), 'userId' => $this->host->id, 'user' => $this->host, 'message' => '<b>hi</b>', 'blocked' => false],
+        ['time' => now(), 'userId' => $this->sender->id, 'user' => $this->sender, 'message' => 'kys', 'blocked' => true],
+    ];
+
+    $view = $this->blade('<x-admin.full-chat :lines="$lines" :flagged-user-id="$id" flagged-message="kys"/>', ['lines' => $lines, 'id' => $this->sender->id]);
+
+    $view->assertSee('&lt;b&gt;hi&lt;/b&gt;', false)
+        ->assertSee('ring-red-500', false)
+        ->assertSee('Sender')
+        ->assertSee('blocked');
 });

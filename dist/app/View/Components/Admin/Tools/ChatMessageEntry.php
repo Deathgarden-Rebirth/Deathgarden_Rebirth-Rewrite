@@ -12,11 +12,13 @@ class ChatMessageEntry extends Component
 {
     /**
      * @param  int  $offenses  Flagged messages and names of this player, false positives not counted.
+     * @param  array  $chat  Full chat of the match, from MatchChatHistory.
      */
     public function __construct(
         public BadChatMessage $message,
         public int $offenses = 0,
         public ?ArchivedGame $match = null,
+        public array $chat = [],
     ) {}
 
     /**

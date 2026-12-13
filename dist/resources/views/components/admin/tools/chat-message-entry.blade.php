@@ -124,14 +124,30 @@
             </a>
         @endif
 
-        @if($match !== null)
-            <x-inputs.button type="button" href="#match-{{ $id }}" rel="modal:open">
-                Match chat
+        @if($chat !== [])
+            <x-inputs.button type="button" href="#chat-{{ $id }}" rel="modal:open">
+                Full chat ({{ count($chat) }})
             </x-inputs.button>
         @elseif($message->match_id !== null)
-            <span class="text-sm text-slate-400" title="The match isn't archived (yet)">Match chat not found</span>
+            <span class="text-sm text-slate-400" title="Chat is stored since the filter rework (13.12.2026) or archived at the end of a match">No chat stored</span>
+        @endif
+
+        @if($match !== null)
+            <x-inputs.button type="button" href="#match-{{ $id }}" rel="modal:open">
+                Match info
+            </x-inputs.button>
         @endif
     </div>
+
+    @if($chat !== [])
+        <div id="chat-{{ $id }}" class="modal max-w-full!">
+            <div class="flex flex-col gap-3">
+                <span class="text-xl font-semibold">Chat of match {{ $message->match_id }}</span>
+                <span class="text-sm text-slate-400">The flagged message is outlined in red.</span>
+                <x-admin.full-chat :lines="$chat" :flagged-user-id="$message->user_id" :flagged-message="$message->message"/>
+            </div>
+        </div>
+    @endif
 
     @if($match !== null)
         <div id="match-{{ $id }}" class="modal max-w-full!">

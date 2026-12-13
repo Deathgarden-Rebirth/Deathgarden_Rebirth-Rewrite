@@ -50,6 +50,8 @@ Route::get('chat-filter', [ChatMessageController::class, 'index'])->name(ChatMes
 Route::post('chat-filter/handle-message/{message}', [ChatMessageController::class, 'handleMessage'])->name('chat-filter.handle');
 Route::post('chat-filter/reopen-message/{message}', [ChatMessageController::class, 'reopenMessage'])->name('chat-filter.reopen');
 Route::post('chat-filter/unmute/{chatMute}', [ChatMessageController::class, 'unmute'])->name('chat-filter.unmute');
+Route::post('chat-filter/case/{case}/handle', [ChatMessageController::class, 'handleCase'])->name('chat-filter.case.handle');
+Route::post('chat-filter/case/{case}/reopen', [ChatMessageController::class, 'reopenCase'])->name('chat-filter.case.reopen');
 
 Route::get('profanity-terms', [ProfanityTermsController::class, 'index'])->name(ProfanityTermsController::class);
 Route::post('profanity-terms', [ProfanityTermsController::class, 'store'])->name('profanity-terms.store');

@@ -3,25 +3,22 @@
     use App\Http\Controllers\Web\Admin\Tools\ProfanityTermsController;
     use App\Services\Moderation\ProfanityCategory;
 
-    /** @var \Illuminate\Pagination\LengthAwarePaginator|\App\Models\Admin\BadChatMessage[] $messages */
-    /** @var \Illuminate\Support\Collection $offenses */
-    /** @var \Illuminate\Support\Collection $matches */
-    /** @var array $chats */
     /** @var array $stats */
     /** @var string $tab */
     /** @var string $search */
     /** @var ?ProfanityCategory $category */
-    /** @var ?string $type */
+    // Case tabs: $cases, $previousCases, $matches, $maps, $chats, $mutes
+    // Player names tab: $messages, $offenses, $actions, $mutes
 
     $route = route(ChatMessageController::class);
     $tabUrl = fn (string $value) => $route.'?'.http_build_query(array_filter([
         'tab' => $value,
         'search' => $search,
-        'category' => $category?->value,
-        'type' => $type,
+        'category' => $value === 'names' ? null : $category?->value,
     ]));
     $select = 'rounded-md bg-slate-200 dark:bg-slate-700 border border-slate-500 px-3 py-2';
     $card = 'bg-slate-300 dark:bg-slate-800 border dark:border-slate-500 rounded-xl p-4';
+    $list = $tab === 'names' ? $messages : $cases;
 @endphp
 
 <x-layouts.admin>
@@ -32,6 +29,10 @@
                 <a href="{{ route(ProfanityTermsController::class) }}" class="text-sm underline text-slate-400 hover:text-white">
                     Edit word lists and test messages
                 </a>
+            </div>
+
+            <div class="text-sm text-slate-500 dark:text-slate-400 -mt-3">
+                One case per player and match. A case shows up when its match is over (blocking in game is instant).
             </div>
 
             @if($errors->any())
@@ -45,9 +46,9 @@
 
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 @foreach([
-                    ['Unhandled', $stats['unhandled'], route(ChatMessageController::class, ['tab' => 'unhandled'])],
-                    ['Last 24 hours', $stats['lastDay'], null],
-                    ['Last 7 days', $stats['lastWeek'], null],
+                    ['Open cases', $stats['open'], route(ChatMessageController::class, ['tab' => 'open'])],
+                    ['Cases last 24 hours', $stats['lastDay'], null],
+                    ['Cases last 7 days', $stats['lastWeek'], null],
                 ] as [$label, $value, $link])
                     <div class="{{ $card }} text-center">
                         <div class="text-sm text-slate-500 dark:text-slate-400">{{ $label }}</div>
@@ -59,7 +60,7 @@
                     </div>
                 @endforeach
                 <div class="{{ $card }} col-span-2 lg:col-span-1">
-                    <div class="text-sm text-slate-500 dark:text-slate-400 text-center">Top offenders (30 days)</div>
+                    <div class="text-sm text-slate-500 dark:text-slate-400 text-center">Most cases (30 days)</div>
                     @forelse($stats['topOffenders'] as $offender)
                         <a href="{{ route(ChatMessageController::class, ['tab' => 'all', 'search' => $offender['userId']]) }}"
                            class="flex items-center gap-2 mt-1 hover:underline">
@@ -85,8 +86,11 @@
                                 'bg-slate-200 dark:bg-slate-800 hover:bg-slate-600' => $tab !== $value,
                             ])>
                             {{ $label }}
-                            @if($value === 'unhandled' && $stats['unhandled'] > 0)
-                                <span class="ml-1 rounded-full bg-yellow-300 text-black text-xs px-2">{{ $stats['unhandled'] }}</span>
+                            @if($value === 'open' && $stats['open'] > 0)
+                                <span class="ml-1 rounded-full bg-yellow-300 text-black text-xs px-2">{{ $stats['open'] }}</span>
+                            @endif
+                            @if($value === 'names' && $stats['names'] > 0)
+                                <span class="ml-1 rounded-full bg-yellow-300 text-black text-xs px-2">{{ $stats['names'] }}</span>
                             @endif
                         </a>
                     @endforeach
@@ -94,52 +98,59 @@
 
                 <form method="get" action="{{ $route }}" class="flex flex-wrap items-end gap-3">
                     <input type="hidden" name="tab" value="{{ $tab }}">
-                    <input type="search" name="search" value="{{ $search }}" placeholder="Message, player name or ID"
+                    <input type="search" name="search" value="{{ $search }}" placeholder="Message, word, player name or ID"
                            class="{{ $select }} w-64">
-                    <select name="category" class="{{ $select }}">
-                        <option value="">All categories</option>
-                        @foreach([ProfanityCategory::Slur, ProfanityCategory::Insult] as $option)
-                            <option value="{{ $option->value }}" @selected($category === $option)>{{ $option->label() }}</option>
-                        @endforeach
-                    </select>
-                    <select name="type" class="{{ $select }}">
-                        <option value="">Chat and names</option>
-                        @foreach(ChatMessageController::TYPES as $value => $label)
-                            <option value="{{ $value }}" @selected($type === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
+                    @if($tab !== 'names')
+                        <select name="category" class="{{ $select }}">
+                            <option value="">All categories</option>
+                            @foreach([ProfanityCategory::Slur, ProfanityCategory::Insult] as $option)
+                                <option value="{{ $option->value }}" @selected($category === $option)>{{ $option->label() }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                     <button type="submit" class="rounded-md bg-blue-600 hover:bg-blue-500 text-white px-4 py-2">Filter</button>
-                    @if($search !== '' || $category !== null || $type !== null)
+                    @if($search !== '' || $category !== null)
                         <a href="{{ $route.'?tab='.$tab }}" class="rounded-md border border-slate-500 px-4 py-2">Reset</a>
                     @endif
                 </form>
             </div>
 
-            @if($messages->isEmpty())
+            @if($list->isEmpty())
                 <div class="{{ $card }} text-center text-xl py-12 text-slate-400">
-                    @if($tab === 'unhandled' && $search === '' && $category === null && $type === null)
+                    @if($tab === 'open' && $search === '' && $category === null)
                         Nothing to handle.
                     @else
-                        No flagged messages match.
+                        Nothing matches.
                     @endif
                 </div>
-            @else
+            @elseif($tab === 'names')
                 <div class="flex flex-col gap-4">
                     @foreach($messages as $message)
                         <x-admin.tools.chat-message-entry
                             :$message
                             :offenses="(int) ($offenses[$message->user_id] ?? 0)"
-                            :match="$message->match_id ? $matches->get($message->match_id) : null"
-                            :chat="$message->match_id ? ($chats[$message->match_id] ?? []) : []"
                             :actions="$actions->get($message->id, collect())->all()"
                             :mute="$mutes->get($message->user_id)"
+                        />
+                    @endforeach
+                </div>
+            @else
+                <div class="flex flex-col gap-4">
+                    @foreach($cases as $case)
+                        <x-admin.tools.chat-case-entry
+                            :$case
+                            :previous-cases="(int) ($previousCases[$case->user_id] ?? 0)"
+                            :match="$case->match_id ? $matches->get($case->match_id) : null"
+                            :map="$case->match_id ? $maps->get($case->match_id) : null"
+                            :chat="$case->match_id ? ($chats[$case->match_id] ?? []) : []"
+                            :mute="$mutes->get($case->user_id)"
                         />
                     @endforeach
                 </div>
             @endif
 
             <div>
-                {{ $messages->links() }}
+                {{ $list->links() }}
             </div>
         </div>
     </div>

@@ -42,16 +42,22 @@ class ModerationInbox
      */
     public function sendChatFilterSummary(string $userId, array $maskedTerms): InboxMessage
     {
-        $terms = implode(', ', array_map(
-            fn (string $term, int $count) => $count > 1 ? "{$term} ({$count}x)" : $term,
-            array_keys($maskedTerms),
-            $maskedTerms,
-        ));
-
         return $this->send($userId, 'Chat filter notice', $this->body([
             'Some of your chat messages in your last match were blocked by the chat filter and were not delivered to the other players.',
-            "Blocked: {$terms}",
+            'Blocked: '.self::formatTerms($maskedTerms),
             'Please keep the chat respectful. Repeated offensive language may lead to temporary suspensions.',
+        ]));
+    }
+
+    /**
+     * @param  array<string, int>  $maskedTerms  Masked term => times blocked
+     */
+    public function sendCaseWarning(string $userId, array $maskedTerms, Carbon $matchTime): InboxMessage
+    {
+        return $this->send($userId, 'Official warning', $this->body([
+            'A moderator has reviewed your chat in the match on '.self::formatTime($matchTime).' and issues you an official warning for offensive language.',
+            'Blocked: '.self::formatTerms($maskedTerms),
+            'Further violations may lead to temporary suspensions.',
         ]));
     }
 
@@ -79,6 +85,18 @@ class ModerationInbox
         return $this->send($userId, 'Chat restriction lifted', $this->body([
             'A moderator has lifted your chat restriction. Your chat messages are delivered again.',
         ], false));
+    }
+
+    /**
+     * @param  array<string, int>  $maskedTerms
+     */
+    public static function formatTerms(array $maskedTerms): string
+    {
+        return implode(', ', array_map(
+            fn (string $term, int $count) => $count > 1 ? "{$term} ({$count}x)" : $term,
+            array_keys($maskedTerms),
+            $maskedTerms,
+        ));
     }
 
     public static function formatTime(Carbon $time): string

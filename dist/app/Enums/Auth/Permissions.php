@@ -18,4 +18,5 @@ enum Permissions: string
     case PLAYER_REPORTS = 'player-reports';
     case MATCH_CONFIGIURATION = 'match-configuration';
     case MATCH_ANALYTICS = 'match-analytics';
+    case CRASH_REPORTS = 'crash-reports';
 }

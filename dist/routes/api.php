@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\CrashReportController;
 use App\Http\Controllers\Api\DiscordJoinController;
 use App\Http\Controllers\Api\LauncherReleaseController;
 use App\Http\Controllers\Api\PatchController;
@@ -38,6 +39,11 @@ Route::prefix('v1')->group(function () {
     Route::get('discord-join/pending', [DiscordJoinController::class, 'pending'])
         ->middleware('throttle:60,1')
         ->name('api.discord-join.pending');
+
+    // Game crash reporter (CrashReportClient.exe): crash summary with a link to the BugSplat report
+    Route::post('crash-report', [CrashReportController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('api.crash-report.store');
 });
 
 Route::get('online-players', [StatisticsController::class, 'getOnlinePlayers'])

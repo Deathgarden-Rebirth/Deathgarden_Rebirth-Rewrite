@@ -39,6 +39,7 @@ abstract class AdminToolController extends Controller
             ProfanityTermsController::class,
             InboxMailerController::class,
             PlayerReportsController::class,
+            CrashReportsController::class,
         ];
     }
 

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Catalog\CatalogController;
 use App\Http\Controllers\Web\Admin\DashboardController;
 use App\Http\Controllers\Web\Admin\Tools\ChatMessageController;
+use App\Http\Controllers\Web\Admin\Tools\CrashReportsController;
 use App\Http\Controllers\Web\Admin\Tools\FileManagerController;
 use App\Http\Controllers\Web\Admin\Tools\GameNewsController;
 use App\Http\Controllers\Web\Admin\Tools\InboxMailerController;
@@ -62,6 +63,8 @@ Route::post('profanity-terms/{profanityTerm}/delete', [ProfanityTermsController:
 
 Route::get('reports', [PlayerReportsController::class, 'index'])->name(PlayerReportsController::class);
 Route::post('reports/handle-report/{report}', [PlayerReportsController::class, 'handleReport'])->name('reports.handle');
+
+Route::get('crash-reports', [CrashReportsController::class, 'index'])->name(CrashReportsController::class);
 
 Route::bind('launcherRelease', fn (string $version) => LauncherRelease::findOrFail($version));
 

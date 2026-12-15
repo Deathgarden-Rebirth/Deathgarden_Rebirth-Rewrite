@@ -20,6 +20,8 @@ Route::redirect('logs', 'log-viewer')->name(LogViewerController::class);
 Route::get('dashboard', [DashboardController::class, 'dashboard'])->name('admin.dashboard');
 
 Route::redirect('file-manager', 'file-manager.index')->name(FileManagerController::class);
+Route::post('file-manager/uploads', [FileManagerController::class, 'startUpload'])->name('file-manager.uploads.start');
+Route::put('file-manager/uploads/{upload}', [FileManagerController::class, 'uploadChunk'])->whereUuid('upload')->name('file-manager.uploads.chunk');
 Route::resource('file-manager', FileManagerController::class)->except(['edit', 'create', 'show']);
 
 Route::get('gamenews', [GameNewsController::class, 'index'])->name(GameNewsController::class);

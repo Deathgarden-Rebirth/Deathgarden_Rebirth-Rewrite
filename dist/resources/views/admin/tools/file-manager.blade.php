@@ -1,293 +1,230 @@
 @php
     use App\Enums\Launcher\FileAction;
     use App\Enums\Launcher\Patchline;
+    use Illuminate\Support\Number;
 
     /** @var \Illuminate\Database\Eloquent\Collection<\App\Models\GameFile> $files */
     /** @var Patchline $patchline */
 
+    $patchlineLabel = ucfirst(strtolower($patchline->name));
+    $pageUrl = fn (Patchline $line, bool $additional) => url()->current().'?'.http_build_query(['patchline' => $line->value, 'additional_files' => (int) $additional]);
+    $installedCount = $files->where('action', FileAction::ADD)->count();
+    $columnCount = $showAdditionalFiles ? 6 : 5;
+
+    $tab = 'rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500';
+    $tabActive = 'bg-indigo-600 text-white';
+    $tabIdle = 'text-slate-300 hover:bg-slate-700 hover:text-white';
 @endphp
 
+@pushonce('head')
+    @vite(['resources/js/admin/tools/file-manager.js'])
+@endpushonce
+
 <x-layouts.admin>
-    <div class="w-full p-2 md:px-16 bg-inherit container mx-auto">
-        <h1 class="text-4xl font-semilight py-10">Deathgarden file manager</h1>
-        <form action="{{ url()->current() }}" method="GET">
-            <div class="flex items-center my-4 w-1/2">
-                <div class="flex-auto">
-                    <label for="patchlines" class="mr-4 font-medium text-gray-900 dark:text-white">
-                        Select a patchline:
-                    </label>
-                    <x-inputs.dropdown id="patchlines" name="patchline" :cases="Patchline::cases()" :selected="$patchline"
-                        onchange="this.form.submit()" required />
-                </div>
-
-                <div class="flex flex-auto">
-                    <label for="additional_files">
-                        Show additional mods:
-                    </label>
-                    <x-inputs.checkbox class="w-6 h-6 ml-4" id="additional_files" name="additional_files"
-                        :checked="$showAdditionalFiles" value="1" onchange="this.form.submit()" />
-                </div>
+    <div class="container mx-auto px-2 pb-16">
+        <header class="flex flex-wrap items-end justify-between gap-6 pt-8 pb-6">
+            <div>
+                <h1 class="text-3xl font-semibold">Pak manager</h1>
+                <p class="mt-1 text-slate-400">Manage game files with the launcher.</p>
             </div>
-        </form>
 
-        <div class="flex flex-col items-center justify-center">
-            <table>
-                <thead>
-                    <th class="w-12"></th>
-                    @if ($showAdditionalFiles)
-                        <th>Name</th>
-                        <th>Description</th>
-                        <th>Filename / Hash</th>
-                    @else
-                        <th>Filename</th>
-                        <th>Hash</th>
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <nav class="flex items-center gap-3" aria-label="Patchline">
+                    <span class="text-sm text-slate-400">Patchline</span>
+                    <div class="inline-flex rounded-lg border border-slate-600 bg-slate-900/60 p-1">
+                        @foreach (Patchline::cases() as $line)
+                            <a href="{{ $pageUrl($line, $showAdditionalFiles) }}" @class([$tab, $line === $patchline ? $tabActive : $tabIdle])
+                                @if ($line === $patchline) aria-current="page" @endif>
+                                {{ ucfirst(strtolower($line->name)) }}
+                            </a>
+                        @endforeach
+                    </div>
+                </nav>
+
+                <nav class="inline-flex rounded-lg border border-slate-600 bg-slate-900/60 p-1" aria-label="File set">
+                    <a href="{{ $pageUrl($patchline, false) }}" @class([$tab, ! $showAdditionalFiles ? $tabActive : $tabIdle])
+                        @if (! $showAdditionalFiles) aria-current="page" @endif>Game files</a>
+                    <a href="{{ $pageUrl($patchline, true) }}" @class([$tab, $showAdditionalFiles ? $tabActive : $tabIdle])
+                        @if ($showAdditionalFiles) aria-current="page" @endif>Additional mods</a>
+                </nav>
+            </div>
+        </header>
+
+        <section class="rounded-xl border border-slate-500 bg-slate-800 p-4 md:p-6">
+            <h2 class="headline">{{ $showAdditionalFiles ? 'Upload a mod to' : 'Upload to' }} {{ $patchlineLabel }}</h2>
+            <p class="mt-3 text-sm text-slate-400">
+                Uploading a file with an existing name replaces it, and launchers swap out the old version.
+                @if (! $showAdditionalFiles)
+                    A folder laid out like the game folder (with Engine or TheExit inside) fills in every path for you.
+                @endif
+            </p>
+
+            <form id="fileUploadForm" action="{{ route('file-manager.store') }}" method="POST" class="mt-5" autocomplete="off"
+                data-start-url="{{ route('file-manager.uploads.start') }}"
+                data-chunk-url="{{ route('file-manager.uploads.chunk', ['upload' => '__UPLOAD__']) }}">
+                <input type="hidden" name="patchline" value="{{ $patchline->value }}">
+                <input type="hidden" name="is_additional" value="{{ (int) $showAdditionalFiles }}">
+                @csrf
+
+                <div id="fileInputsContainer" class="space-y-3">
+                    @include('admin.tools.partials.file-manager-row', ['modFields' => $showAdditionalFiles, 'removable' => false])
+                </div>
+
+                <p id="fileNotice" class="hidden mt-4 text-sm text-amber-400" role="status"></p>
+                <div id="uploadProgress" class="hidden mt-4" aria-live="polite"></div>
+
+                <div class="mt-5 flex flex-wrap items-center justify-end gap-3">
+                    @if (! $showAdditionalFiles)
+                        <x-inputs.button type="button" id="addFolderButton" title="Add every file in a folder">
+                            Add a folder
+                        </x-inputs.button>
+                        <input type="file" id="folderInput" webkitdirectory multiple class="hidden" aria-hidden="true" tabindex="-1">
+                        <x-inputs.button type="button" id="addFileInput">
+                            Add another file
+                        </x-inputs.button>
                     @endif
-                    <th class="w-24">Size</th>
-                    <th class="w-32">Last update</th>
-                    <th class="w-36">Actions</th>
-                </thead>
-                <tbody>
-                    @foreach ($files as $file)
-                        <tr @class([
-                            'text-center',
-                            'bg-green-600! hover:bg-green-500!' => $file->action === FileAction::ADD,
-                            'bg-red-600! hover:bg-red-500!' => $file->action === FileAction::DELETE,
-                        ])>
-                            <td>
-                                @if ($file->children && $file->children->count() > 0)
-                                    <button class="expand-row" onclick="toggleRow({{ $file->id }})">
-                                        <x-icons.plus id="icon-plus-{{ $file->id }}" />
-                                        <x-icons.minus id="icon-minus-{{ $file->id }}" class="hidden" />
-                                    </button>
-                                @endif
-                            </td>
-                            @if ($showAdditionalFiles)
-                                <td>
-                                    {{ $file->name }}
-                                </td>
-                                <td>
-                                    {{ $file->description }}
-                                </td>
-                                <td title="{{ $file->game_path }}">
-                                    {{ $file->filename }} <br>
-                                    {{ $file->hash }}
-                                </td>
-                            @else
-                                <td title="{{ $file->game_path }}">
-                                    {{ $file->filename }}
-                                    {{ $file->parent }}
-                                </td>
-                                <td>
-                                    {{ $file->hash }}
-                                </td>
-                            @endif
-                            <td>
-                                @if ($file->fileExists())
-                                    {{ round($file->getFileSize() / 1000, 1) }} kB
-                                @else
-                                    N/A
-                                @endif
-                            </td>
-                            <td>
-                                {{ $file->updated_at }}
-                            </td>
-                            <td>
-                                <form action="{{ route('file-manager.update', ['file_manager' => $file->id]) }}"
-                                    method="POST">
-                                    @method('PUT')
-                                    @csrf
-                                    <button class="">Mark for
-                                        {{ $file->action->value ? 'delete' : 'add' }}</button>
-                                </form>
-                                <form
-                                    action="{{ route('file-manager.destroy', ['file_manager' => $file->getTopParent()->id]) }}"
-                                    method="POST">
-                                    @method('DELETE')
-                                    @csrf
-                                    <button class=""
-                                        onclick="return confirm('This will delete the file on the server, but won\'t do any actions on the clients.\nAre you sure?')">
-                                        Delete
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
+                    <x-inputs.button class="save" id="uploadSubmit">
+                        Upload and publish
+                    </x-inputs.button>
+                </div>
+            </form>
 
-                        @if ($file->children && $file->children->count() > 0)
-                            <tr class="expandable-content hidden" id="content-{{ $file->id }}">
-                                <td></td>
-                                <td class="p-0" colspan="{{ $showAdditionalFiles ? '7' : '5' }}">
-                                    <table class="w-full text-center">
-                                        <thead>
-                                            <tr class="pointer-events-none">
-                                                @if ($showAdditionalFiles)
-                                                    <th class="p-2 border-b-2 border-inherit w-36">File uploaded</th>
-                                                    <th class="p-2 border-b-2 border-inherit">Description</th>
-                                                @else
-                                                    <th class="p-2 border-b-2 border-inherit w-64">File uploaded</th>
-                                                @endif
-                                                <th class="p-2 border-b-2 border-inherit w-72">Hash</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($file->children as $child)
-                                                <tr @class([
-                                                    'text-center',
-                                                    'bg-red-600! hover:bg-red-500!' => $child->action === FileAction::ADD,
-                                                    '' => $child->action === FileAction::DELETE,
-                                                ])>
-                                                    <td class="p-2">
-                                                        {{ $child->created_at }}
-                                                    </td>
-                                                    @if ($showAdditionalFiles)
-                                                        <td class="p-2">
-                                                            {{ $child->description }}
-                                                        </td>
-                                                    @endif
-                                                    <td class="p-2">{{ $child->hash }}</td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
+            @if (! $showAdditionalFiles)
+                <template id="fileRowTemplate">
+                    @include('admin.tools.partials.file-manager-row', ['modFields' => false, 'removable' => true])
+                </template>
+            @endif
+        </section>
+
+        <section class="mt-8 rounded-xl border border-slate-500 bg-slate-800 p-4 md:p-6">
+            <h2 class="headline">{{ $showAdditionalFiles ? 'Mods' : 'Files' }} on {{ $patchlineLabel }}</h2>
+            <p class="mt-3 text-sm text-slate-400">
+                {{ $files->count() }} {{ Str::plural('file', $files->count()) }}: {{ $installedCount }} installed and {{ $files->count() - $installedCount }} removed by the launcher.
+            </p>
+
+            <div class="mt-4 overflow-x-auto rounded-lg border border-slate-700">
+                <table class="text-left [&_td]:border-x-0!">
+                    <thead>
+                        <tr>
+                            <th class="w-px whitespace-nowrap">Status</th>
+                            @if ($showAdditionalFiles)
+                                <th class="min-w-48">Mod</th>
+                            @endif
+                            <th class="w-full min-w-80">File</th>
+                            <th class="w-px whitespace-nowrap text-right">Size</th>
+                            <th class="w-px whitespace-nowrap">Updated</th>
+                            <th class="w-px whitespace-nowrap text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($files as $file)
+                            @php
+                                $installed = $file->action === FileAction::ADD;
+                                $history = $file->children ?? collect();
+                            @endphp
+                            <tr @class(['align-top', 'text-slate-400!' => ! $installed])>
+                                <td>
+                                    @if ($installed)
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-green-500/15 px-2.5 py-0.5 text-sm font-medium text-green-400">
+                                            <span class="size-1.5 rounded-full bg-green-400"></span>Install
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-sm font-medium text-rose-300">
+                                            <span class="size-1.5 rounded-full bg-rose-400"></span>Remove
+                                        </span>
+                                    @endif
+                                </td>
+                                @if ($showAdditionalFiles)
+                                    <td class="max-w-64">
+                                        <div @class(['font-medium', 'text-white' => $installed])>{{ $file->name }}</div>
+                                        <div class="text-sm text-slate-400">{{ $file->description }}</div>
+                                    </td>
+                                @endif
+                                <td>
+                                    <div @class(['font-medium break-all', 'text-white' => $installed])>{{ $file->filename }}</div>
+                                    <div class="font-mono text-xs text-slate-500 break-all">{{ $file->game_path }}</div>
+                                    <div class="mt-1">
+                                        @include('admin.tools.partials.file-manager-hash', ['hash' => $file->hash])
+                                    </div>
+                                    @if ($history->isNotEmpty())
+                                        <button type="button" class="history-toggle mt-1 inline-flex items-center gap-1 rounded text-sm text-indigo-300 hover:text-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-500"
+                                            aria-expanded="false" aria-controls="history-{{ $file->id }}">
+                                            {{ $history->count() }} earlier {{ Str::plural('version', $history->count()) }}
+                                            <x-icons.chevron class="size-4 transition-transform" />
+                                        </button>
+                                    @endif
+                                </td>
+                                <td data-numeric>
+                                    @if ($file->fileExists())
+                                        {{ Number::fileSize($file->getFileSize(), precision: 1) }}
+                                    @else
+                                        <span class="text-amber-400" title="Not found on the server, so launchers can't download it">Missing</span>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap tabular-nums" title="{{ $file->updated_at?->diffForHumans() }}">
+                                    {{ $file->updated_at?->format('Y-m-d') }}
+                                    <div class="text-sm text-slate-500">{{ $file->updated_at?->format('H:i') }}</div>
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    @php
+                                        $switchLabel = $installed
+                                            ? 'Mark for removal: launchers delete it from players\' PCs'
+                                            : 'Mark for install: launchers download it again';
+                                        $iconButton = 'grid size-9 place-items-center rounded-md text-slate-400 transition-colors focus-visible:outline-2';
+                                    @endphp
+                                    <div class="flex items-center justify-end gap-1">
+                                        <form action="{{ route('file-manager.update', ['file_manager' => $file->id]) }}" method="POST">
+                                            @method('PUT')
+                                            @csrf
+                                            <button class="{{ $iconButton }} hover:bg-indigo-500/15 hover:text-indigo-300 focus-visible:outline-indigo-500"
+                                                title="{{ $switchLabel }}" aria-label="{{ $switchLabel }}">
+                                                <x-icons.arrow-left-right class="size-5" />
+                                            </button>
+                                        </form>
+                                        <form action="{{ route('file-manager.destroy', ['file_manager' => $file->getTopParent()->id]) }}" method="POST">
+                                            @method('DELETE')
+                                            @csrf
+                                            <button class="{{ $iconButton }} hover:bg-rose-500/15 hover:text-rose-300 focus-visible:outline-rose-500"
+                                                title="Delete from the server" aria-label="Delete {{ $file->filename }} from the server"
+                                                onclick="return confirm({{ Js::from('Delete '.$file->filename.' and all its earlier versions from the server?'."\n\n".'This can\'t be undone, and launchers won\'t remove it from players\' PCs.') }})">
+                                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5" aria-hidden="true">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                                </svg>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
-                        @endif
-                    @endforeach
-                </tbody>
-            </table>
 
-            <div class="mx-auto w-full max-w-screen-2xl mt-8">
-                <form action="{{ route('file-manager.store') }}" method="POST" enctype="multipart/form-data">
-                    <input type="hidden" name="patchline" value="{{ request()->input('patchline') ?? '0' }}">
-                    <input type="hidden" name="is_additional"
-                        value="{{ request()->input('additional_files') ?? '0' }}">
-                    @csrf
-                    <div id="fileInputsContainer">
-                        @if ($showAdditionalFiles)
-                            <div class="flex flex-wrap gap-4">
-                                <div class="w-2/12 flex items-center mb-2">
-                                    <x-inputs.text-input name="game_mod_name[]" placeholder="Mod name" />
-                                </div>
-                                <div class="w-5/12 flex items-center mb-2">
-                                    <x-inputs.text-input name="game_mod_description[]" placeholder="Mod description" />
-                                </div>
-                            </div>
-                        @endif
-                        <div class="flex flex-wrap gap-4">
-                            <div class="w-6/12 flex items-center mb-2">
-                                <x-inputs.text-input name="game_path[]" />
-                            </div>
-                            <select name="file_action[]"
-                                class="w-1/12 rounded-md h-[41.43px] bg-gray-800/75 border border-gray-600 text-white text-sm focus:border-[#6A64F1] focus:shadow-md block px-4 py-2">
-                                <option value="1" selected>Add</option>
-                                <option value="0">Delete</option>
-                            </select>
-                            <div class="flex items-center mb-2">
-                                <x-inputs.file-input name="files[]" />
-                            </div>
-                        </div>
-
-                        <div class="flex justify-end mt-4">
-                            @if (!$showAdditionalFiles)
-                                <div class="w-auto mx-2">
-                                    <x-inputs.button type="button" id="addFileInput">
-                                        Add More Files
-                                    </x-inputs.button>
-                                </div>
+                            @if ($history->isNotEmpty())
+                                <tr id="history-{{ $file->id }}" class="hidden hover:bg-slate-800!">
+                                    <td colspan="{{ $columnCount }}" class="bg-slate-900/50 px-4! py-3!">
+                                        <h3 class="mb-2 text-sm font-medium text-slate-300">Earlier versions</h3>
+                                        <p class="mb-3 text-sm text-slate-500">Launchers replace any of these with the current file.</p>
+                                        <ol class="space-y-1.5">
+                                            @foreach ($history as $child)
+                                                <li class="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+                                                    <span class="w-36 shrink-0 tabular-nums text-slate-400">{{ $child->created_at?->format('Y-m-d H:i') }}</span>
+                                                    @include('admin.tools.partials.file-manager-hash', ['hash' => $child->hash])
+                                                    @if ($showAdditionalFiles && $child->description)
+                                                        <span class="text-slate-400">{{ $child->description }}</span>
+                                                    @endif
+                                                </li>
+                                            @endforeach
+                                        </ol>
+                                    </td>
+                                </tr>
                             @endif
-                            <div class="w-auto mx-2">
-                                <x-inputs.button>
-                                    Submit
-                                </x-inputs.button>
-                            </div>
-                </form>
-
+                        @empty
+                            <tr>
+                                <td colspan="{{ $columnCount }}" class="py-10! text-center text-slate-400">
+                                    Nothing on {{ $patchlineLabel }} yet. Upload {{ $showAdditionalFiles ? 'a mod' : 'a file' }} above to get started.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </div>
-        </div>
+        </section>
     </div>
-
-    <script>
-        function toggleRow(id) {
-            const content = document.getElementById('content-' + id);
-            const iconPlus = document.getElementById('icon-plus-' + id);
-            const iconMinus = document.getElementById('icon-minus-' + id);
-
-            if (content.classList.contains('hidden')) {
-                content.classList.remove('hidden');
-                iconMinus.classList.remove('hidden');
-                iconPlus.classList.add('hidden');
-            } else {
-                content.classList.add('hidden');
-                iconMinus.classList.add('hidden');
-                iconPlus.classList.remove('hidden');
-            }
-        }
-
-        function addFileInputEventListener(fileInput) {
-            fileInput.addEventListener('change', function(event) {
-                let selectedFile = event.target.files[0];
-                let textInput = event.target.closest('.flex-wrap').querySelector('input[name="game_path[]"]');
-                if (textInput) {
-                    if (selectedFile) {
-                        var fileName = selectedFile.name;
-                        fileName = examineFilePaths(fileName);
-                        textInput.value = fileName;
-                    } else {
-                        textInput.value = '';
-                    }
-                }
-            });
-        }
-
-        function examineFilePaths(fileName) {
-            switch (fileName) {
-                case 'TheExit_BE.exe':
-                    return './TheExit/Binaries/Win64/' + fileName;
-                case 'BEClient_x64.dll':
-                    return './TheExit/Binaries/Win64/BattlEye/' + fileName;
-                default:
-                    break;
-            }
-
-            var extension = fileName.split('.').pop();
-            switch (extension) {
-                case 'pak':
-                    return './TheExit/Content/Paks/' + fileName;
-                case 'sig':
-                    return './TheExit/Content/Paks/' + fileName;
-                default:
-                    return './' + fileName;
-            }
-        }
-
-        @if (!$showAdditionalFiles)
-            document.getElementById('addFileInput').addEventListener('click', function() {
-                let container = document.getElementById('fileInputsContainer');
-                let newInput = document.createElement('div');
-                newInput.classList.add('flex', 'flex-wrap', 'gap-4');
-                newInput.innerHTML = `
-                    <div class="w-6/12 flex items-center mb-2">
-                    <x-inputs.text-input name="game_path[]" />
-                    </div>
-                    <select name="file_action[]" class="w-1/12 rounded-md h-[41.43px] bg-gray-800/75 border border-gray-600 text-white text-sm focus:border-[#6A64F1] focus:shadow-md block px-4 py-2">
-                        <option value="1" selected>Add</option>
-                        <option value="0">Delete</option>
-                    </select>
-                    <div class="flex items-center mb-2">
-                    <x-inputs.file-input name="files[]" />
-                    </div>
-                `;
-                container.appendChild(newInput);
-
-                // Add event listener to file input of the newly created input group
-                var fileInput = newInput.querySelector('input[name="files[]"]');
-                addFileInputEventListener(fileInput);
-
-                window.scrollTo(0, document.body.scrollHeight);
-            });
-        @endif
-
-        // Add event listener to file input of the initial input group
-        var initialFileInput = document.querySelector('input[name="files[]"]');
-        addFileInputEventListener(initialFileInput);
-    </script>
 </x-layouts.admin>

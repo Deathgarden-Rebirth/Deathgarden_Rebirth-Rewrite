@@ -36,7 +36,7 @@ class CrashReportsController extends AdminToolController
 
         // Most frequent crashes in the period (before the signature/search filter, so the list stays useful)
         $top = (clone $base)
-            ->selectRaw('signature, crash_module, count(*) as total, count(distinct coalesce(steam_id, crash_guid)) as players, max(created_at) as last_seen')
+            ->selectRaw('signature, crash_module, count(*) as total, max(created_at) as last_seen')
             ->whereNotNull('signature')
             ->groupBy('signature', 'crash_module')
             ->orderByDesc('total')
@@ -48,8 +48,7 @@ class CrashReportsController extends AdminToolController
             $list->where('signature', $filter['signature']);
         if ($filter['search'] !== '') {
             $search = $filter['search'];
-            $list->where(fn ($q) => $q->where('steam_id', $search)
-                ->orWhere('crash_guid', 'like', '%'.$search.'%')
+            $list->where(fn ($q) => $q->where('crash_guid', 'like', '%'.$search.'%')
                 ->orWhere('bugsplat_crash_id', $search)
                 ->orWhere('comment', 'like', '%'.$search.'%')
                 ->orWhere('gpu', 'like', '%'.$search.'%'));
@@ -61,7 +60,7 @@ class CrashReportsController extends AdminToolController
             'total' => (clone $base)->count(),
             'wineCount' => (clone $base)->whereNotNull('wine_version')->count(),
             'versions' => CrashReport::query()->distinct()->orderByDesc('game_version')->pluck('game_version'),
-            'reports' => $list->with('user')->orderByDesc('created_at')->paginate(50)->withQueryString(),
+            'reports' => $list->orderByDesc('created_at')->paginate(50)->withQueryString(),
         ]);
     }
 

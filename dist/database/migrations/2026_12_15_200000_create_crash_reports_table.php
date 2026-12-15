@@ -13,16 +13,14 @@ return new class extends Migration
 {
     /**
      * Crash summaries sent by the game's crash reporter (Engine/Binaries/Win64/CrashReportClient.exe).
-     * The minidump itself goes to BugSplat; this table links to it.
+     * The minidump itself goes to BugSplat; this table links to it. Reports are anonymous: the reporter removes
+     * everything that identifies the player (user name, machine/login ids, paths) and sends no Steam id.
      */
     public function up(): void
     {
         Schema::create('crash_reports', function (Blueprint $table) {
             $table->id();
             $table->string('crash_guid', 100)->unique();
-            // The reporter reads the Steam id from the Steam client's registry key: not verified
-            $table->string('steam_id', 20)->nullable()->index();
-            $table->foreignUuid('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('game_version', 64)->index();
             $table->string('engine_version', 64)->nullable();
             $table->string('build_configuration', 32)->nullable();

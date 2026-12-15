@@ -2,14 +2,12 @@
 
 namespace App\Models\Admin;
 
-use App\Models\User\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A crash summary from the game's crash reporter. The minidump lives in BugSplat (bugsplat_url).
+ * An anonymous crash summary from the game's crash reporter. The minidump lives in BugSplat (bugsplat_url).
  */
 class CrashReport extends Model
 {
@@ -25,11 +23,6 @@ class CrashReport extends Model
         'seconds_since_start' => 'integer',
         'ram_gb' => 'integer',
     ];
-
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class);
-    }
 
     public function prunable(): Builder
     {

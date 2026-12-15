@@ -49,7 +49,7 @@
                         <option value="{{ $days }}" @selected($filter['days'] === $days)>Last {{ $days }} day{{ $days === 1 ? '' : 's' }}</option>
                     @endforeach
                 </select>
-                <input type="text" name="search" value="{{ $filter['search'] }}" placeholder="Steam id, crash GUID, BugSplat id, GPU, comment" class="{{ $input }} min-w-80">
+                <input type="text" name="search" value="{{ $filter['search'] }}" placeholder="Crash GUID, BugSplat id, GPU, comment" class="{{ $input }} min-w-80">
                 @if($filter['signature'] !== '')
                     <input type="hidden" name="signature" value="{{ $filter['signature'] }}">
                 @endif
@@ -68,7 +68,6 @@
                             <th>Module</th>
                             <th>Signature (first frames)</th>
                             <th>Crashes</th>
-                            <th>Players</th>
                             <th>Last seen</th>
                         </tr>
                         </thead>
@@ -80,7 +79,6 @@
                                     <a href="{{ $withFilter(['signature' => $row->signature]) }}" class="hover:underline">{{ $row->signature }}</a>
                                 </td>
                                 <td data-numeric>{{ $row->total }}</td>
-                                <td data-numeric>{{ $row->players }}</td>
                                 <td class="text-sm">{{ \Illuminate\Support\Carbon::parse($row->last_seen)->diffForHumans() }}</td>
                             </tr>
                         @endforeach
@@ -104,7 +102,6 @@
                         <thead>
                         <tr>
                             <th>Time</th>
-                            <th>Player</th>
                             <th>Version</th>
                             <th>Crash</th>
                             <th>System</th>
@@ -118,19 +115,8 @@
                                 <td class="text-sm whitespace-nowrap" title="{{ $report->crash_guid }}">
                                     {{ $report->created_at->format('Y-m-d H:i') }}
                                     <div class="text-slate-400">after {{ $duration($report->seconds_since_start) }}</div>
-                                </td>
-                                <td class="text-sm">
-                                    @if($report->user)
-                                        <a href="{{ route('user.details', ['user' => $report->user->id]) }}" target="_blank" class="font-semibold hover:underline">
-                                            {{ $report->user->last_known_username ?? $report->user->id }}
-                                        </a>
-                                    @elseif($report->steam_id)
-                                        <span class="text-slate-400" title="No account with this Steam id">{{ $report->steam_id }}</span>
-                                    @else
-                                        <span class="text-slate-400">unknown</span>
-                                    @endif
                                     @if($report->unattended)
-                                        <div class="text-xs text-slate-400">headless, sent automatically</div>
+                                        <div class="text-xs text-slate-400">headless host</div>
                                     @endif
                                 </td>
                                 <td class="text-sm whitespace-nowrap">{{ $report->game_version }}</td>

@@ -4,13 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin\CrashReport;
-use App\Models\User\User;
 use Illuminate\Http\Request;
 
 /**
  * Receives the summary of a game crash from our crash reporter (CrashReportClient.exe, which TheExit_BE.exe starts
- * with -ServiceApi=<backend URL>). There is no game session at that point, so the request is anonymous; the Steam
- * id comes from the Steam client's registry key and is only used to link the report to a player.
+ * with -ServiceApi=<backend URL>). Reports are anonymous: there is no game session after a crash, and the reporter
+ * sends nothing that identifies the player (no Steam id, user name, machine id or paths).
  * Sending the same crash again (the reporter retries) updates the existing row.
  */
 class CrashReportController extends Controller
@@ -19,7 +18,6 @@ class CrashReportController extends Controller
     {
         $data = $request->validate([
             'crashGuid' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_\-]+$/'],
-            'steamId' => ['nullable', 'string', 'regex:/^[0-9]{17}$/'],
             'gameVersion' => ['nullable', 'string', 'max:64'],
             'engineVersion' => ['nullable', 'string', 'max:64'],
             'buildConfiguration' => ['nullable', 'string', 'max:32'],
@@ -41,7 +39,6 @@ class CrashReportController extends Controller
             'reporterVersion' => ['nullable', 'string', 'max:16'],
         ]);
 
-        $steamId = $data['steamId'] ?? null;
         [$module, $signature] = CrashReport::classify($data['callstack'] ?? null);
         $bugsplatUrl = $data['bugsplatUrl'] ?? null;
         if ($bugsplatUrl && !str_ends_with(parse_url($bugsplatUrl, PHP_URL_HOST) ?? '', '.bugsplat.com'))
@@ -50,8 +47,6 @@ class CrashReportController extends Controller
         $report = CrashReport::updateOrCreate(
             ['crash_guid' => $data['crashGuid']],
             [
-                'steam_id' => $steamId,
-                'user_id' => $steamId ? User::findBySteamID((int)$steamId)?->id : null,
                 'game_version' => ($data['gameVersion'] ?? null) ?: 'unknown',
                 'engine_version' => $data['engineVersion'] ?? null,
                 'build_configuration' => $data['buildConfiguration'] ?? null,

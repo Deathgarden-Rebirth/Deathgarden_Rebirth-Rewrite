@@ -21,6 +21,7 @@ class DiscordJoinController extends Controller
 {
     const TTL_SECONDS = 120;
     const MAX_PENDING = 10;
+    const STEAM_ID_BASE = 76561197960265728;
 
     private static function rules(): array
     {
@@ -39,7 +40,12 @@ class DiscordJoinController extends Controller
     public function request(Request $request)
     {
         $data = $request->validate(self::rules() + [
-            'steamId' => ['required', 'string', 'regex:/^[0-9]{1,20}$/'],
+            'steamId' => ['required', 'string', 'regex:/^[0-9]{17}$/', function ($attribute, $value, $fail) {
+                // individual Steam accounts only: 76561197960265728 + account id (32 bit)
+                $id = (int)$value;
+                if ($id <= self::STEAM_ID_BASE || $id > self::STEAM_ID_BASE + 0xFFFFFFFF)
+                    $fail('Invalid Steam id.');
+            }],
         ]);
 
         $key = self::key($data['lobby'], $data['token']);

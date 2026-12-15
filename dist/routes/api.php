@@ -42,7 +42,7 @@ Route::prefix('v1')->group(function () {
 
     // Game crash reporter (CrashReportClient.exe): crash summary with a link to the BugSplat report
     Route::post('crash-report', [CrashReportController::class, 'store'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:crash-report')
         ->name('api.crash-report.store');
 });
 

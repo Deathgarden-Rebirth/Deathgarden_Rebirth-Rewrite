@@ -48,7 +48,7 @@ class PatchController extends Controller
 
         $neededRole = $patchline->getNeededRole();
 
-        if ($neededRole !== null && (! Auth::check() || ! Auth::user()->hasRole($neededRole->value))) {
+        if ($neededRole !== null && (! Auth::check() || ! Auth::user()->hasRoleAtLeast($neededRole))) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
@@ -91,7 +91,7 @@ class PatchController extends Controller
 
         $neededRole = $patchline->getNeededRole();
 
-        if ($neededRole !== null && (! Auth::check() || ! Auth::user()->hasRole($neededRole->value))) {
+        if ($neededRole !== null && (! Auth::check() || ! Auth::user()->hasRoleAtLeast($neededRole))) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 

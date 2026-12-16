@@ -2,6 +2,7 @@
 
 namespace App\Models\User;
 
+use App\Enums\Auth\Roles;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Models\Game\Inbox\InboxMessage;
 use App\Models\Game\Matchmaking\Game;
@@ -70,6 +71,26 @@ class User extends AuthUser
     public function inboxMessages(): HasMany
     {
         return $this->hasMany(InboxMessage::class);
+    }
+
+    /**
+     * The highest of the user's roles, null for a normal player.
+     */
+    public function staffRole(): ?Roles
+    {
+        return $this->getRoleNames()
+            ->map(fn (string $name) => Roles::tryFrom($name))
+            ->filter()
+            ->sortByDesc(fn (Roles $role) => $role->rank())
+            ->first();
+    }
+
+    /**
+     * True when the user has this role or a higher one (an admin may do what a playtester may).
+     */
+    public function hasRoleAtLeast(Roles $role): bool
+    {
+        return $this->staffRole()?->includes($role) ?? false;
     }
 
     public static function findBySteamID(int $steamId): User|null

@@ -35,6 +35,7 @@ Route::post('gamenews/{news}', [GameNewsController::class, 'submit'])->name('gam
 Route::get('users', [UsersController::class, 'index'])->name(UsersController::class);
 Route::post('user/{user}/edit', [UsersController::class, 'edit'])->name('user.edit');
 Route::post('user/{user}/reset', [UsersController::class, 'reset'])->name('user.reset');
+Route::post('user/{user}/role', [UsersController::class, 'setRole'])->name('user.role');
 Route::get('user/{user}/bans', [UsersController::class, 'bans'])->name('user.bans');
 Route::post('user/{user}/ban/{ban}', [UsersController::class, 'banPost'])->name('user.ban.post');
 Route::get('user/{user}/ban/create', [UsersController::class, 'createBan'])->name('user.ban.create');

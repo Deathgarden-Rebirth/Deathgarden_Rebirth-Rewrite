@@ -33,6 +33,7 @@
             <x-slot:actions>
                 <x-admin.ui.tabs label="Filter" :items="[
                     ['label' => 'All', 'href' => $url(['filter' => null, 'page' => null]), 'active' => $filter === 'all', 'count' => $counts['all']],
+                    ['label' => 'Staff', 'href' => $url(['filter' => 'staff', 'page' => null]), 'active' => $filter === 'staff', 'count' => $counts['staff']],
                     ['label' => 'Banned', 'href' => $url(['filter' => 'banned', 'page' => null]), 'active' => $filter === 'banned', 'count' => $counts['banned']],
                     ['label' => 'Chat muted', 'href' => $url(['filter' => 'muted', 'page' => null]), 'active' => $filter === 'muted', 'count' => $counts['muted']],
                     ['label' => 'Open reports', 'href' => $url(['filter' => 'reported', 'page' => null]), 'active' => $filter === 'reported', 'count' => $counts['reported']],
@@ -93,6 +94,9 @@
                                 </a>
 
                                 <div class="flex flex-wrap items-center gap-1.5">
+                                    @if($role = $row->staffRole())
+                                        <x-admin.ui.pill tone="sky" :dot="false">{{ $role->label() }}</x-admin.ui.pill>
+                                    @endif
                                     @if($bannedIds->has($row->id))
                                         <x-admin.ui.pill tone="rose">Banned</x-admin.ui.pill>
                                     @endif
@@ -127,6 +131,9 @@
                         <div class="min-w-0 flex-1">
                             <h2 class="truncate text-xl font-semibold">{{ $selected->last_known_username ?? 'No name yet' }}</h2>
                             <div class="mt-1 flex flex-wrap gap-1.5">
+                                @if($role = $selected->staffRole())
+                                    <x-admin.ui.pill tone="sky" :dot="false">{{ $role->label() }}</x-admin.ui.pill>
+                                @endif
                                 @if($summary['online'])
                                     <x-admin.ui.pill tone="green">Online{{ $summary['online']->game_state ? ': '.$summary['online']->game_state : '' }}</x-admin.ui.pill>
                                 @endif
@@ -182,7 +189,12 @@
 
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         @include('admin.tools.partials.player-quick-links', ['userId' => $selected->id])
-                        <x-admin.ui.button :href="route('user.details', ['user' => $selected->id])" variant="primary" size="sm">Open player page</x-admin.ui.button>
+                        <div class="flex gap-2">
+                            @if(auth()->user()?->hasRole(\App\Enums\Auth\Roles::Admin->value))
+                                <x-admin.ui.button :href="route('user.details', ['user' => $selected->id]).'#role'" size="sm">Change role</x-admin.ui.button>
+                            @endif
+                            <x-admin.ui.button :href="route('user.details', ['user' => $selected->id])" variant="primary" size="sm">Open player page</x-admin.ui.button>
+                        </div>
                     </div>
                 </aside>
             @endif

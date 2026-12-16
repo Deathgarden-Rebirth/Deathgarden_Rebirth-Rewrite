@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Admin\Tools;
 use App\APIClients\HttpMethod;
 use App\Attributes\IgnorePermissionCheck;
 use App\Enums\Auth\Permissions;
+use App\Enums\Auth\Roles;
 use App\Enums\Game\Characters;
 use App\Enums\Game\Runner;
 use App\Http\Requests\Api\Admin\Tools\BanPostRequest;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\View;
 
@@ -42,7 +44,7 @@ class UsersController extends AdminToolController
 
     const USER_DROPDOWN_PER_PAGE = 20;
 
-    public const FILTERS = ['all', 'banned', 'muted', 'reported'];
+    public const FILTERS = ['all', 'staff', 'banned', 'muted', 'reported'];
 
     public const SORTS = ['name', 'newest', 'active'];
 
@@ -53,7 +55,7 @@ class UsersController extends AdminToolController
         $sort = in_array($request->query('sort'), self::SORTS, true) ? $request->query('sort') : ($search === '' ? 'newest' : 'name');
         $now = Carbon::now();
 
-        $query = User::query();
+        $query = User::query()->with('roles');
 
         if ($search !== '') {
             $like = '%'.addcslashes($search, '\\%_').'%';
@@ -74,6 +76,7 @@ class UsersController extends AdminToolController
                 ->where('start_date', '<=', $now)->where('end_date', '>', $now)),
             'muted' => $query->whereIn('id', ChatMute::active()->select('user_id')),
             'reported' => $query->whereIn('id', PlayerReport::where('handled', false)->select('reported_user_id')),
+            'staff' => $query->whereHas('roles'),
             default => null,
         };
 
@@ -95,6 +98,7 @@ class UsersController extends AdminToolController
             'sort' => $sort,
             'counts' => [
                 'all' => User::count(),
+                'staff' => User::whereHas('roles')->count(),
                 'banned' => DB::table('bans')->where('start_date', '<=', $now)->where('end_date', '>', $now)->distinct()->count('user_id'),
                 'muted' => ChatMute::active()->distinct()->count('user_id'),
                 'reported' => PlayerReport::where('handled', false)->distinct()->count('reported_user_id'),
@@ -214,6 +218,52 @@ class UsersController extends AdminToolController
                 'more' => $users->currentPage() < $users->lastPage(),
             ],
         ];
+    }
+
+    /**
+     * Gives the user one role (or none). The role's permissions come with it, so admin area access
+     * and patchlines follow right away. Only admins may do this, and not for themselves.
+     */
+    public function setRole(User $user, Request $request)
+    {
+        $admin = Auth::user();
+        if (! $admin->hasRole(Roles::Admin->value)) {
+            abort(403, 'Only admins can change roles.');
+        }
+
+        $validated = $request->validate([
+            'role' => ['required', 'string', 'in:none,'.implode(',', array_column(Roles::cases(), 'value'))],
+        ]);
+
+        if ($user->id === $admin->id) {
+            Session::flash('alert-error', 'You can\'t change your own role. Ask another admin.');
+
+            return back();
+        }
+
+        $before = $user->staffRole();
+        $after = Roles::tryFrom($validated['role']);
+
+        if ($before === $after && $user->roles()->count() <= 1) {
+            Session::flash('alert-success', 'Nothing changed.');
+
+            return back();
+        }
+
+        // One role per user: the higher roles already include what the lower ones may do
+        $user->syncRoles($after === null ? [] : [$after->value]);
+
+        Log::channel('daily')->info('Role changed', [
+            'user' => $user->last_known_username.' ('.$user->id.')',
+            'from' => $before?->value,
+            'to' => $after?->value,
+            'by' => $admin->last_known_username.' ('.$admin->id.')',
+        ]);
+
+        Session::flash('alert-success', e($user->last_known_username ?? $user->id).' is now '
+            .($after === null ? 'a normal player without staff access.' : ($after === Roles::Admin ? 'an ' : 'a ').$after->label().'.'));
+
+        return back();
     }
 
     public function reset(User $user)

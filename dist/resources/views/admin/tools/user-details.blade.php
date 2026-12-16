@@ -97,6 +97,61 @@
                     @endcan
                 </div>
 
+                @php
+                    $currentRole = $user->staffRole();
+                    $canChangeRole = \Illuminate\Support\Facades\Auth::user()->hasRole(\App\Enums\Auth\Roles::Admin->value);
+                    $isSelf = \Illuminate\Support\Facades\Auth::id() === $user->id;
+                    $rolePermissions = \Spatie\Permission\Models\Role::with('permissions')->get()->keyBy('name')
+                        ->map(fn ($role) => $role->permissions->pluck('name')->sort()->values());
+                    $roleOptions = [
+                        'none' => ['Nothing', 'Normal player. No admin area, no test patchlines.', collect()],
+                    ];
+                    foreach (array_reverse(\App\Enums\Auth\Roles::cases()) as $role) {
+                        $roleOptions[$role->value] = [$role->label(), $role->description(), $rolePermissions->get($role->value, collect())];
+                    }
+                @endphp
+                <div class="section" id="role">
+                    <h1>Staff Role</h1>
+                    <p class="mt-2 text-sm text-slate-300">
+                        The role decides what this player may do in the admin area and which launcher patchlines they get.
+                        Giving or taking a role changes their access right away. A player has one role; higher roles include the patchlines of lower ones.
+                    </p>
+                    <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                        @foreach($roleOptions as $value => [$label, $description, $permissions])
+                            <label @class([
+                                'admin-option flex-col items-start! gap-1!',
+                                'cursor-default! opacity-80' => ! $canChangeRole || $isSelf,
+                            ])>
+                                <span class="flex items-center gap-2 font-semibold">
+                                    <input type="radio" class="admin-check" name="role" value="{{ $value }}" form="role-form"
+                                           @checked(($currentRole?->value ?? 'none') === $value) @disabled(! $canChangeRole || $isSelf)>
+                                    {{ $label }}
+                                    @if(($currentRole?->value ?? 'none') === $value)
+                                        <span class="rounded-full bg-indigo-500/30 px-2 text-xs font-medium text-indigo-200">current</span>
+                                    @endif
+                                </span>
+                                <span class="text-xs text-slate-400">{{ $description }}</span>
+                                @if($permissions->isNotEmpty())
+                                    <span class="mt-1 flex flex-wrap gap-1">
+                                        @foreach($permissions as $permission)
+                                            <span class="rounded bg-slate-900/70 px-1.5 py-0.5 font-mono text-[11px] text-slate-300">{{ $permission }}</span>
+                                        @endforeach
+                                    </span>
+                                @endif
+                            </label>
+                        @endforeach
+                    </div>
+                    <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+                        @if($isSelf)
+                            <span class="text-sm text-slate-400">You can't change your own role. Ask another admin.</span>
+                        @elseif(! $canChangeRole)
+                            <span class="text-sm text-slate-400">Only admins can change roles.</span>
+                        @else
+                            <x-admin.ui.button variant="primary" form="role-form">Save role</x-admin.ui.button>
+                        @endif
+                    </div>
+                </div>
+
                 <div class="section">
                     <h1>Player Data</h1>
                     <div class="md:columns-3 mt-2">
@@ -293,6 +348,10 @@
             <form id="reset-form"
                   action="{{ route('user.reset', ['user' => $user->id]) }}"
                   method="post">@csrf</form>
+        @endif
+        @if($canChangeRole && ! $isSelf)
+            <form id="role-form" action="{{ route('user.role', ['user' => $user->id]) }}#role" method="post"
+                  onsubmit="return confirm('Change the role of this player? Their access changes right away.')">@csrf</form>
         @endif
         @if(isset($chatMute) && $chatMute !== null)
             <form id="unmute-form" action="{{ route('chat-filter.unmute', ['chatMute' => $chatMute->id]) }}" method="post">@csrf</form>

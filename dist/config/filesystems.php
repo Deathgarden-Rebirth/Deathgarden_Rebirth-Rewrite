@@ -72,6 +72,13 @@ return [
             'throw' => false,
         ],
 
+        // Partial pak uploads from the file manager, moved to "patches" once complete
+        'patch-uploads' => [
+            'driver' => 'local',
+            'root' => storage_path('app/patch-uploads'),
+            'throw' => false,
+        ],
+
         // Launcher releases uploaded in the admin panel, served to the launcher under /launcher/{file}
         'launcher' => [
             'driver' => 'local',

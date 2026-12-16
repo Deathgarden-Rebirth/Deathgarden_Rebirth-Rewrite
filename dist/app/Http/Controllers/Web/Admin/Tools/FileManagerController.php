@@ -19,9 +19,9 @@ use RuntimeException;
 
 class FileManagerController extends AdminToolController
 {
-    protected static string $name = 'Pak Manager';
+    protected static string $name = 'Game Updates';
 
-    protected static string $description = 'Deploy Pak Updates for the Launcher';
+    protected static string $description = 'Versions, Paks & Mods for the Launcher';
 
     protected static string $iconComponent = 'icons.file-manager';
 

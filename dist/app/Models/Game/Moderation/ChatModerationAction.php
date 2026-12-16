@@ -22,6 +22,7 @@ class ChatModerationAction extends Model
         'false-positive' => 'False positive',
         'none' => 'No action',
         'reopen' => 'Reopened',
+        'report-dismissed' => 'Report closed without action',
     ];
 
     protected $fillable = [

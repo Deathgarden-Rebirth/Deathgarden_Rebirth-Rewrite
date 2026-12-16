@@ -31,6 +31,16 @@ class MatchBonusSchedule extends AbstractFileBasedModel
     public ?int $endsAt = null;
 
     /**
+     * Name of the running event, only shown in the admin area and the log.
+     */
+    public ?string $eventName = null;
+
+    /**
+     * Name of the event that ended last.
+     */
+    public ?string $expiredEventName = null;
+
+    /**
      * End time of the bonus that was reset last, and its multipliers, for matches that started before it.
      */
     public ?int $expiredEndsAt = null;
@@ -58,6 +68,8 @@ class MatchBonusSchedule extends AbstractFileBasedModel
             $experience = ExperienceMultipliers::get();
 
             $schedule->expiredEndsAt = $schedule->endsAt;
+            $schedule->expiredEventName = $schedule->eventName;
+            $schedule->eventName = null;
             $schedule->expiredCurrency = [];
             foreach (static::CURRENCIES as $field)
                 $schedule->expiredCurrency[$field] = (float)$currency->$field;
@@ -78,6 +90,7 @@ class MatchBonusSchedule extends AbstractFileBasedModel
             $experience->save();
 
             Log::info('Match bonus ended, multipliers reset to 1', [
+                'event' => $schedule->expiredEventName,
                 'endedAt' => $schedule->expiredEndsAt,
                 'currency' => $schedule->expiredCurrency,
                 'experience' => $schedule->expiredExperience,

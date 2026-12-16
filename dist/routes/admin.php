@@ -29,6 +29,7 @@ Route::resource('file-manager', FileManagerController::class)->except(['edit', '
 
 Route::get('gamenews', [GameNewsController::class, 'index'])->name(GameNewsController::class);
 Route::post('gamenews/create', [GameNewsController::class, 'create'])->name('gamenews.create');
+Route::post('gamenews/{news}/duplicate', [GameNewsController::class, 'duplicate'])->name('gamenews.duplicate');
 Route::post('gamenews/{news}', [GameNewsController::class, 'submit'])->name('gamenews.post');
 
 Route::get('users', [UsersController::class, 'index'])->name(UsersController::class);
@@ -63,6 +64,7 @@ Route::post('profanity-terms/{profanityTerm}/delete', [ProfanityTermsController:
 
 Route::get('reports', [PlayerReportsController::class, 'index'])->name(PlayerReportsController::class);
 Route::post('reports/handle-report/{report}', [PlayerReportsController::class, 'handleReport'])->name('reports.handle');
+Route::post('reports/reopen-report/{report}', [PlayerReportsController::class, 'reopenReport'])->name('reports.reopen');
 
 Route::get('crash-reports', [CrashReportsController::class, 'index'])->name(CrashReportsController::class);
 
@@ -78,9 +80,8 @@ Route::get('versioning', [VersioningController::class, 'index'])->name(Versionin
 Route::post('versioning', [VersioningController::class, 'save'])->name('versioning.save');
 
 Route::get('match-configuration', [MatchConfigurationController::class, 'index'])->name(MatchConfigurationController::class);
-Route::post('match-configuration/experience', [MatchConfigurationController::class, 'saveExperience'])->name('match-configuration.save.experience');
-Route::post('match-configuration/currency', [MatchConfigurationController::class, 'saveCurrency'])->name('match-configuration.save.currency');
-Route::post('match-configuration/bonus-schedule', [MatchConfigurationController::class, 'saveBonusSchedule'])->name('match-configuration.save.bonus-schedule');
+Route::post('match-configuration/event', [MatchConfigurationController::class, 'saveEvent'])->name('match-configuration.save.event');
+Route::post('match-configuration/event/end', [MatchConfigurationController::class, 'endEvent'])->name('match-configuration.end.event');
 Route::post('match-configuration/matchmaking', [MatchConfigurationController::class, 'saveMatchmaking'])->name('match-configuration.save.matchmaking');
 
 Route::get('match-analytics', [MatchAnalyticsController::class, 'index'])->name(MatchAnalyticsController::class);

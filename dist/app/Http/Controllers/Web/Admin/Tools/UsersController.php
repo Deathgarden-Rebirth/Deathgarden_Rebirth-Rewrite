@@ -11,13 +11,20 @@ use App\Http\Requests\Api\Admin\Tools\BanPostRequest;
 use App\Http\Requests\Api\Admin\Tools\InboxMessagePostRequest;
 use App\Http\Requests\Api\Admin\UserDetails\EditUserRequest;
 use App\Models\Game\Inbox\InboxMessage;
+use App\Http\Controllers\Api\Player\PresenceController;
+use App\Models\Admin\ChatFilterCase;
+use App\Models\Game\Moderation\ChatMute;
+use App\Models\Game\Moderation\PlayerReport;
 use App\Models\User\Ban;
+use App\Models\User\PlayerData;
 use App\Models\User\User;
 use Auth;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\View;
 
@@ -31,24 +38,101 @@ class UsersController extends AdminToolController
 
     protected static Permissions $neededPermission = Permissions::VIEW_USERS;
 
-    const PER_PAGE = 15;
+    const PER_PAGE = 25;
 
     const USER_DROPDOWN_PER_PAGE = 20;
 
+    public const FILTERS = ['all', 'banned', 'muted', 'reported'];
+
+    public const SORTS = ['name', 'newest', 'active'];
+
     public function index(Request $request)
     {
-        $searchString = $request->input('search');
-        $query = User::orderBy('last_known_username');
+        $search = trim((string) $request->input('search', ''));
+        $filter = in_array($request->query('filter'), self::FILTERS, true) ? $request->query('filter') : 'all';
+        $sort = in_array($request->query('sort'), self::SORTS, true) ? $request->query('sort') : ($search === '' ? 'newest' : 'name');
+        $now = Carbon::now();
 
-        if($searchString !== null) {
-            $query->orWhere('id', 'LIKE', '%'.$searchString.'%')
-                ->orWhere('steam_id', 'LIKE', '%'.$searchString.'%')
-                ->orWhere('last_known_username', 'LIKE', '%'.$searchString.'%');
+        $query = User::query();
+
+        if ($search !== '') {
+            $like = '%'.addcslashes($search, '\\%_').'%';
+            $query->where(fn (Builder $query) => $query
+                ->where('id', $search)
+                ->orWhere('last_known_username', 'like', $like)
+                ->when(ctype_digit($search), fn (Builder $query) => $query->orWhere('steam_id', 'like', $search.'%'))
+                ->when(strlen($search) >= 8 && ! ctype_digit($search), fn (Builder $query) => $query->orWhere('id', 'like', $like)));
+
+            // Exact hits (ID, Steam ID, name) first
+            $query->orderByRaw('case when id = ? or steam_id = ? or last_known_username = ? then 0 else 1 end', [
+                $search, ctype_digit($search) ? $search : '-1', $search,
+            ]);
         }
 
-        $users = $query->paginate(static::PER_PAGE);
+        match ($filter) {
+            'banned' => $query->whereIn('id', DB::table('bans')->select('user_id')
+                ->where('start_date', '<=', $now)->where('end_date', '>', $now)),
+            'muted' => $query->whereIn('id', ChatMute::active()->select('user_id')),
+            'reported' => $query->whereIn('id', PlayerReport::where('handled', false)->select('reported_user_id')),
+            default => null,
+        };
 
-        return view('admin.tools.user-list', ['userList' => $users, 'searchString' => $searchString]);
+        match ($sort) {
+            'name' => $query->orderBy('last_known_username'),
+            'active' => $query->orderByDesc(DB::table('game_user')->selectRaw('max(created_at)')->whereColumn('game_user.user_id', 'users.id')),
+            default => $query->orderByDesc('created_at'),
+        };
+
+        $users = $query->orderBy('id')->paginate(static::PER_PAGE)->withQueryString();
+        $ids = $users->pluck('id');
+
+        $selected = $request->query('user') === null ? null : User::find((string) $request->query('user'));
+
+        return view('admin.tools.user-list', [
+            'userList' => $users,
+            'searchString' => $search,
+            'filter' => $filter,
+            'sort' => $sort,
+            'counts' => [
+                'all' => User::count(),
+                'banned' => DB::table('bans')->where('start_date', '<=', $now)->where('end_date', '>', $now)->distinct()->count('user_id'),
+                'muted' => ChatMute::active()->distinct()->count('user_id'),
+                'reported' => PlayerReport::where('handled', false)->distinct()->count('reported_user_id'),
+            ],
+            'bannedIds' => DB::table('bans')->whereIn('user_id', $ids)
+                ->where('start_date', '<=', $now)->where('end_date', '>', $now)->pluck('user_id')->unique()->flip(),
+            'mutedIds' => ChatMute::active()->whereIn('user_id', $ids)->pluck('user_id')->unique()->flip(),
+            'openReports' => PlayerReport::where('handled', false)->whereIn('reported_user_id', $ids)
+                ->groupBy('reported_user_id')->selectRaw('reported_user_id, count(*) as total')->pluck('total', 'reported_user_id'),
+            'lastMatches' => DB::table('game_user')->whereIn('user_id', $ids)
+                ->groupBy('user_id')->selectRaw('user_id, max(created_at) as last_at')->pluck('last_at', 'user_id'),
+            'selected' => $selected,
+            'summary' => $selected === null ? null : $this->summary($selected),
+        ]);
+    }
+
+    /**
+     * What the side panel of the user list shows. Reads the player data without creating it.
+     */
+    private function summary(User $user): array
+    {
+        $now = Carbon::now();
+
+        return [
+            'playerData' => PlayerData::where('user_id', $user->id)->first(),
+            'matches' => DB::table('game_user')->where('user_id', $user->id)->count(),
+            'lastMatch' => DB::table('game_user')->where('user_id', $user->id)->max('created_at'),
+            'online' => DB::table('player_presences')->where('user_id', $user->id)
+                ->where('last_seen_at', '>=', $now->copy()->subSeconds(PresenceController::ONLINE_SECONDS))->first(),
+            'activeBan' => $user->bans()->where('start_date', '<=', $now)->where('end_date', '>', $now)->orderByDesc('end_date')->first(),
+            'bans' => $user->bans()->count(),
+            'activeMute' => ChatMute::active()->where('user_id', $user->id)->orderByDesc('muted_until')->first(),
+            'reportsAgainst' => PlayerReport::where('reported_user_id', $user->id)->count(),
+            'openReports' => PlayerReport::where('reported_user_id', $user->id)->where('handled', false)->count(),
+            'reportsMade' => PlayerReport::where('reporting_user_id', $user->id)->count(),
+            'chatCases' => ChatFilterCase::where('user_id', $user->id)->count(),
+            'inbox' => $user->inboxMessages()->count(),
+        ];
     }
 
     public function details(User $user)

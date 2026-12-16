@@ -7,11 +7,15 @@ use App\Http\Requests\Api\Admin\Tools\SaveVersioningRequest;
 use App\Models\Admin\Versioning\CurrentCatalogVersion;
 use App\Models\Admin\Versioning\CurrentContentVersion;
 use App\Models\Admin\Versioning\CurrentGameVersion;
-use Session;
+use Illuminate\Support\Facades\Session;
 
+/**
+ * Game, content and catalog version. Not a tool of its own any more: the versions are edited on the
+ * Game Updates page (FileManagerController), next to the paks they belong to.
+ */
 class VersioningController extends AdminToolController
 {
-    protected static string $name = 'Versioning';
+    protected static string $name = 'Game Updates';
 
     protected static string $description = 'Manage the Game, Content & Catalog Versions';
 
@@ -21,42 +25,43 @@ class VersioningController extends AdminToolController
 
     public function index()
     {
-        return view('admin.tools.versioning');
+        return redirect(route('file-manager.index').'#versions');
     }
 
     public function save(SaveVersioningRequest $request)
     {
-        $errorMessage = '';
-        $successMessage = '';
+        $versions = [
+            'Game version' => [CurrentGameVersion::get()?->gameVersion, $request->gameVersion, fn () => (new CurrentGameVersion($request->gameVersion))->save()],
+            'Content version' => [CurrentContentVersion::get()?->contentVersion, $request->contentVersion, fn () => (new CurrentContentVersion($request->contentVersion))->save()],
+            'Catalog version' => [CurrentCatalogVersion::get()?->catalogVersion, $request->catalogVersion, fn () => (new CurrentCatalogVersion($request->catalogVersion))->save()],
+        ];
 
-        $success = (new CurrentGameVersion($request->gameVersion))->save();
-        if ($success === true) {
-            $successMessage .= "Game version saved\n\n";
-        } else {
-            $errorMessage .= "Game version saving failed: ' . $success\n\n";
+        $saved = [];
+        $failed = [];
+
+        foreach ($versions as $label => [$old, $new, $save]) {
+            if ($old === $new) {
+                continue;
+            }
+
+            $result = $save();
+            if ($result === true) {
+                $saved[] = e($label).': '.e($old ?? 'none').' → '.e($new);
+            } else {
+                $failed[] = e($label).(is_string($result) ? ': '.e($result) : '');
+            }
         }
 
-        $success = (new CurrentContentVersion($request->contentVersion))->save();
-        if ($success === true) {
-            $successMessage .= "Content version saved\n\n";
-        } else {
-            $errorMessage .= "Content version saving failed: ' . $success\n\n";
+        if ($saved !== []) {
+            Session::flash('alert-success', 'Saved<br>'.implode('<br>', $saved));
+        }
+        if ($failed !== []) {
+            Session::flash('alert-error', 'Could not save<br>'.implode('<br>', $failed));
+        }
+        if ($saved === [] && $failed === []) {
+            Session::flash('alert-success', 'Nothing changed.');
         }
 
-        (new CurrentCatalogVersion($request->catalogVersion))->save();
-        if ($success === true) {
-            $successMessage .= "Catalog version saved\n\n";
-        } else {
-            $errorMessage .= "Catalog version saving failed: ' . $success\n\n";
-        }
-
-        if ($success !== '') {
-            Session::flash('alert-success', nl2br(trim($successMessage)));
-        }
-        if ($errorMessage !== '') {
-            Session::flash('alert-error', nl2br(trim($errorMessage)));
-        }
-
-        return back();
+        return redirect(route('file-manager.index').'#versions');
     }
 }

@@ -77,6 +77,20 @@ class ModerationInbox
         ]));
     }
 
+    /**
+     * Official warning after a player report was reviewed. Names no reporter.
+     */
+    public function sendReportWarning(string $userId, string $reason, ?Carbon $matchTime): InboxMessage
+    {
+        return $this->send($userId, 'Official warning', $this->body([
+            $matchTime === null
+                ? 'A moderator has reviewed reports about you and issues you an official warning.'
+                : 'A moderator has reviewed reports about your behaviour in the match on '.self::formatTime($matchTime).' and issues you an official warning.',
+            'Reason: '.$reason,
+            'Further violations may lead to temporary suspensions.',
+        ]));
+    }
+
     public function sendMute(string $userId, Carbon $until): InboxMessage
     {
         return $this->send($userId, 'Chat restricted', $this->body([

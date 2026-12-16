@@ -33,13 +33,14 @@ enum Roles: string
     {
         return match ($this) {
             self::Admin => 'Dev and playtester patchlines in the launcher. Can change roles.',
-            self::Moderator => 'Playtester patchline in the launcher.',
-            self::Playtester => 'Playtester patchline in the launcher.',
+            self::Moderator => 'Moderation only: no test patchlines and no game patching.',
+            self::Playtester => 'Playtester patchline in the launcher. No admin area.',
         };
     }
 
     /**
-     * Higher roles include what lower roles may do (patchlines): Admin > Moderator > Playtester.
+     * Order for showing a user's highest role (Admin > Moderator > Playtester). Access is not ranked:
+     * each role has its own permissions, and the patchlines list their roles (Patchline::allowedRoles).
      */
     public function rank(): int
     {
@@ -48,10 +49,5 @@ enum Roles: string
             self::Moderator => 2,
             self::Playtester => 1,
         };
-    }
-
-    public function includes(self $other): bool
-    {
-        return $this->rank() >= $other->rank();
     }
 }

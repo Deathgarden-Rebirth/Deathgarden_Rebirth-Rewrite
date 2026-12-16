@@ -3,6 +3,7 @@
 namespace App\Models\User;
 
 use App\Enums\Auth\Roles;
+use App\Enums\Launcher\Patchline;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Models\Game\Inbox\InboxMessage;
 use App\Models\Game\Matchmaking\Game;
@@ -86,11 +87,13 @@ class User extends AuthUser
     }
 
     /**
-     * True when the user has this role or a higher one (an admin may do what a playtester may).
+     * True when the launcher may give this user the files of the patchline.
      */
-    public function hasRoleAtLeast(Roles $role): bool
+    public function canUsePatchline(Patchline $patchline): bool
     {
-        return $this->staffRole()?->includes($role) ?? false;
+        $allowed = $patchline->allowedRoles();
+
+        return $allowed === null || $this->hasAnyRole(array_map(fn (Roles $role) => $role->value, $allowed));
     }
 
     public static function findBySteamID(int $steamId): User|null

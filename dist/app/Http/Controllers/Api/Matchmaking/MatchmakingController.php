@@ -278,11 +278,12 @@ class MatchmakingController extends Controller
                 // Todo: Check if NewExperienceProgression, Metadata and rewards area neccecarry since we dont have much data for that
                 foreach ($experienceTypes as $type => $amount) {
                     $characterData->addExperience($amount, false);
-
+                    $group = ProgressionGroup::makeProgressionFromCharacter($characterData);
+                    $group->formatForPlayerEndOfMatch = true;
                     $response->events[] = new ExperienceEvent(
                         ExperienceEventType::tryFrom($type),
                         $amount,
-                        ProgressionGroup::makeProgressionFromCharacter($characterData),
+                        $group,
                     );
                 }
 

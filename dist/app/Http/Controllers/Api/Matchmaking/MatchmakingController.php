@@ -359,7 +359,9 @@ class MatchmakingController extends Controller
             return response('The Player end of match request for this user is currently being processed', 409);
         }
 
-        return json_encode($response);
+        return json_encode([
+            'player' => $response,
+        ]);
 
     }
 

@@ -3,17 +3,22 @@
 namespace App\Http\Controllers\Api\Matchmaking;
 
 use App\Console\Commands\ProcessMatchmaking;
+use App\Enums\Game\ExperienceEventType;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Enums\Game\Matchmaking\QueueStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Matchmaking\EndOfMatchRequest;
+use App\Http\Requests\Api\Matchmaking\ExperienceEvent;
 use App\Http\Requests\Api\Matchmaking\PlayerEndOfMatchRequest;
 use App\Http\Requests\Api\Matchmaking\QueueRequest;
 use App\Http\Requests\Api\Matchmaking\RegisterMatchRequest;
 use App\Http\Requests\Metrics\MatchmakingRequest;
 use App\Http\Responses\Api\Matchmaking\MatchData;
+use App\Http\Responses\Api\Matchmaking\PlayerEndOfMatchResponse;
 use App\Http\Responses\Api\Matchmaking\QueueData;
 use App\Http\Responses\Api\Matchmaking\QueueResponse;
+use App\Http\Responses\Api\Player\CurrencyResponse;
+use App\Http\Responses\Api\Player\Purchase\WalletEntry;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
 use App\Models\Admin\CurrencyMultipliers;
@@ -186,68 +191,6 @@ class MatchmakingController extends Controller
 
     public function playerEndOfMatch(PlayerEndOfMatchRequest $request)
     {
-        return '{
-  "player": {
-    "InitialExperienceProgressions": [
-      { "ObjectId": "PlayerProgression", "Level": 47, "CurrentExperience": 5000, "ExperienceToReach": 10000 },
-      { "ObjectId": "RunnerProgression", "Level": 22, "CurrentExperience": 3, "ExperienceToReach": 4 }
-    ],
-    "NewExperienceProgressions": [
-      { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 1500, "ExperienceToReach": 12000 },
-      { "ObjectId": "RunnerProgression", "Level": 23, "CurrentExperience": 1, "ExperienceToReach": 4 }
-    ],
-    "TotalEarnedCurrency": [
-      { "Currency": "CurrencyA", "Amount": 2500 },
-      { "Currency": "CurrencyB", "Amount": 1200 },
-      { "Currency": "CurrencyC", "Amount": 300 }
-    ],
-    "Wallet": [
-        {
-          "balance": 1234,
-          "currency": "CurrencyA",
-          "currencyGroup": "SoftCurrencyGroup"
-        },
-        {
-          "balance": 1234,
-          "currency": "CurrencyB",
-          "currencyGroup": "SoftCurrencyGroup"
-        },
-        {
-          "balance": 1234,
-          "currency": "CurrencyC",
-          "currencyGroup": "SoftCurrencyGroup"
-        }
-    ],
-    "Events": [
-        {
-          "type": "ConstructDefeats",
-          "amount": 500,
-          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 47, "CurrentExperience": 5500, "ExperienceToReach": 10000 }
-        },
-        {
-          "type": "TeamActions",
-          "amount": 0,
-          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 47, "CurrentExperience": 5500, "ExperienceToReach": 10000 }
-        },
-        {
-          "type": "Resources",
-          "amount": 5000,
-          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 500, "ExperienceToReach": 12000 }
-        },
-        {
-          "type": "HunterClose",
-          "amount": 500,
-          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 1000, "ExperienceToReach": 12000 }
-        },
-        {
-          "type": "GardenFinale",
-          "amount": 500,
-          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 1500, "ExperienceToReach": 12000 }
-        }
-    ]
-  }
-}';
-
         $user = Auth::user();
         $game = Game::find($request->matchId);
 
@@ -257,6 +200,7 @@ class MatchmakingController extends Controller
         if ($game->creator != $user)
             throw new AuthorizationException('User is not host of given match');
 
+        /** @var User $user */
         $user = User::find($request->playerId);
 
         if ($user === null)
@@ -265,13 +209,16 @@ class MatchmakingController extends Controller
         $lock = Cache::lock('playerEndOfMatch' . $user->id);
 
         try {
+            $response = new PlayerEndOfMatchResponse();
+
             // Lock the saving of the playerdata and stuff because the game can send multiple calls sometimes
-            $lock->block(10 ,function () use (&$user, &$request, &$game) {
+            $lock->block(10 ,function () use (&$user, &$request, &$game, &$response) {
                 if (ArchivedPlayerProgression::archivedPlayerExists($game->id, $user->id))
                     return;
 
                 $playerData = $user->playerData();
                 $characterData = $playerData->characterDataForCharacter($request->characterGroup->getCharacter());
+                $response->addInitialExperienceProgressions($playerData, $request->faction, $characterData);
 
                 if ($request->hasQuit)
                     $playerData->quitterState->addQuitterPenalty();
@@ -279,13 +226,32 @@ class MatchmakingController extends Controller
                     $playerData->quitterState->addStayedMatch($playerData);
 
                 $experienceSum = 0;
+                /** @var ExperienceEventType[] $experienceTypes */
+                $experienceTypes = [];
 
                 foreach ($request->experienceEvents as $experienceEvent) {
+                    if(!isset($experienceTypes[$experienceEvent->type->value])) {
+                        $experienceTypes[$experienceEvent->type->value] = $experienceEvent->amount;
+                    }
+                    else {
+                        $experienceTypes[$experienceEvent->type->value] += $experienceEvent->amount;
+                    }
+
                     // Multiply the amount by the Multiplier of the type
                     $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier());
                 }
 
                 $characterData->addExperience($experienceSum);
+
+                // Todo: Check if NewExperienceProgression, Metadata and rewards area neccecarry since we dont have much data for that
+                foreach ($experienceTypes as $type => $amount) {
+                    $response->events[] = new ExperienceEvent(
+                        ExperienceEventType::tryFrom($type),
+                        $amount,
+                    );
+                }
+
+                $response->addNewExperienceProgressions($playerData, $request->faction, $characterData);
 
                 ++$characterData->readout_version;
                 $characterData->save();
@@ -308,9 +274,36 @@ class MatchmakingController extends Controller
                     }
                 }
 
+                if($gainedCurrencyA > 0) {
+                    $response->totalEarnedCurrency[] = [
+                        'currency' => 'CurrencyA',
+                        'amount' => $gainedCurrencyA,
+                    ];
+                }
+
+                if($gainedCurrencyB > 0) {
+                    $response->totalEarnedCurrency[] = [
+                        'currency' => 'CurrencyB',
+                        'amount' => $gainedCurrencyB,
+                    ];
+                }
+
+                if($gainedCurrencyC > 0) {
+                    $response->totalEarnedCurrency[] = [
+                        'currency' => 'CurrencyC',
+                        'amount' => $gainedCurrencyC,
+                    ];
+                }
+
                 $playerData->currency_a += $gainedCurrencyA;
                 $playerData->currency_b += $gainedCurrencyB;
                 $playerData->currency_c += $gainedCurrencyC;
+
+                $response->walletEntry = new CurrencyResponse(
+                    $playerData->currency_a,
+                    $playerData->currency_b,
+                    $playerData->currency_c,
+                )->jsonSerialize()['list'];
 
                 ++$playerData->readout_version;
                 $playerData->push();
@@ -332,34 +325,67 @@ class MatchmakingController extends Controller
             return response('The Player end of match request for this user is currently being processed', 409);
         }
 
+        return $response;
+
         // We dont really know what the game wants except for a json object called "player".
-        return '{
-  "root": {
-    "player": {
-      "InitialExperienceProgressions": [
-        { "ObjectId": "PlayerProgression", "Level": 4, "CurrentExperience": 1500, "ExperienceToReach": 2000 },
-        { "ObjectId": "RunnerProgression", "Level": 2, "CurrentExperience": 300,  "ExperienceToReach": 1000 },
-        { "ObjectId": "RunnerGroupB",      "Level": 1, "CurrentExperience": 0,    "ExperienceToReach": 500 }
-      ],
-      "NewExperienceProgressions": [
-        { "ObjectId": "PlayerProgression", "Level": 5, "CurrentExperience": 100,  "ExperienceToReach": 2500 },
-        { "ObjectId": "RunnerProgression", "Level": 2, "CurrentExperience": 900,  "ExperienceToReach": 1000 },
-        { "ObjectId": "RunnerGroupB",      "Level": 2, "CurrentExperience": 50,   "ExperienceToReach": 750 }
-      ],
-      "TotalEarnedCurrency": [],
-      "Wallet": [
-        { "Currency": "CurrencyA", "Amount": 1250 }
-      ],
-      "Events": [
+        return '"player": {
+        "InitialExperienceProgressions": [
+      { "ObjectId": "PlayerProgression", "Level": 47, "CurrentExperience": 5000, "ExperienceToReach": 10000 },
+      { "ObjectId": "RunnerProgression", "Level": 22, "CurrentExperience": 3, "ExperienceToReach": 4 }
+    ],
+    "NewExperienceProgressions": [
+      { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 1500, "ExperienceToReach": 12000 },
+      { "ObjectId": "RunnerProgression", "Level": 23, "CurrentExperience": 1, "ExperienceToReach": 4 }
+    ],
+    "TotalEarnedCurrency": [
+      { "Currency": "CurrencyA", "Amount": 2500 },
+      { "Currency": "CurrencyB", "Amount": 1200 },
+      { "Currency": "CurrencyC", "Amount": 300 }
+    ],
+    "Wallet": [
         {
-          "Type": "Downing",
-          "EarnedExperience": 150,
-          "NewExperienceProgression": { "ObjectId": "RunnerGroupB", "Level": 1, "CurrentExperience": 150, "ExperienceToReach": 500 },
-          "Rewards": [ { "Type": "Currency", "Id": "CurrencyA", "Amount": 50 } ],
-          "Metadata": { "Id": "", "DisplayName": "" }
+            "balance": 1234,
+          "currency": "CurrencyA",
+          "currencyGroup": "SoftCurrencyGroup"
+        },
+        {
+            "balance": 1234,
+          "currency": "CurrencyB",
+          "currencyGroup": "SoftCurrencyGroup"
+        },
+        {
+            "balance": 1234,
+          "currency": "CurrencyC",
+          "currencyGroup": "SoftCurrencyGroup"
         }
-      ]
-    }
+    ],
+    "Events": [
+        {
+            "type": "ConstructDefeats",
+          "amount": 500,
+          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 47, "CurrentExperience": 5500, "ExperienceToReach": 10000 }
+        },
+        {
+            "type": "TeamActions",
+          "amount": 0,
+          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 47, "CurrentExperience": 5500, "ExperienceToReach": 10000 }
+        },
+        {
+            "type": "Resources",
+          "amount": 5000,
+          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 500, "ExperienceToReach": 12000 }
+        },
+        {
+            "type": "HunterClose",
+          "amount": 500,
+          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 1000, "ExperienceToReach": 12000 }
+        },
+        {
+            "type": "GardenFinale",
+          "amount": 500,
+          "NewExperienceProgression": { "ObjectId": "PlayerProgression", "Level": 48, "CurrentExperience": 1500, "ExperienceToReach": 12000 }
+        }
+    ]
   }
 }';
     }

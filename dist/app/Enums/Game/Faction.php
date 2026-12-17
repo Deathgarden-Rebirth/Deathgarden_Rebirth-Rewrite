@@ -31,4 +31,12 @@ enum Faction: string
             default => [],
         };
     }
+
+    public function getGroupType(): ItemGroupType {
+        return match ($this) {
+            self::Hunter => ItemGroupType::HunterProgression,
+            self::Runner => ItemGroupType::RunnerProgression,
+            default => ItemGroupType::None,
+        };
+    }
 }

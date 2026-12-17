@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Player;
 
+use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Enums\Game\RewardType;
 use App\Helper\Uuid\UuidHelper;
 use App\Http\Controllers\Controller;
@@ -135,7 +136,7 @@ class ChallengeController extends Controller
 
         // Only allow the saving of challenge progress if the request comes from the same user as from the
         // game the request is coming from.
-        if($user != $foundGame->creator)
+        if($user != $foundGame->creator || $foundGame->status !== MatchStatus::Closed)
             throw new AuthorizationException('Not allowed to save progress');
 
         $progressUser = User::find($request->userId);

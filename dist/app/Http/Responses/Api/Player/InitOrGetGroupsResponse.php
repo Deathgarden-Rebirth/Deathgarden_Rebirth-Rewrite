@@ -129,13 +129,7 @@ class InitOrGetGroupsResponse
     {
         /** @var CharacterData $characterData */
         $characterData = $user->playerData()->characterData()->firstWhere('character', $character->value);
-        $group = new ProgressionGroup();
-
-        $group->version = $characterData->readout_version;
-        $group->objectId = $characterData->character->getgroup();
-        $group->level = $characterData->level;
-        $group->currentExperience = $characterData->experience;
-        $group->experienceToReach = CharacterData::getExperienceForLevel($group->level);
+        $group = ProgressionGroup::makeProgressionFromCharacter($characterData);
         $this->progressionGroups[] = $group;
     }
 
@@ -143,23 +137,7 @@ class InitOrGetGroupsResponse
     {
         $playerData = $user->playerData();
 
-        $group = new ProgressionGroup();
-
-        $group->version = $playerData->readout_version;
-        $group->objectId = $groupType;
-
-        $group->level = match ($groupType) {
-            ItemGroupType::RunnerProgression => $playerData->runner_faction_level,
-            ItemGroupType::HunterProgression => $playerData->hunter_faction_level,
-            default => 1,
-        };
-
-        $group->currentExperience = match ($groupType) {
-            ItemGroupType::RunnerProgression => $playerData->runner_faction_experience,
-            ItemGroupType::HunterProgression => $playerData->hunter_faction_experience,
-            default => 0,
-        };
-        $group->experienceToReach = PlayerData::getRemainingFactionExperience($group->level);
+        $group = ProgressionGroup::makeProgressionFromFaction($groupType, $playerData);
         $this->progressionGroups[] = $group;
     }
 }
@@ -210,36 +188,6 @@ class MetadataGroup implements JsonSerializable
             $array['data']['equippedConsumables'] = ['487DEBE247818A01797AF5B3FD04C2B2'];
 
         return collect($array);
-    }
-}
-
-class ProgressionGroup implements JsonSerializable
-{
-    public int $version;
-
-    public ItemGroupType $objectId;
-
-    public int $level;
-
-    public int $currentExperience;
-
-    public int $experienceToReach;
-
-    public function jsonSerialize(): mixed
-    {
-        return collect([
-            'version' => $this->version,
-            'objectId' => $this->objectId,
-            'schemaVersion' => 1,
-            'data' => [
-                'experience' => [
-                    'level' => $this->level,
-                    'experienceToReach' => $this->experienceToReach,
-                    'currentExperience' => $this->currentExperience,
-                ],
-                'metadata' => [],
-            ]
-        ]);
     }
 }
 

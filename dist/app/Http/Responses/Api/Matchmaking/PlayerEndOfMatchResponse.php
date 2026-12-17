@@ -33,24 +33,24 @@ class PlayerEndOfMatchResponse
 
     public function addInitialExperienceProgressions(PlayerData $playerData, Faction $faction, CharacterData $characterData): void {
         $playerProgression = ProgressionGroup::makeProgressionFromFaction($faction->getGroupType(), $playerData);
-        $playerProgression->objectId = ItemGroupType::PlayerProgression;
+        $playerProgression->objectId = $faction->getGroupType();
         $playerProgression->formatForPlayerEndOfMatch = true;
         $this->initialExperienceProgressions[] = $playerProgression;
 
         $characterProgression = ProgressionGroup::makeProgressionFromCharacter($characterData);
-        $characterProgression->objectId = $faction->getGroupType();
+        $characterProgression->objectId = ItemGroupType::PlayerProgression;
         $characterProgression->formatForPlayerEndOfMatch = true;
         $this->initialExperienceProgressions[] = $characterProgression;
     }
 
     public function addNewExperienceProgressions(PlayerData $playerData, Faction $faction, CharacterData $characterData): void {
         $playerProgression = ProgressionGroup::makeProgressionFromFaction($faction->getGroupType(), $playerData);
-        $playerProgression->objectId = ItemGroupType::PlayerProgression;
+        $playerProgression->objectId = $faction->getGroupType();
         $playerProgression->formatForPlayerEndOfMatch = true;
         $this->newExperienceProgressions[] = $playerProgression;
 
         $characterProgression = ProgressionGroup::makeProgressionFromCharacter($characterData);
-        $characterProgression->objectId = $faction->getGroupType();
+        $characterProgression->objectId = ItemGroupType::PlayerProgression;
         $characterProgression->formatForPlayerEndOfMatch = true;
         $this->newExperienceProgressions[] = $characterProgression;
     }

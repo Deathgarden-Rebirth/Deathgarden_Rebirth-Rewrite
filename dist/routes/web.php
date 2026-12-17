@@ -2,27 +2,18 @@
 
 use App\Http\Controllers\Api\Catalog\CatalogController;
 use App\Http\Controllers\Api\Matchmaking\MatchmakingController;
-use App\Http\Controllers\Web\Homepage\HomepageController;
 use App\Http\Controllers\Api\PatchController;
+use App\Http\Controllers\Web\Homepage\HomepageController;
+use App\Http\Controllers\Web\LauncherFileController;
 use App\Http\Controllers\Web\LoginController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-
-/*
-|--------------------------------------------------------------------------
-| Web Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
-*/
-
 
 Route::get('/auth/redirect', [LoginController::class, 'redirect'])->name(LoginController::ROUTE_LOGIN);
 
 Route::get('/auth/logout', function () {
-    \Illuminate\Support\Facades\Auth::logout();
+    Auth::logout();
+
     return redirect('/');
 })->name('logout');
 
@@ -36,7 +27,9 @@ Route::prefix('patch')->group(function () {
 Route::get('{catalogVersion}/catalog', [CatalogController::class, 'getCatalog']);
 
 Route::get('download', [HomepageController::class, 'download'])->name('download');
+Route::get('download/required-files', [HomepageController::class, 'downloadRequiredFiles'])->name('download.required-files');
 Route::get('download-launcher', [HomepageController::class, 'downloadLauncher'])->name('download.launcher');
+Route::get('launcher/{fileName}', [LauncherFileController::class, 'show'])->name('launcher.file');
 Route::get('patch-notes', [HomepageController::class, 'patchNotes'])->name('patch-notes');
 Route::get('how-to-play', [HomepageController::class, 'howToPlay'])->name('how-to-play');
 Route::get('known-issues', [HomepageController::class, 'knownIssues'])->name('known-issues');
@@ -54,7 +47,6 @@ Route::middleware('verify_migration_key')->get('/migrate-database', function () 
     Artisan::call('vendor:publish --tag=log-viewer-assets --force');
     print Artisan::output();
 });
-
 
 Route::post('file/{gameVersion}/{seed}/{mapName}', [MatchmakingController::class, 'seedFilePost']);
 Route::get('file/{gameVersion}/{seed}/{mapName}', [MatchmakingController::class, 'seedFileGet']);

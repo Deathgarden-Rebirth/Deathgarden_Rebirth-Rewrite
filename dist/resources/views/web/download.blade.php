@@ -1,9 +1,11 @@
 @props([
-    'files' => [],
+    'requiredFiles' => [],
+    'mods' => [],
 ])
 
 @php
-    /** @var \App\Models\GameFile[] $files */
+    /** @var \App\Models\GameFile[] $requiredFiles */
+    /** @var array{mod: \App\Models\GameFile, files: \App\Models\GameFile[]}[] $mods */
 @endphp
 
 
@@ -27,7 +29,7 @@
 
         <a href="{{ route('download.launcher') }}" target="_blank">
             <x-inputs.button type="button"
-                             class="my-12 !px-8 !py-6 !bg-web-main hover:scale-110 !transition-transform !border-web-main">
+                             class="my-12 px-8! py-6! bg-web-main! hover:scale-110 transition-transform! border-web-main!">
             <span class="text-3xl font-semibold">
                 Download for Windows
             </span>
@@ -38,38 +40,84 @@
                 headline="How to Set Up Deathgarden: Rebirth on Linux"
                 class="w-full"
         >
-            @if(count($files) > 0)
+            @if(count($requiredFiles) > 0)
                 <x-web.text>
                     Follow these instructions to correctly modify and launch Deathgarden: Rebirth on your Linux system
                     using Steam.
                 </x-web.text>
 
-                <table class="mt-4">
-                    <thead class="!bg-slate-950">
-                    <tr>
-                        <th>File</th>
-                        <th>Game Path</th>
-                        <th></th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    @foreach($files as $file)
-                        <tr>
-                            <td>{{ $file->name }}</td>
-                            <td>{{ $file->game_path }}</td>
-                            <td>
-                                <a class="weblink" href="{{ route('patch.file', ['hash' => $file->hash]) }}"
-                                   target="_blank">
+                <section class="mt-6 rounded-md border border-gray-800 bg-gray-950/60">
+                    <header class="flex flex-col gap-3 border-b border-gray-800 px-4 py-3 md:flex-row md:items-center md:justify-between">
+                        <div class="min-w-0">
+                            <h3 class="text-2xl font-semibold">
+                                Required Files
+                                <span class="text-lg font-normal text-gray-400">({{ count($requiredFiles) }} {{ Str::plural('file', count($requiredFiles)) }})</span>
+                            </h3>
+                            <p class="text-lg text-gray-400">
+                                Extract the zip into your DEATHGARDEN game folder, or place each file in the folder shown.
+                            </p>
+                        </div>
+                        <a href="{{ route('download.required-files') }}"
+                           class="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-sm border border-web-main bg-web-main px-4 py-2 font-semibold text-white transition hover:brightness-125 md:self-auto">
+                            <x-icons.download class="size-5" />
+                            Download all (.zip)
+                        </a>
+                    </header>
+
+                    <ul class="divide-y divide-gray-800">
+                        @foreach($requiredFiles as $file)
+                            <li class="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-gray-900 sm:flex-row sm:items-center sm:justify-between">
+                                <div class="min-w-0">
+                                    <p class="font-mono text-lg font-semibold break-all">{{ $file->filename }}</p>
+                                    <p class="font-mono text-sm text-gray-400 break-all">{{ Str::beforeLast($file->game_path, '/') }}/</p>
+                                </div>
+                                <a href="{{ route('patch.file', ['hash' => $file->hash]) }}" target="_blank"
+                                   class="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-sm border border-gray-600 px-4 py-1.5 font-semibold transition hover:border-web-main hover:bg-web-main/20 sm:self-auto">
+                                    <x-icons.download class="size-5" />
                                     Download
                                 </a>
-                            </td>
-                        </tr>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
 
-                    @endforeach
-                    </tbody>
-                </table>
+                @if(count($mods) > 0)
+                    <section class="mt-6 mb-8">
+                        <h3 class="text-2xl font-semibold">
+                            Mods <span class="text-lg font-normal text-gray-400">(Optional)</span>
+                        </h3>
+                        <p class="text-lg text-gray-400">
+                            Not needed to play. Download only the mods you want, together with their .sig file, into the folder shown.
+                        </p>
 
-                <x-web.headline class="-mb-0.5">
+                        <div class="mt-3 grid gap-3 md:grid-cols-2">
+                            @foreach($mods as $mod)
+                                <article class="flex flex-col rounded-md border border-gray-800 bg-gray-950/60 p-4 transition-colors hover:border-gray-600">
+                                    <h4 class="text-xl font-semibold">{{ $mod['mod']->name ?? $mod['mod']->filename }}</h4>
+                                    @if($mod['mod']->description)
+                                        <p class="mt-1 text-lg text-gray-300">{{ $mod['mod']->description }}</p>
+                                    @endif
+                                    <p class="mt-2 font-mono text-sm text-gray-400 break-all">
+                                        {{ Str::beforeLast($mod['mod']->game_path, '/') }}/
+                                    </p>
+
+                                    <div class="mt-auto flex flex-wrap gap-2 pt-3">
+                                        @foreach($mod['files'] as $file)
+                                            <a href="{{ route('patch.file', ['hash' => $file->hash]) }}" target="_blank"
+                                               title="{{ $file->filename }}"
+                                               class="inline-flex items-center gap-2 rounded-sm border border-gray-600 px-3 py-1 text-sm font-semibold transition hover:border-web-main hover:bg-web-main/20">
+                                                <x-icons.download class="size-4" />
+                                                .{{ Str::afterLast($file->filename, '.') }}
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                </article>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
+
+                <x-web.headline class="mt-6 -mb-0.5">
                     Step 1: Add Deathgarden to Your Steam Library
                 </x-web.headline>
 
@@ -200,7 +248,7 @@
             @endif
         </x-web.accordeon>
 
-        <x-web.headline class="w-full mt-12 !text-4xl" id="faq">
+        <x-web.headline class="w-full mt-12 text-4xl!" id="faq">
             Frequently Asked Questions
         </x-web.headline>
 

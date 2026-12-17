@@ -289,10 +289,10 @@ class MatchmakingController extends Controller
                     );
                 }
 
-                $response->addNewExperienceProgressions($playerData, $request->faction, $characterData);
-
                 ++$characterData->readout_version;
                 $characterData->push();
+
+                $response->addNewExperienceProgressions($characterData->playerData, $request->faction, $characterData);
 
                 $gainedCurrencyA = 0;
                 $gainedCurrencyB = 0;

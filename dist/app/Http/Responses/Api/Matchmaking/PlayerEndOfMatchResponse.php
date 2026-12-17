@@ -32,9 +32,9 @@ class PlayerEndOfMatchResponse
     public array $walletEntry;
 
     public function addInitialExperienceProgressions(PlayerData $playerData, Faction $faction, CharacterData $characterData): void {
-
         $playerProgression = ProgressionGroup::makeProgressionFromFaction($faction->getGroupType(), $playerData);
         $playerProgression->objectId = ItemGroupType::PlayerProgression;
+        $playerProgression->formatForPlayerEndOfMatch = true;
         $this->initialExperienceProgressions[] = $playerProgression;
 
         $characterProgression = ProgressionGroup::makeProgressionFromCharacter($characterData);
@@ -42,9 +42,9 @@ class PlayerEndOfMatchResponse
     }
 
     public function addNewExperienceProgressions(PlayerData $playerData, Faction $faction, CharacterData $characterData): void {
-
         $playerProgression = ProgressionGroup::makeProgressionFromFaction($faction->getGroupType(), $playerData);
         $playerProgression->objectId = ItemGroupType::PlayerProgression;
+        $playerProgression->formatForPlayerEndOfMatch = true;
         $this->newExperienceProgressions[] = $playerProgression;
 
         $characterProgression = ProgressionGroup::makeProgressionFromCharacter($characterData);

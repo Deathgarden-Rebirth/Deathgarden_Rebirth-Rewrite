@@ -20,6 +20,8 @@ class ProgressionGroup implements JsonSerializable
 
     public int $experienceToReach;
 
+    public bool $formatForPlayerEndOfMatch = false;
+
     public static function makeProgressionFromFaction(Faction|ItemGroupType $faction, PlayerData $playerData): ProgressionGroup {
         if($faction instanceof Faction) {
             $faction = $faction->getGroupType();
@@ -60,21 +62,32 @@ class ProgressionGroup implements JsonSerializable
 
     public function jsonSerialize(): mixed
     {
-        $data = [
-            'objectId' => $this->objectId,
-            'schemaVersion' => 1,
-            'data' => [
-                'experience' => [
-                    'level' => $this->level,
-                    'experienceToReach' => $this->experienceToReach,
-                    'currentExperience' => $this->currentExperience,
-                ],
-                'metadata' => [],
-            ]
-        ];
+        if($this->formatForPlayerEndOfMatch) {
+            $data = [
+                'objectId' => $this->objectId,
+                'schemaVersion' => 1,
+                'level' => $this->level,
+                'experienceToReach' => $this->experienceToReach,
+                'currentExperience' => $this->currentExperience,
+            ];
+        }
+        else {
+            $data = [
+                'objectId' => $this->objectId,
+                'schemaVersion' => 1,
+                'data' => [
+                    'experience' => [
+                        'level' => $this->level,
+                        'experienceToReach' => $this->experienceToReach,
+                        'currentExperience' => $this->currentExperience,
+                    ],
+                    'metadata' => [],
+                ]
+            ];
+        }
 
         if(isset($this->version)) {
-            $data['version'] = $this->version;
+            $data['schemaVersion'] = $this->version;
         }
 
         return $data;

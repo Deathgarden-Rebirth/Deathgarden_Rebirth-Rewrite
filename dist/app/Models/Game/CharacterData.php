@@ -71,7 +71,7 @@ class CharacterData extends Model
         return $challenges->firstWhere('catalog_item_id', '=', $uuid->toString());
     }
 
-    public function addExperience(int $experienceToAdd): CharacterData
+    public function addExperience(int $experienceToAdd, bool $save = true): CharacterData
     {
         $xpToReach = static::getExperienceForLevel($this->level);
         $this->experience += $experienceToAdd;
@@ -83,7 +83,10 @@ class CharacterData extends Model
             $this->experience -= $xpToReach;
             $this->playerData->addFactionExperience($this->character->getFaction());
             $xpToReach = static::getExperienceForLevel($this->level);
-            $this->playerData->save();
+
+            if($save) {
+                $this->playerData->save();
+            }
         }
 
         return $this;

@@ -18,6 +18,7 @@ use App\Http\Responses\Api\Matchmaking\PlayerEndOfMatchResponse;
 use App\Http\Responses\Api\Matchmaking\QueueData;
 use App\Http\Responses\Api\Matchmaking\QueueResponse;
 use App\Http\Responses\Api\Player\CurrencyResponse;
+use App\Http\Responses\Api\Player\ProgressionGroup;
 use App\Http\Responses\Api\Player\Purchase\WalletEntry;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
@@ -241,20 +242,21 @@ class MatchmakingController extends Controller
                     $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier());
                 }
 
-                $characterData->addExperience($experienceSum);
-
                 // Todo: Check if NewExperienceProgression, Metadata and rewards area neccecarry since we dont have much data for that
                 foreach ($experienceTypes as $type => $amount) {
+                    $characterData->addExperience($amount, false);
+
                     $response->events[] = new ExperienceEvent(
                         ExperienceEventType::tryFrom($type),
                         $amount,
+                        ProgressionGroup::makeProgressionFromCharacter($characterData),
                     );
                 }
 
                 $response->addNewExperienceProgressions($playerData, $request->faction, $characterData);
 
                 ++$characterData->readout_version;
-                $characterData->save();
+                $characterData->push();
 
                 $gainedCurrencyA = 0;
                 $gainedCurrencyB = 0;

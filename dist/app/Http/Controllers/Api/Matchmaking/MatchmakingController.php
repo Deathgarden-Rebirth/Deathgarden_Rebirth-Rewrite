@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Matchmaking;
 use App\Classes\Matchmaking\WorldFileStore;
 use App\Console\Commands\ProcessMatchmaking;
 use App\Enums\Game\ExperienceEventType;
+use App\Enums\Game\ItemGroupType;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Enums\Game\Matchmaking\QueueStatus;
 use App\Http\Controllers\Controller;
@@ -279,6 +280,7 @@ class MatchmakingController extends Controller
                 foreach ($experienceTypes as $type => $amount) {
                     $characterData->addExperience($amount, false);
                     $group = ProgressionGroup::makeProgressionFromCharacter($characterData);
+                    $group->objectId = ItemGroupType::PlayerProgression;
                     $group->formatForPlayerEndOfMatch = true;
                     $response->events[] = new ExperienceEvent(
                         ExperienceEventType::tryFrom($type),
@@ -334,7 +336,7 @@ class MatchmakingController extends Controller
                 $playerData->currency_b += $gainedCurrencyB;
                 $playerData->currency_c += $gainedCurrencyC;
 
-                $response->walletEntry = new CurrencyResponse(
+                $response->wallet = new CurrencyResponse(
                     $playerData->currency_a,
                     $playerData->currency_b,
                     $playerData->currency_c,

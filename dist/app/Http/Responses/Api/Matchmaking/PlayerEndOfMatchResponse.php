@@ -38,6 +38,7 @@ class PlayerEndOfMatchResponse
         $this->initialExperienceProgressions[] = $playerProgression;
 
         $characterProgression = ProgressionGroup::makeProgressionFromCharacter($characterData);
+        $characterProgression->objectId = $faction->getGroupType();
         $characterProgression->formatForPlayerEndOfMatch = true;
         $this->initialExperienceProgressions[] = $characterProgression;
     }
@@ -49,6 +50,7 @@ class PlayerEndOfMatchResponse
         $this->newExperienceProgressions[] = $playerProgression;
 
         $characterProgression = ProgressionGroup::makeProgressionFromCharacter($characterData);
+        $characterProgression->objectId = $faction->getGroupType();
         $characterProgression->formatForPlayerEndOfMatch = true;
         $this->newExperienceProgressions[] = $characterProgression;
     }

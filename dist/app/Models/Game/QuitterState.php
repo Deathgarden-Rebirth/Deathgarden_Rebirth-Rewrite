@@ -109,96 +109,28 @@ class QuitterState extends Model
     }
 
     /**
+     * Honor reward for a match the player finished without quitting.
+     * Every stayed match gives the same reward (config quitter-state.stay-match-reward, 100 Ink Cells by default);
+     * the streak is still counted for the quitter state.
+     *
      * @param int $stayMatchStreak
      * @return Reward[]
      */
     public static function getReward(int $stayMatchStreak): array {
-        if($stayMatchStreak === 5) {
-            return [
-                new Reward(
-                    RewardType::Currency,
-                    150,
-                    'CurrencyA',
-                ),
-            ];
-        }
-        else if($stayMatchStreak === 10) {
-            return [
-                new Reward(
-                    RewardType::Currency,
-                    300,
-                    'CurrencyA',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    100,
-                    'CurrencyB',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    50,
-                    'CurrencyC',
-                ),
-            ];
-        }
-        else if($stayMatchStreak === 15) {
-            return [
-                new Reward(
-                    RewardType::Currency,
-                    450,
-                    'CurrencyA',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    150,
-                    'CurrencyB',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    100,
-                    'CurrencyC',
-                ),
-            ];
-        }
-        else if($stayMatchStreak === 20) {
-            return [
-                new Reward(
-                    RewardType::Currency,
-                    600,
-                    'CurrencyA',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    200,
-                    'CurrencyB',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    150,
-                    'CurrencyC',
-                ),
-            ];
-        }
-        else if($stayMatchStreak >= 25 && $stayMatchStreak % 5 === 0) {
-            return [
-                new Reward(
-                    RewardType::Currency,
-                    750,
-                    'CurrencyA',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    250,
-                    'CurrencyB',
-                ),
-                new Reward(
-                    RewardType::Currency,
-                    200,
-                    'CurrencyC',
-                ),
-            ];
-        }
+        if ($stayMatchStreak < 1)
+            return [];
 
-        return [];
+        $amount = (int)config('quitter-state.stay-match-reward.amount', 100);
+
+        if ($amount <= 0)
+            return [];
+
+        return [
+            new Reward(
+                RewardType::Currency,
+                $amount,
+                config('quitter-state.stay-match-reward.currency', 'CurrencyC'),
+            ),
+        ];
     }
 }

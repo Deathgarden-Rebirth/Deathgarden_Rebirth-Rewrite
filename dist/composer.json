@@ -10,7 +10,6 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "consoletvs/profanity": "^3.5",
         "laravel/framework": "^13.17",
         "laravel/octane": "^2.20",
         "laravel/socialite": "^5.31",

@@ -1,0 +1,39 @@
+# French slurs (blocked). Accents are folded (é -> e).
+
+# Racial, ethnic and religious
+nègre*
+négresse*
+bougnoul*
+bicot*
+youpin*
+youtre*
+bamboula*
+chinetoque*
+niakoué*
+sale juif
+sale juive
+sale arabe
+sale noir
+sale noire
+
+# Homophobic and transphobic
+pd
+sale pd
+sale pédé
+gros pédé
+espèce de pédé
+tarlouze*
+sale tapette
+fiotte*
+gouine*
+travelo*
+
+# Ableist
+triso
+trisos
+gogol
+gogols
+mongolien*
+attardé
+attardés
+attardée

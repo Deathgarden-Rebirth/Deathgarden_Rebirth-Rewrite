@@ -60,11 +60,11 @@
                 <span class="font-bold">How to Play</span>
         </x-web.sidebar.button>
 
-        <x-web.sidebar.button href="{{ route('known-issues') }}" routeName="known-issues">
+        <x-web.sidebar.button href="https://wiki.playdeathgarden.live/known-issues">
             <span class="font-bold">Known Issues</span>
         </x-web.sidebar.button>
 
-        <x-web.sidebar.button routeName="eula">
+        <x-web.sidebar.button href="https://wiki.playdeathgarden.live/eula">
             <span class="font-bold">EULA</span>
         </x-web.sidebar.button>
 

@@ -1,168 +1,203 @@
 @php
-    use App\Models\Admin\Archive\ArchivedGame;
-    /** @var \App\Models\Admin\BadChatMessage $message */
+    use App\Http\Controllers\Web\Admin\Tools\ChatMessageController;
+    use App\Models\Admin\BadChatMessage;
 
-    $match = ArchivedGame::find($message->match_id);
+    /** @var BadChatMessage $message */
+    /** @var int $offenses */
+    /** @var ?\App\Models\Admin\Archive\ArchivedGame $match */
+
+    $id = $message->id;
+    $user = $message->user;
+    $host = $message->hostUser;
+    $isName = $message->type === BadChatMessage::TYPE_USERNAME;
+
+    $allowOptions = $disableOptions = [];
+    foreach ($message->matches ?? [] as $hit) {
+        $language = $hit['language'] ?? 'en';
+        $word = mb_strtolower(trim($hit['text'] ?? ''), 'UTF-8');
+        if ($word !== '') {
+            $allowOptions[$language.'|'.$word] = [$word, $language];
+        }
+        $disableOptions[$language.'|'.$hit['term']] = [$hit['term'], $language];
+    }
 @endphp
 
-<form action="{{ route('chat-filter.handle', ['message' => $message->id]) }}" method="post" id="{{ $message->id }}form">
-    @csrf
-    <tr>
-        <td class="px-8">
-            {{ $message->created_at }}
-        </td>
-        <td class="px-8">
-            <a href="{{ route('user.details', ['user' => $message->hostUser->id]) }}" target="_blank">
-                <div class="col-start-1 flex gap-2 justify-center items-center">
-                    <img src="{{ $message->hostUser->avatar_small }}"
-                         alt="Profile Picture of {{ $message->hostUser->last_known_username }}">
-                    <span>
-                {{ $message->hostUser->last_known_username ?? $message->hostUser->id }}
-            </span>
-                </div>
-            </a>
-        </td>
-        <td class="px-8">
-            <a href="{{ route('user.details', ['user' => $message->user->id]) }}" target="_blank">
-                <div class="col-start-1 flex gap-2 justify-center items-center">
-                    <img src="{{ $message->user->avatar_small }}"
-                         alt="Profile Picture of {{ $message->user->last_known_username }}">
-                    <span>
-                {{ $message->user->last_known_username ?? $message->user->id }}
-            </span>
-                </div>
-            </a>
-        </td>
-        <td>
-            <div class="bg-slate-700 border border-slate-500 p-2 rounded-md">
-                {{ $message->message }}
-            </div>
-        </td>
-        <td>
+<div @class([
+    'bg-slate-300 dark:bg-slate-800 border rounded-xl p-4 flex flex-col gap-3',
+    'dark:border-slate-500' => $message->handled,
+    'border-l-4 border-l-red-600 dark:border-slate-500 dark:border-l-red-600' => !$message->handled && $message->category === 'slur',
+    'border-l-4 border-l-orange-500 dark:border-slate-500 dark:border-l-orange-500' => !$message->handled && $message->category !== 'slur',
+])>
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="rounded-md px-2 py-0.5 bg-slate-500 text-white">{{ $isName ? 'Player name' : 'Chat' }}</span>
+        @forelse($message->matchedCategories() as $matchedCategory)
+            <span class="rounded-md px-2 py-0.5 {{ BadChatMessage::badgeClass($matchedCategory) }}">{{ $matchedCategory->label() }}</span>
+        @empty
+            <span class="rounded-md px-2 py-0.5 bg-slate-600 text-white" title="Flagged before the filter stored what matched">Old filter</span>
+        @endforelse
+        <span class="text-slate-500 dark:text-slate-400" title="{{ $message->created_at?->toDateTimeString() }} (UTC{{ $message->created_at?->format('P') }})">
+            {{ $message->created_at?->diffForHumans() }}
+        </span>
+        <span class="text-slate-500">#{{ $id }}</span>
+
+        <span class="ml-auto">
             @if($message->handled)
-                <div class="flex justify-center items-center">
-                    <x-icons.checkmark class="size-6 bg-green-500 rounded-md"/>
-                </div>
+                <span class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 bg-green-700 text-white">
+                    <x-icons.checkmark class="size-4"/>
+                    {{ $message->consequenceLabel() ?? 'Handled' }}
+                </span>
+                <span class="text-slate-400">by {{ $message->handledBy?->last_known_username ?? 'unknown' }}</span>
             @else
-                <div class="flex justify-center items-center">
-                    <div class="bg-red-500 rounded-md">
-                        <x-icons.plus class="size-6 rotate-45"/>
-                    </div>
-                </div>
+                <span class="rounded-md px-2 py-0.5 bg-yellow-300 text-black">Unhandled</span>
             @endif
-        </td>
-        @if($message->handled)
-            <td>
-                <div class="flex flex-col gap-4 items-center justify-center">
-                <div class="bg-slate-700 border border-slate-500 p-2 rounded-md whitespace-pre">{{ $message->consequences ?? '---' }}</div>
-                @if($match !== null)
-                    <x-inputs.button
-                            class="text-nowrap"
-                            type="button"
-                            href="#{{ $message->match_id }}-chat"
-                            rel="modal:open"
-                    >
-                        @if($match === null)
-                            not found :(
-                        @else
-                            match chat
-                        @endif
-                    </x-inputs.button>
-                    <div id="{{ $match->id }}-chat" class="modal max-w-full!">
-                        <div class="flex flex-col items-center gap-5 ">
-                            <x-admin.match-info :game="$match"/>
-                        </div>
-                    </div>
-                @endif
-                </div>
-            </td>
-            <td>
-                @if($message->handledBy === null)
-                    Handler Unknown
-                @else
-                    <div class="col-start-1 flex gap-2 justify-center items-center">
-                        <img src="{{ $message->handledBy?->avatar_small }}"
-                             alt="Profile Picture of {{ $message->handledBy?->last_known_username }}">
-                        <span>
-                        {{ $message->handledBy?->last_known_username ?? $message->handledBy?->id }}
-                    </span>
-                    </div>
-                @endif
-            </td>
+        </span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+        @if($user !== null)
+            <a href="{{ route('user.details', ['user' => $user->id]) }}" target="_blank" class="flex items-center gap-2 hover:underline">
+                <img src="{{ $user->avatar_small }}" alt="" class="size-8 rounded-md">
+                <span class="font-semibold">{{ $user->last_known_username ?? $user->id }}</span>
+            </a>
+        @else
+            <span class="text-slate-400">Unknown player {{ $message->user_id }}</span>
         @endif
-        @if(!$message->handled)
-            <td>
-                <div class="flex items-center justify-center gap-2">
-                    <x-inputs.button
-                            type="button"
-                            class="save"
-                            href="#{{ $message->id }}handle-modal"
-                            rel="modal:open"
-                    >
-                        <span class="size-6">
-                            Handle
-                        </span>
-                    </x-inputs.button>
-                    <a href="{{ route('user.bans', ['user' => $message->user->id]) }}" target="_blank">
-                        <x-inputs.button type="button" class="px-2 py-1 text-sm! delete" title="Bans">
-                            <x-icons.hammer class="size-6"/>
-                        </x-inputs.button>
-                    </a>
-                    <a href="{{ route('user.inbox', ['user' => $message->user->id]) }}" target="_blank">
-                        <x-inputs.button type="button" class="px-2 py-1 text-sm!" title="Inbox">
-                            <x-icons.mail class="size-6"/>
-                        </x-inputs.button>
-                    </a>
-                    @if($match !== null)
-                        <x-inputs.button
-                                class="text-nowrap"
-                                type="button"
-                                href="#{{ $message->match_id }}-chat"
-                                rel="modal:open"
-                        >
-                            @if($match === null)
-                                not found :(
-                            @else
-                                match chat
-                            @endif
-                        </x-inputs.button>
-                        <div id="{{ $match->id }}-chat" class="modal max-w-full!">
-                            <div class="flex flex-col items-center gap-5 ">
-                                <x-admin.match-info :game="$match"/>
-                            </div>
-                        </div>
+
+        <a href="{{ route(ChatMessageController::class, ['tab' => 'all', 'search' => $message->user_id]) }}"
+            @class([
+                'text-sm rounded-md px-2 py-0.5 hover:underline',
+                'bg-red-800 text-white' => $offenses >= 3,
+                'bg-slate-600 text-white' => $offenses < 3,
+            ])
+           title="Flagged messages and names of this player, false positives not counted">
+            {{ $offenses }} {{ $offenses === 1 ? 'offense' : 'offenses' }}
+        </a>
+
+        @if($host !== null && $host->id !== $message->user_id)
+            <span class="text-sm text-slate-500 dark:text-slate-400">
+                {{ $isName ? 'checked by' : 'lobby host' }}
+                <a href="{{ route('user.details', ['user' => $host->id]) }}" target="_blank" class="underline">{{ $host->last_known_username ?? $host->id }}</a>
+            </span>
+        @endif
+
+        @if($mute !== null)
+            <form method="post" action="{{ route('chat-filter.unmute', ['chatMute' => $mute->id]) }}" class="flex items-center gap-2 text-sm"
+                  onsubmit="return confirm('Lift this chat mute now?')">
+                @csrf
+                <span class="rounded-md px-2 py-0.5 bg-purple-700 text-white" title="{{ $mute->muted_until->toDateTimeString() }}">
+                    Chat muted until {{ \App\Services\Moderation\ModerationInbox::formatTime($mute->muted_until) }}
+                </span>
+                <button type="submit" class="underline text-slate-400 hover:text-white">Unmute</button>
+            </form>
+        @endif
+    </div>
+
+    <div class="bg-slate-200 dark:bg-slate-700 border border-slate-500 rounded-md px-3 py-2 whitespace-pre-wrap break-words text-lg">{{ $message->highlightedMessage() }}</div>
+
+    @if(!empty($message->matches))
+        <div class="flex flex-wrap gap-2 text-xs">
+            <span class="text-slate-500 dark:text-slate-400">Matched:</span>
+            @foreach(collect($message->matches)->unique(fn ($hit) => $hit['language'].'|'.$hit['term']) as $hit)
+                <span class="rounded-md border border-slate-500 px-2 py-0.5 font-mono">{{ $hit['term'] }} <span class="text-slate-400">{{ $hit['language'] }}</span></span>
+            @endforeach
+        </div>
+    @endif
+
+    @if($message->handled && $message->consequences)
+        <div class="text-sm">
+            <span class="text-slate-500 dark:text-slate-400">Consequences:</span>
+            <span class="whitespace-pre-wrap">{{ $message->consequences }}</span>
+        </div>
+    @endif
+
+    @if($actions !== [])
+        <div class="flex flex-col gap-1 text-sm border-l-2 border-slate-500 pl-3">
+            @foreach($actions as $action)
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-slate-400" title="{{ $action->created_at?->toDateTimeString() }}">{{ $action->created_at?->format('Y-m-d H:i') }}</span>
+                    <span class="font-semibold">{{ $action->label() }}</span>
+                    @if(!empty($action->details['until']))
+                        <span>until {{ \App\Services\Moderation\ModerationInbox::formatTime(\Illuminate\Support\Carbon::parse($action->details['until'])) }}</span>
                     @endif
+                    @if(!empty($action->details['ban_id']))
+                        <a href="{{ route('user.bans', ['user' => $action->user_id]) }}" target="_blank" class="underline">ban #{{ $action->details['ban_id'] }}</a>
+                    @endif
+                    @if(!empty($action->details['inbox_message_id']))
+                        <a href="{{ route('user.inbox', ['user' => $action->user_id]) }}" target="_blank" class="underline">inbox message sent</a>
+                    @endif
+                    <span class="text-slate-400">by {{ $action->admin?->last_known_username ?? 'unknown' }}</span>
                 </div>
+            @endforeach
+        </div>
+    @endif
 
-                <div id="{{ $message->id }}handle-modal" class="modal">
-                    <div class="flex flex-col items-center gap-5">
-                        <label for="{{ $message->id }}consequences">
-                            Consequences
-                        </label>
-                        <x-inputs.text-area
-                                form="{{ $message->id }}form"
-                                id="{{ $message->id }}consequences"
-                                class="w-full!"
-                                name="consequences"
-                        />
-
-                        <div class="flex gap-5">
-                            <x-inputs.button type="button" href="#close" rel="modal:close">
-                                Cancel
-                            </x-inputs.button>
-                            <x-inputs.button
-                                    form="{{ $message->id }}form"
-                                    class="create"
-                                    formnovalidate
-                            >
-                                Mark as Handled
-                            </x-inputs.button>
-                        </div>
-                    </div>
-                </div>
-            </td>
+    <div class="flex flex-wrap items-center gap-2">
+        @if(!$message->handled)
+            <x-inputs.button type="button" class="save" href="#handle-{{ $id }}" rel="modal:open">
+                Handle
+            </x-inputs.button>
+        @else
+            <form method="post" action="{{ route('chat-filter.reopen', ['message' => $id]) }}">
+                @csrf
+                <x-inputs.button class="text-sm!">Reopen</x-inputs.button>
+            </form>
         @endif
-    </tr>
-</form>
 
+        @if($user !== null)
+            <a href="{{ route('user.bans', ['user' => $user->id]) }}" target="_blank">
+                <x-inputs.button type="button" class="delete px-2 py-1" title="Bans">
+                    <x-icons.hammer class="size-6"/>
+                </x-inputs.button>
+            </a>
+            <a href="{{ route('user.inbox', ['user' => $user->id]) }}" target="_blank">
+                <x-inputs.button type="button" class="px-2 py-1" title="Inbox">
+                    <x-icons.mail class="size-6"/>
+                </x-inputs.button>
+            </a>
+        @endif
 
+        @if($chat !== [])
+            <x-inputs.button type="button" href="#chat-{{ $id }}" rel="modal:open">
+                Full chat ({{ count($chat) }})
+            </x-inputs.button>
+        @elseif($message->match_id !== null)
+            <span class="text-sm text-slate-400" title="Chat is stored since the filter rework (13.12.2026) or archived at the end of a match">No chat stored</span>
+        @endif
+
+        @if($match !== null)
+            <x-inputs.button type="button" href="#match-{{ $id }}" rel="modal:open">
+                Match info
+            </x-inputs.button>
+        @endif
+    </div>
+
+    @if($chat !== [])
+        <div id="chat-{{ $id }}" class="modal max-w-full!">
+            <div class="flex flex-col gap-3">
+                <span class="text-xl font-semibold">Chat of match {{ $message->match_id }}</span>
+                <span class="text-sm text-slate-400">The flagged message is outlined in red.</span>
+                <x-admin.full-chat :lines="$chat" :flagged-user-id="$message->user_id" :flagged-message="$message->message"/>
+            </div>
+        </div>
+    @endif
+
+    @if($match !== null)
+        <div id="match-{{ $id }}" class="modal max-w-full!">
+            <div class="flex flex-col items-center gap-5">
+                <x-admin.match-info :game="$match"/>
+            </div>
+        </div>
+    @endif
+
+    @if(!$message->handled)
+        <x-admin.tools.handle-form
+            :modal-id="'handle-'.$id"
+            :action="route('chat-filter.handle', ['message' => $id])"
+            :title="'Handle #'.$id"
+            :warning-text="'Sends an official warning to the player\'s inbox, quoting the '.($isName ? 'player name' : 'message').' with the offensive words masked.'"
+            :ban-reason="\App\Services\Moderation\ChatConsequences::defaultBanReason($message)"
+            :allow-options="$allowOptions"
+            :disable-options="$disableOptions"
+        />
+    @endif
+</div>

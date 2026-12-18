@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Player;
 
+use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Enums\Game\RewardType;
 use App\Helper\Uuid\UuidHelper;
 use App\Http\Controllers\Controller;
@@ -21,7 +22,9 @@ use App\Models\User\User;
 use Auth;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Response;
@@ -40,8 +43,7 @@ class ChallengeController extends Controller
     public function getChallenges(GetChallengesRequest $request)
     {
         $user = $request->user;
-        $timedChallenges = TimedChallenge::where('start_time', '<', Carbon::now())
-            ->where('end_time', '>', Carbon::now())
+        $timedChallenges = TimedChallenge::currentChallenges()
             ->where('type', $request->type)
             ->get();
 
@@ -79,10 +81,22 @@ class ChallengeController extends Controller
 
         $challengeIdsToCheck = UuidHelper::convertFromHexToUuidCollecton($request->challengeIds, true);
 
+        // Picked challenges are created by the character metadata update the game sends at the same moment.
+        // Wait for a running update, and when challenges are still missing, give a just-started one a moment.
+        // A challenge missing from this answer is not tracked by the game for the whole match.
+        static::waitForCharacterMetadataUpdate($user->id);
+
         /** @var Challenge[]|Collection $challengesToCheck */
         $challengesToCheck = Challenge::findMany($challengeIdsToCheck);
         /** @var PickedChallenge[]|Collection $pickedChallengesToCheck */
         $pickedChallengesToCheck = PickedChallenge::findMany($challengeIdsToCheck);
+
+        if ($challengesToCheck->count() + $pickedChallengesToCheck->count() < $challengeIdsToCheck->unique()->count()) {
+            usleep(500_000);
+            static::waitForCharacterMetadataUpdate($user->id);
+            $challengesToCheck = Challenge::findMany($challengeIdsToCheck);
+            $pickedChallengesToCheck = PickedChallenge::findMany($challengeIdsToCheck);
+        }
         /** @var TimedChallenge[]|Collection $timedChallengesToCheck */
         $timedChallengesToCheck = TimedChallenge::findMany($timedChallengeIds);
 
@@ -105,7 +119,7 @@ class ChallengeController extends Controller
 
             $entry = new ChallengeProgressionEntry(
                 GetChallengesEntry::ID_PREFIX . $challenge->id,
-                $challenge->progress >= $challenge->completion_value,
+                $progress >= $challenge->completion_value,
                 $progress,
             );
 
@@ -127,6 +141,15 @@ class ChallengeController extends Controller
         return json_encode($response);
     }
 
+    private static function waitForCharacterMetadataUpdate(string $userId): void
+    {
+        try {
+            Cache::lock(MetadataController::characterMetadataLockKey($userId), 15)->block(5, fn () => null);
+        } catch (LockTimeoutException) {
+            // An update still running after 5 s: answer with what exists
+        }
+    }
+
     public function executeChallengeProgressionBatch(ExecuteChallengeProgressionBatchRequest $request)
     {
         $user = Auth::user();
@@ -135,7 +158,7 @@ class ChallengeController extends Controller
 
         // Only allow the saving of challenge progress if the request comes from the same user as from the
         // game the request is coming from.
-        if($user != $foundGame->creator)
+        if($user != $foundGame->creator || $foundGame->status !== MatchStatus::Closed)
             throw new AuthorizationException('Not allowed to save progress');
 
         $progressUser = User::find($request->userId);

@@ -1,0 +1,36 @@
+# Chinese insults, harassment and self-harm incitement (blocked).
+# Chinese entries match anywhere in the text. Traditional spellings are listed where they differ.
+
+# Insults
+傻逼
+傻b
+煞笔
+傻屌
+操你妈
+操你媽
+草泥马
+草泥馬
+你妈逼
+你媽逼
+你妈死了
+你媽死了
+尼玛死了
+死全家
+狗娘养的
+狗娘養的
+杂种
+雜種
+婊子
+贱人
+賤人
+脑残
+腦殘
+智障
+弱智
+
+# Self-harm incitement
+你去死
+去死吧
+快去死
+自杀吧
+自殺吧

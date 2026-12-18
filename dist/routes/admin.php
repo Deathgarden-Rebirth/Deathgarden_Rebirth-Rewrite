@@ -3,13 +3,16 @@
 use App\Http\Controllers\Api\Catalog\CatalogController;
 use App\Http\Controllers\Web\Admin\DashboardController;
 use App\Http\Controllers\Web\Admin\Tools\ChatMessageController;
+use App\Http\Controllers\Web\Admin\Tools\CrashReportsController;
 use App\Http\Controllers\Web\Admin\Tools\FileManagerController;
 use App\Http\Controllers\Web\Admin\Tools\GameNewsController;
 use App\Http\Controllers\Web\Admin\Tools\InboxMailerController;
 use App\Http\Controllers\Web\Admin\Tools\LauncherController;
 use App\Http\Controllers\Web\Admin\Tools\LogViewerController;
+use App\Http\Controllers\Web\Admin\Tools\MatchAnalyticsController;
 use App\Http\Controllers\Web\Admin\Tools\MatchConfigurationController;
 use App\Http\Controllers\Web\Admin\Tools\PlayerReportsController;
+use App\Http\Controllers\Web\Admin\Tools\ProfanityTermsController;
 use App\Http\Controllers\Web\Admin\Tools\UsersController;
 use App\Http\Controllers\Web\Admin\Tools\VersioningController;
 use App\Models\Admin\LauncherRelease;
@@ -26,11 +29,13 @@ Route::resource('file-manager', FileManagerController::class)->except(['edit', '
 
 Route::get('gamenews', [GameNewsController::class, 'index'])->name(GameNewsController::class);
 Route::post('gamenews/create', [GameNewsController::class, 'create'])->name('gamenews.create');
+Route::post('gamenews/{news}/duplicate', [GameNewsController::class, 'duplicate'])->name('gamenews.duplicate');
 Route::post('gamenews/{news}', [GameNewsController::class, 'submit'])->name('gamenews.post');
 
 Route::get('users', [UsersController::class, 'index'])->name(UsersController::class);
 Route::post('user/{user}/edit', [UsersController::class, 'edit'])->name('user.edit');
 Route::post('user/{user}/reset', [UsersController::class, 'reset'])->name('user.reset');
+Route::post('user/{user}/role', [UsersController::class, 'setRole'])->name('user.role');
 Route::get('user/{user}/bans', [UsersController::class, 'bans'])->name('user.bans');
 Route::post('user/{user}/ban/{ban}', [UsersController::class, 'banPost'])->name('user.ban.post');
 Route::get('user/{user}/ban/create', [UsersController::class, 'createBan'])->name('user.ban.create');
@@ -46,9 +51,23 @@ Route::post('mailer', [InboxMailerController::class, 'send'])->name('mailer.send
 
 Route::get('chat-filter', [ChatMessageController::class, 'index'])->name(ChatMessageController::class);
 Route::post('chat-filter/handle-message/{message}', [ChatMessageController::class, 'handleMessage'])->name('chat-filter.handle');
+Route::post('chat-filter/reopen-message/{message}', [ChatMessageController::class, 'reopenMessage'])->name('chat-filter.reopen');
+Route::post('chat-filter/unmute/{chatMute}', [ChatMessageController::class, 'unmute'])->name('chat-filter.unmute');
+Route::post('chat-filter/case/{case}/handle', [ChatMessageController::class, 'handleCase'])->name('chat-filter.case.handle');
+Route::post('chat-filter/case/{case}/reopen', [ChatMessageController::class, 'reopenCase'])->name('chat-filter.case.reopen');
+
+Route::get('profanity-terms', [ProfanityTermsController::class, 'index'])->name(ProfanityTermsController::class);
+Route::post('profanity-terms', [ProfanityTermsController::class, 'store'])->name('profanity-terms.store');
+Route::post('profanity-terms/import', [ProfanityTermsController::class, 'import'])->name('profanity-terms.import');
+Route::post('profanity-terms/{profanityTerm}', [ProfanityTermsController::class, 'update'])->name('profanity-terms.update');
+Route::post('profanity-terms/{profanityTerm}/toggle', [ProfanityTermsController::class, 'toggle'])->name('profanity-terms.toggle');
+Route::post('profanity-terms/{profanityTerm}/delete', [ProfanityTermsController::class, 'destroy'])->name('profanity-terms.delete');
 
 Route::get('reports', [PlayerReportsController::class, 'index'])->name(PlayerReportsController::class);
 Route::post('reports/handle-report/{report}', [PlayerReportsController::class, 'handleReport'])->name('reports.handle');
+Route::post('reports/reopen-report/{report}', [PlayerReportsController::class, 'reopenReport'])->name('reports.reopen');
+
+Route::get('crash-reports', [CrashReportsController::class, 'index'])->name(CrashReportsController::class);
 
 Route::bind('launcherRelease', fn (string $version) => LauncherRelease::findOrFail($version));
 
@@ -62,9 +81,11 @@ Route::get('versioning', [VersioningController::class, 'index'])->name(Versionin
 Route::post('versioning', [VersioningController::class, 'save'])->name('versioning.save');
 
 Route::get('match-configuration', [MatchConfigurationController::class, 'index'])->name(MatchConfigurationController::class);
-Route::post('match-configuration/experience', [MatchConfigurationController::class, 'saveExperience'])->name('match-configuration.save.experience');
-Route::post('match-configuration/currency', [MatchConfigurationController::class, 'saveCurrency'])->name('match-configuration.save.currency');
+Route::post('match-configuration/event', [MatchConfigurationController::class, 'saveEvent'])->name('match-configuration.save.event');
+Route::post('match-configuration/event/end', [MatchConfigurationController::class, 'endEvent'])->name('match-configuration.end.event');
 Route::post('match-configuration/matchmaking', [MatchConfigurationController::class, 'saveMatchmaking'])->name('match-configuration.save.matchmaking');
+
+Route::get('match-analytics', [MatchAnalyticsController::class, 'index'])->name(MatchAnalyticsController::class);
 
 Route::fallback(function () {
     return redirect(route('admin.dashboard'));

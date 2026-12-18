@@ -1,0 +1,19 @@
+# Chinese slurs (blocked). Chinese entries match anywhere in the text (no word boundaries).
+# Traditional spellings are listed where they differ.
+
+# Racial and ethnic
+黑鬼
+支那
+支那人
+小日本
+日本鬼子
+小鬼子
+高丽棒子
+高麗棒子
+尼哥
+
+# Homophobic and transphobic
+死基佬
+死同性恋
+死同性戀
+人妖

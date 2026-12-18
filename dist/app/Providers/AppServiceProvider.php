@@ -4,9 +4,12 @@ namespace App\Providers;
 
 use App\Enums\Auth\Permissions;
 use App\Models\User\User;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\DevCommands;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
@@ -30,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
         // Production schema was created with 125 char strings (originally for spatie/laravel-permission
         // index limits). Keep fresh databases identical until the columns are widened by a migration.
         Schema::defaultStringLength(125);
+
+        // Crash reports get their own counter: a plain throttle:N,M shares one counter per IP with every other
+        // throttled route, so the game's Discord relay polling used it up and crash reports got HTTP 429.
+        RateLimiter::for('crash-report', fn (Request $request) => Limit::perMinute(10)->by('crash-report|'.$request->ip()));
 
         // Registers the "steam" Socialite driver (previously in EventServiceProvider)
         Event::listen(SocialiteWasCalled::class, [SteamExtendSocialite::class, 'handle']);

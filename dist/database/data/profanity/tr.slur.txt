@@ -1,0 +1,5 @@
+# Turkish slurs (blocked). Accents are folded (ş -> s, ı -> i).
+
+ibne*
+pis yahudi
+pis ermeni

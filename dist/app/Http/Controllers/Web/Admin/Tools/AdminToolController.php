@@ -29,14 +29,16 @@ abstract class AdminToolController extends Controller
         return [
             GameNewsController::class,
             FileManagerController::class,
-            VersioningController::class,
             LauncherController::class,
             LogViewerController::class,
             MatchConfigurationController::class,
+            MatchAnalyticsController::class,
             UsersController::class,
             ChatMessageController::class,
+            ProfanityTermsController::class,
             InboxMailerController::class,
             PlayerReportsController::class,
+            CrashReportsController::class,
         ];
     }
 

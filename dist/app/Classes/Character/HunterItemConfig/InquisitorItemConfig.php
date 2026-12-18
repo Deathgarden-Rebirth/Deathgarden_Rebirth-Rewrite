@@ -25,7 +25,10 @@ class InquisitorItemConfig extends CharacterItemConfig
         '24D5F6164191358D93B8E5BDFFE763F1',
         '3B3BC3704395FAF545A97CBF8F601901',
         '611F4DCB4A5C38EC4E423DB512CD9DC6',
+        HunterEmblems::DEFAULT_EMBLEM,
     ];
+
+    protected static array $defaultCustomizations = HunterEmblems::OWNED;
 
     protected static array $defaultEquippedBonuses = [
         '1098BEE241B1515B44013A87EDB16BDC',
@@ -36,7 +39,7 @@ class InquisitorItemConfig extends CharacterItemConfig
     protected static array $defaultEquippedPowers = [
         '7902D836470BBB49DE9B9D97F17C9DB5',
         '08DC38B6470A7A5B0BA025B96279DAA8',
-        '0703E3634B0E4409623E2D8C06B14C79',
+        '5159591743CBF0B57EC6FEB3341960D6',
     ];
 
     protected static array $additionalPerks = [

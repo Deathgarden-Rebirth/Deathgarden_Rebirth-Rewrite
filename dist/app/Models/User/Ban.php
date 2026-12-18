@@ -2,6 +2,7 @@
 
 namespace App\Models\User;
 
+use App\Http\Middleware\RejectBannedPlayers;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,5 +23,12 @@ class Ban extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    protected static function booted(): void
+    {
+        // A new, changed or removed ban takes effect for running games right away
+        static::saved(fn (Ban $ban) => RejectBannedPlayers::forget($ban->user_id));
+        static::deleted(fn (Ban $ban) => RejectBannedPlayers::forget($ban->user_id));
     }
 }

@@ -25,7 +25,10 @@ class VeteranItemConfig extends CharacterItemConfig
         '9109796A49930831B017B3994A9F22EA',
         'F01A992E429392A4F839FD93C25B34DB',
         'C814E8904A7C9D9A2F2594A3153E77A0',
+        HunterEmblems::DEFAULT_EMBLEM,
     ];
+
+    protected static array $defaultCustomizations = HunterEmblems::OWNED;
 
     protected static array $defaultEquippedBonuses = [
         '791F12E047DA9E26E246E3859C3F587E',
@@ -36,7 +39,7 @@ class VeteranItemConfig extends CharacterItemConfig
     protected static array $defaultEquippedPowers = [
         '7A541DCB4F04DAB2E10FAB84395BB967',
         '08DC38B6470A7A5B0BA025B96279DAA8',
-        '0703E3634B0E4409623E2D8C06B14C79',
+        '5159591743CBF0B57EC6FEB3341960D6',
     ];
 
     protected static array $additionalPerks = [

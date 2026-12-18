@@ -25,7 +25,10 @@ class StalkerItemConfig extends CharacterItemConfig
         '3BB3C4774D87712BF8F6388F14E48FB2',
         '667EF1B74448A67A2E1B5EB74B2DBA66',
         'B95774E641C37130DAE2F0A6C5E82C38',
+        HunterEmblems::DEFAULT_EMBLEM,
     ];
+
+    protected static array $defaultCustomizations = HunterEmblems::OWNED;
 
     protected static array $defaultEquippedBonuses = [
         '8A5BF2274640C2F23EF3C996A6F6404D',
@@ -36,7 +39,7 @@ class StalkerItemConfig extends CharacterItemConfig
     protected static array $defaultEquippedPowers = [
         '10A8C667458016646E2EFA9452E3141A',
         '08DC38B6470A7A5B0BA025B96279DAA8',
-        '0703E3634B0E4409623E2D8C06B14C79',
+        '5159591743CBF0B57EC6FEB3341960D6',
     ];
 
     protected static array $additionalPerks = [

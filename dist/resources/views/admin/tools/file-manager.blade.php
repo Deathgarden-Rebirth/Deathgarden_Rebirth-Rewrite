@@ -1,13 +1,16 @@
 @php
     use App\Enums\Launcher\FileAction;
     use App\Enums\Launcher\Patchline;
+    use App\Models\Admin\Versioning\CurrentCatalogVersion;
+    use App\Models\Admin\Versioning\CurrentContentVersion;
+    use App\Models\Admin\Versioning\CurrentGameVersion;
     use Illuminate\Support\Number;
 
     /** @var \Illuminate\Database\Eloquent\Collection<\App\Models\GameFile> $files */
     /** @var Patchline $patchline */
 
     $patchlineLabel = ucfirst(strtolower($patchline->name));
-    $pageUrl = fn (Patchline $line, bool $additional) => url()->current().'?'.http_build_query(['patchline' => $line->value, 'additional_files' => (int) $additional]);
+    $pageUrl = fn (Patchline $line, bool $additional) => url()->current().'?'.http_build_query(['patchline' => $line->value, 'additional_files' => (int) $additional]).'#files';
     $installedCount = $files->where('action', FileAction::ADD)->count();
     $columnCount = $showAdditionalFiles ? 6 : 5;
 
@@ -24,10 +27,60 @@
     <div class="container mx-auto px-2 pb-16">
         <header class="flex flex-wrap items-end justify-between gap-6 pt-8 pb-6">
             <div>
-                <h1 class="text-3xl font-semibold">Pak manager</h1>
-                <p class="mt-1 text-slate-400">Manage game files with the launcher.</p>
+                <h1 class="text-3xl font-semibold">Game updates</h1>
+                <p class="mt-1 text-slate-400">Versions the backend accepts, and the game files and mods the launcher installs.</p>
+            </div>
+        </header>
+
+        @php
+            $versionFields = [
+                ['gameVersion', 'Game version', CurrentGameVersion::get()?->gameVersion, 'Matchmaking only pairs players whose game sends this version.'],
+                ['contentVersion', 'Content version', CurrentContentVersion::get()?->contentVersion, 'The game asks for its content version; only this one gets the catalog version back.'],
+                ['catalogVersion', 'Catalog version', CurrentCatalogVersion::get()?->catalogVersion, 'The catalog is only served under this version. Raise it after changing catalog.json.'],
+            ];
+        @endphp
+
+        <section id="versions" class="mb-8 scroll-mt-4 rounded-xl border border-slate-500 bg-slate-800 p-4 md:p-6"
+                 x-data="{ editing: {{ $errors->hasAny(['gameVersion', 'contentVersion', 'catalogVersion']) ? 'true' : 'false' }} }">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="headline">Versions</h2>
+                    <p class="mt-3 text-sm text-slate-400">
+                        Change these together with a pak update: a game on another version can't matchmake or load the store.
+                    </p>
+                </div>
+                <x-admin.ui.button type="button" x-show="!editing" @click="editing = true">Edit versions</x-admin.ui.button>
             </div>
 
+            <dl class="mt-4 grid gap-3 md:grid-cols-3" x-show="!editing">
+                @foreach ($versionFields as [$name, $label, $value, $hint])
+                    <x-admin.ui.stat :label="$label" :hint="$hint">
+                        <span class="font-mono text-lg break-all">{{ $value ?? 'not set' }}</span>
+                    </x-admin.ui.stat>
+                @endforeach
+            </dl>
+
+            <form action="{{ route('versioning.save') }}" method="post" class="mt-4" x-show="editing" x-cloak>
+                @csrf
+                <div class="grid gap-3 md:grid-cols-3">
+                    @foreach ($versionFields as [$name, $label, $value, $hint])
+                        <x-admin.ui.field :label="$label" :for="$name" :hint="$hint" :error="$name" class="rounded-lg border border-slate-600 bg-slate-900/50 p-3">
+                            <input id="{{ $name }}" name="{{ $name }}" type="text" required class="admin-field font-mono" value="{{ old($name, $value) }}">
+                        </x-admin.ui.field>
+                    @endforeach
+                </div>
+                <div class="mt-4 flex justify-end gap-2">
+                    <x-admin.ui.button type="button" @click="editing = false">Cancel</x-admin.ui.button>
+                    <x-admin.ui.button variant="primary">Save versions</x-admin.ui.button>
+                </div>
+            </form>
+        </section>
+
+        <div id="files" class="mb-4 flex flex-wrap items-end justify-between gap-4 scroll-mt-4">
+            <div>
+                <h2 class="text-2xl font-semibold">Paks and mods</h2>
+                <p class="mt-1 text-sm text-slate-400">What the launcher installs on players' PCs, per patchline.</p>
+            </div>
             <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <nav class="flex items-center gap-3" aria-label="Patchline">
                     <span class="text-sm text-slate-400">Patchline</span>
@@ -48,7 +101,7 @@
                         @if ($showAdditionalFiles) aria-current="page" @endif>Additional mods</a>
                 </nav>
             </div>
-        </header>
+        </div>
 
         <section class="rounded-xl border border-slate-500 bg-slate-800 p-4 md:p-6">
             <h2 class="headline">{{ $showAdditionalFiles ? 'Upload a mod to' : 'Upload to' }} {{ $patchlineLabel }}</h2>

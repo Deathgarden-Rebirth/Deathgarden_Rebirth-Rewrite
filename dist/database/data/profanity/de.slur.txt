@@ -1,0 +1,40 @@
+# German slurs (blocked). Umlauts and ß are folded (ü -> u, ß -> ss); list "ue" spellings separately.
+
+# Racial, ethnic and religious
+neger*
+kanake*
+kanacke*
+schlitzauge*
+zigeuner*
+polacke*
+kameltreiber*
+bimbo
+bimbos
+judensau*
+saujude*
+drecksjude*
+juden ins gas
+ab ins gas
+juden vergasen
+sieg heil
+heil hitler
+
+# Homophobic and transphobic
+schwuchtel*
+tunte
+tunten
+transenschwein*
+
+# Ableist
+spast
+spasti
+spastis
+spasten
+spastiker
+mongo
+mongos
+du behinderter
+du bist behindert
+bist du behindert
+krüppel
+krueppel

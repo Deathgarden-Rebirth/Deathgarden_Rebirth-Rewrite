@@ -2,7 +2,9 @@
 
 namespace App\Models\Game\Matchmaking;
 
+use App\Classes\Frontend\ChatMessage;
 use App\Classes\Matchmaking\MatchmakingPlayerCount;
+use App\Classes\Matchmaking\WorldFileStore;
 use App\Enums\Game\Characters;
 use App\Enums\Game\CharacterState;
 use App\Enums\Game\Faction;
@@ -12,8 +14,11 @@ use App\Http\Controllers\Api\ModerationController;
 use App\Http\Requests\Api\Matchmaking\PlayerEndOfMatchRequest;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
+use App\Models\Game\Moderation\MatchChatMessage;
 use App\Models\User\User;
+use App\Services\Moderation\ChatFilterSummaries;
 use Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -103,14 +108,43 @@ class Game extends Model
         );
     }
 
+    protected static function booted(): void
+    {
+        // The match is over: the world the host shared for it is not needed anymore
+        static::deleted(fn (Game $game) => WorldFileStore::deleteForMatch($game->id));
+    }
+
     public function archiveGame(Faction $dominantFaction): void
     {
+        WorldFileStore::deleteForMatch($this->id);
+
         $archived = new ArchivedGame();
         $archived->id = $this->id;
         $archived->dominant_faction = $dominantFaction;
+        // Game mode and match size for Match Analytics, the game row itself is deleted after the match
+        $archived->match_configuration_id = $this->matchConfiguration?->id;
+        $archived->match_configuration = $this->matchConfiguration?->name;
+        $archived->hunters = $this->matchConfiguration?->hunters;
+        $archived->runners = $this->matchConfiguration?->runners;
 
         $archived->chat_messages = Cache::get(ModerationController::CHAT_CACHE_KEY . $this->id, []);
+        // The cache forgets the chat 30 minutes after the last message, the stored messages don't
+        if (empty($archived->chat_messages)) {
+            $archived->chat_messages = MatchChatMessage::where('match_id', $this->id)
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (MatchChatMessage $message) => new ChatMessage($this->id, (string) $message->user_id, $message->created_at, $message->message))
+                ->all();
+        }
 
         $archived->save();
+
+        // The match is over: tell the players whose chat messages were blocked (once per match and player)
+        try {
+            app(ChatFilterSummaries::class)->sendForMatch($this->id);
+        } catch (\Throwable $e) {
+            Log::error("Could not send the chat filter summaries of match {$this->id}: ".$e->getMessage(), ['exception' => $e]);
+        }
     }
 }

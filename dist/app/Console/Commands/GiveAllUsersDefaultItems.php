@@ -60,6 +60,7 @@ class GiveAllUsersDefaultItems extends Command
             ...$config::getDefaultPowers(),
             ...$config::getDefaultWeapons(),
             ...$config::getDefaultEquippedPerks(),
+            ...$config::getDefaultCustomizations(),
         ];
 
         $itemIds = UuidHelper::convertFromHexToUuidCollecton($itemIds, true);

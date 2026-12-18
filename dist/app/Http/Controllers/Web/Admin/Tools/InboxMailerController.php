@@ -30,7 +30,20 @@ class InboxMailerController extends AdminToolController
         else
             $prefillUsers = [];
 
-        return view('admin.tools.mailer',['preSelectedUsers' => $prefillUsers]);
+        // Tags used lately, as suggestions for the tag field
+        $tags = InboxMessage::query()
+            ->where('created_at', '>=', Carbon::now()->subMonths(6))
+            ->whereNotNull('tag')
+            ->groupBy('tag')
+            ->orderByRaw('count(*) desc')
+            ->limit(12)
+            ->pluck('tag');
+
+        return view('admin.tools.mailer', [
+            'preSelectedUsers' => $prefillUsers,
+            'playerCount' => User::count(),
+            'tags' => $tags,
+        ]);
     }
 
     public function send(MailerSendRequest $request) {
@@ -77,7 +90,9 @@ class InboxMailerController extends AdminToolController
 
         $this->messageLog($request, $sentToUsers);
 
-        \Session::flash('alert-success', count($sentToUsers).' Messages have been successfully sent.');
+        \Session::flash('alert-success', count($sentToUsers) === 1
+            ? 'Message sent to '.e($sentToUsers[0]).'.'
+            : 'Message sent to '.number_format(count($sentToUsers)).' players.');
         return back()->withInput();
     }
 

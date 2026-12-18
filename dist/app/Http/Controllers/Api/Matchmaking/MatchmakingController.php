@@ -2,21 +2,29 @@
 
 namespace App\Http\Controllers\Api\Matchmaking;
 
+use App\Classes\Matchmaking\WorldFileStore;
 use App\Console\Commands\ProcessMatchmaking;
+use App\Enums\Game\ExperienceEventType;
+use App\Enums\Game\ItemGroupType;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Enums\Game\Matchmaking\QueueStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\Matchmaking\EndOfMatchRequest;
+use App\Http\Requests\Api\Matchmaking\ExperienceEvent;
 use App\Http\Requests\Api\Matchmaking\PlayerEndOfMatchRequest;
 use App\Http\Requests\Api\Matchmaking\QueueRequest;
 use App\Http\Requests\Api\Matchmaking\RegisterMatchRequest;
 use App\Http\Requests\Metrics\MatchmakingRequest;
 use App\Http\Responses\Api\Matchmaking\MatchData;
+use App\Http\Responses\Api\Matchmaking\PlayerEndOfMatchResponse;
 use App\Http\Responses\Api\Matchmaking\QueueData;
 use App\Http\Responses\Api\Matchmaking\QueueResponse;
+use App\Http\Responses\Api\Player\CurrencyResponse;
+use App\Http\Responses\Api\Player\ProgressionGroup;
+use App\Http\Responses\Api\Player\Purchase\WalletEntry;
 use App\Models\Admin\Archive\ArchivedGame;
 use App\Models\Admin\Archive\ArchivedPlayerProgression;
-use App\Models\Admin\CurrencyMultipliers;
+use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\MatchmakingSettings;
 use App\Models\Admin\Versioning\CurrentGameVersion;
 use App\Models\Game\Matchmaking\Game;
@@ -25,10 +33,12 @@ use App\Models\User\User;
 use Auth;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Response;
 
 class MatchmakingController extends Controller
 {
@@ -142,13 +152,44 @@ class MatchmakingController extends Controller
         return $response;
     }
 
+    /**
+     * The world the host of a match uploaded (see WorldFileStore). 404 makes the game generate the world itself.
+     */
     public function seedFileGet(string $gameVersion, string $seed, string $mapName)
     {
-        return response('', 200);
+        $contents = WorldFileStore::get($gameVersion, $seed, $mapName);
+        if ($contents === null)
+            return response('', 404);
+
+        return response($contents, 200, ['Content-Type' => 'application/octet-stream']);
     }
 
-    public function seedFilePost(string $gameVersion, string $seed, string $mapName)
+    /**
+     * The host uploads the world it generated, so the other players can load it instead of generating it.
+     * Any answer outside 200-206 makes the players generate the world themselves, as before.
+     */
+    public function seedFilePost(Request $request, string $gameVersion, string $seed, string $mapName)
     {
+        $user = Auth::user();
+        if ($user === null)
+            return response('', 401);
+
+        if (!WorldFileStore::validKey($gameVersion, $seed, $mapName))
+            return response('', 400);
+
+        $contents = $request->getContent();
+        if ($contents === '' || strlen($contents) > WorldFileStore::MAX_BYTES)
+            return response('', 413);
+
+        $game = Game::where('creator_user_id', $user->id)
+            ->whereIn('status', [MatchStatus::Created, MatchStatus::Opened, MatchStatus::Closed])
+            ->latest()
+            ->first();
+        if ($game === null)
+            return response('', 403);
+
+        WorldFileStore::put($game->id, $gameVersion, $seed, $mapName, $contents);
+
         return response('', 200);
     }
 
@@ -194,6 +235,7 @@ class MatchmakingController extends Controller
         if ($game->creator != $user)
             throw new AuthorizationException('User is not host of given match');
 
+        /** @var User $user */
         $user = User::find($request->playerId);
 
         if ($user === null)
@@ -202,13 +244,16 @@ class MatchmakingController extends Controller
         $lock = Cache::lock('playerEndOfMatch' . $user->id);
 
         try {
+            $response = new PlayerEndOfMatchResponse();
+
             // Lock the saving of the playerdata and stuff because the game can send multiple calls sometimes
-            $lock->block(10 ,function () use (&$user, &$request, &$game) {
+            $lock->block(10 ,function () use (&$user, &$request, &$game, &$response) {
                 if (ArchivedPlayerProgression::archivedPlayerExists($game->id, $user->id))
                     return;
 
                 $playerData = $user->playerData();
                 $characterData = $playerData->characterDataForCharacter($request->characterGroup->getCharacter());
+                $response->addInitialExperienceProgressions($playerData, $request->faction, $characterData);
 
                 if ($request->hasQuit)
                     $playerData->quitterState->addQuitterPenalty();
@@ -216,38 +261,86 @@ class MatchmakingController extends Controller
                     $playerData->quitterState->addStayedMatch($playerData);
 
                 $experienceSum = 0;
+                /** @var ExperienceEventType[] $experienceTypes */
+                $experienceTypes = [];
 
                 foreach ($request->experienceEvents as $experienceEvent) {
+                    if(!isset($experienceTypes[$experienceEvent->type->value])) {
+                        $experienceTypes[$experienceEvent->type->value] = $experienceEvent->amount;
+                    }
+                    else {
+                        $experienceTypes[$experienceEvent->type->value] += $experienceEvent->amount;
+                    }
+
                     // Multiply the amount by the Multiplier of the type
-                    $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier());
+                    $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier($game->created_at));
                 }
 
-                $characterData->addExperience($experienceSum);
+                // Todo: Check if NewExperienceProgression, Metadata and rewards area neccecarry since we dont have much data for that
+                foreach ($experienceTypes as $type => $amount) {
+                    $characterData->addExperience($amount, false);
+                    $group = ProgressionGroup::makeProgressionFromCharacter($characterData);
+                    $group->objectId = ItemGroupType::PlayerProgression;
+                    $group->formatForPlayerEndOfMatch = true;
+                    $response->events[] = new ExperienceEvent(
+                        ExperienceEventType::tryFrom($type),
+                        $amount,
+                        $group,
+                    );
+                }
 
                 ++$characterData->readout_version;
-                $characterData->save();
+                $characterData->push();
+
+                $response->addNewExperienceProgressions($characterData->playerData, $request->faction, $characterData);
 
                 $gainedCurrencyA = 0;
                 $gainedCurrencyB = 0;
                 $gainedCurrencyC = 0;
-                $currencyMultipliers = CurrencyMultipliers::get();
 
                 foreach ($request->earnedCurrencies as $earnedCurrency) {
                     switch ($earnedCurrency['currencyName']) {
                         case 'CurrencyA':
-                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * $currencyMultipliers->currencyA);
+                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyA', $game->created_at));
                             break;
                         case 'CurrencyB':
-                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * $currencyMultipliers->currencyB);
+                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyB', $game->created_at));
                             break;
                         case 'CurrencyC':
-                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * $currencyMultipliers->currencyC);
+                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyC', $game->created_at));
                     }
+                }
+
+                if($gainedCurrencyA > 0) {
+                    $response->totalEarnedCurrency[] = [
+                        'currency' => 'CurrencyA',
+                        'amount' => $gainedCurrencyA,
+                    ];
+                }
+
+                if($gainedCurrencyB > 0) {
+                    $response->totalEarnedCurrency[] = [
+                        'currency' => 'CurrencyB',
+                        'amount' => $gainedCurrencyB,
+                    ];
+                }
+
+                if($gainedCurrencyC > 0) {
+                    $response->totalEarnedCurrency[] = [
+                        'currency' => 'CurrencyC',
+                        'amount' => $gainedCurrencyC,
+                    ];
                 }
 
                 $playerData->currency_a += $gainedCurrencyA;
                 $playerData->currency_b += $gainedCurrencyB;
                 $playerData->currency_c += $gainedCurrencyC;
+
+                $response->wallet = new CurrencyResponse(
+                    $playerData->currency_a,
+                    $playerData->currency_b,
+                    $playerData->currency_c,
+                )->jsonSerialize()['list'];
 
                 ++$playerData->readout_version;
                 $playerData->push();
@@ -269,8 +362,10 @@ class MatchmakingController extends Controller
             return response('The Player end of match request for this user is currently being processed', 409);
         }
 
-        // We dont really know what the game wants except for a json object called "player".
-        return json_encode(['player' => []], JSON_FORCE_OBJECT);
+        return json_encode([
+            'player' => $response,
+        ]);
+
     }
 
     protected function checkQueueStatus(QueueRequest $request): QueueResponse

@@ -272,8 +272,7 @@ class MatchmakingController extends Controller
                         $experienceTypes[$experienceEvent->type->value] += $experienceEvent->amount;
                     }
 
-                    // Multiply the amount by the Multiplier of the type
-                    $experienceSum += (int)($experienceEvent->amount * $experienceEvent->type->getMultiplier($game->created_at));
+                    $experienceSum += $experienceEvent->amount;
                 }
 
                 // Todo: Check if NewExperienceProgression, Metadata and rewards area neccecarry since we dont have much data for that
@@ -301,13 +300,13 @@ class MatchmakingController extends Controller
                 foreach ($request->earnedCurrencies as $earnedCurrency) {
                     switch ($earnedCurrency['currencyName']) {
                         case 'CurrencyA':
-                            $gainedCurrencyA += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyA', $game->created_at));
+                            $gainedCurrencyA += (int)($earnedCurrency['amount']);
                             break;
                         case 'CurrencyB':
-                            $gainedCurrencyB += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyB', $game->created_at));
+                            $gainedCurrencyB += (int)($earnedCurrency['amount']);
                             break;
                         case 'CurrencyC':
-                            $gainedCurrencyC += (int)($earnedCurrency['amount'] * MatchBonusSchedule::currencyMultiplier('currencyC', $game->created_at));
+                            $gainedCurrencyC += (int)($earnedCurrency['amount']);
                     }
                 }
 

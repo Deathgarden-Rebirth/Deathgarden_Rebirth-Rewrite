@@ -10,6 +10,7 @@ use App\Exceptions\TimedChallengeFactoryException;
 use App\Http\Responses\Api\General\Reward;
 use App\Models\Game\TimedChallenge;
 use Illuminate\Console\Command;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -101,9 +102,9 @@ class GenerateTimedChallenges extends Command
 
     protected function createIfMissing(Carbon $time, Faction $faction, ChallengeType $type, $log): void
     {
-        $exists = TimedChallenge::whereDate('start_time', $time)
-            ->where('type', $type)
+        $exists = TimedChallenge::where('type', $type)
             ->where('faction', $faction)
+            ->where('slot', $time->format('Y-m-d'))
             ->exists();
 
         if ($exists)
@@ -121,6 +122,9 @@ class GenerateTimedChallenges extends Command
             $challenge = TimedChallengeFactory::makeChallenge($time, $faction, $type, $excludedBlueprints);
             $challenge->save();
             $log->info("Created {$type->value} {$faction->value} challenge {$challenge->id}: {$challenge->blueprint_path} ({$challenge->start_time} - {$challenge->end_time})");
+        } catch (UniqueConstraintViolationException) {
+            // Another run (a second scheduler or a manual run) created it at the same moment.
+            $log->info("{$type->value} {$faction->value} challenge for {$time} was already created by another run");
         } catch (TimedChallengeFactoryException $e) {
             $log->error($e->getMessage());
         }

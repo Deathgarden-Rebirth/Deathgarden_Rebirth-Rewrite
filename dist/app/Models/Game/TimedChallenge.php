@@ -26,6 +26,17 @@ class TimedChallenge extends Model
         'rewards' => 'array',
     ];
 
+    protected static function booted(): void
+    {
+        // One Daily and one Weekly per faction and start day: the unique index over type, faction and slot
+        // refuses a second one. Event challenges have no slot, several of them may start at the same time.
+        static::saving(function (TimedChallenge $challenge) {
+            $challenge->slot = in_array($challenge->type, [ChallengeType::Daily, ChallengeType::Weekly], true) && $challenge->start_time !== null
+                ? $challenge->start_time->format('Y-m-d')
+                : null;
+        });
+    }
+
     public function getProgressForPlayer(int $playerDataId): int
     {
         $foundProgress = $this->playerData()->where('id', '=', $playerDataId)->first();

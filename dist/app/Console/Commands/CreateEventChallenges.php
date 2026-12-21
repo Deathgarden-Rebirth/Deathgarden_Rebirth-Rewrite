@@ -54,9 +54,9 @@ class CreateEventChallenges extends Command
             '/Game/Challenges/Character/Challenge_Ghost_ActiveCamo_Runner.Challenge_Ghost_ActiveCamo_Runner' => [
                 Faction::Runner, 50, [[RewardType::Inventory, 1, 'B09BD4A2FEA5EBBF2DAFE47C76EC927E']],
             ],
-            // Speed boost 20 Scavengers as Dash. There is no Unmasked head for Dash, so this one rewards currency.
+            // Speed boost 20 Scavengers as Dash -> Dash Unmasked head
             '/Game/Challenges/Character/Challenge_Dash_SpeedBoost_Runner.Challenge_Dash_SpeedBoost_Runner' => [
-                Faction::Runner, 20, [[RewardType::Currency, 5000, 'CurrencyA']],
+                Faction::Runner, 20, [[RewardType::Inventory, 1, '75737EBDB640F6928139FBAF2417C848']],
             ],
         ],
     ];

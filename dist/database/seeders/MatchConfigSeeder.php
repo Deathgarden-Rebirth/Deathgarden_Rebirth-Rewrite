@@ -84,7 +84,7 @@ class MatchConfigSeeder extends Seeder
             'enabled' => false,
             'weight' => 100,
             'hunters' => 1,
-            'runners' => 1,
+            'runners' => 5,
         ]);
         MatchConfiguration::Create([
             'name' => 'Desperate Expedition - 2v10',
@@ -164,7 +164,7 @@ class MatchConfigSeeder extends Seeder
             'enabled' => false,
             'weight' => 100,
             'hunters' => 1,
-            'runners' => 1,
+            'runners' => 5,
         ]);
         MatchConfiguration::Create([
             'name' => 'Gold Rush 2v10 - 5 Needles',
@@ -196,7 +196,7 @@ class MatchConfigSeeder extends Seeder
             'enabled' => false,
             'weight' => 100,
             'hunters' => 1,
-            'runners' => 1,
+            'runners' => 5,
         ]);
         MatchConfiguration::Create([
             'name' => 'Blowout - 2v10',
@@ -260,7 +260,7 @@ class MatchConfigSeeder extends Seeder
             'enabled' => true,
             'weight' => 200,
             'hunters' => 1,
-            'runners' => 1,
+            'runners' => 5,
         ]);
         MatchConfiguration::Create([
             'name' => 'Salt Creek - 2v10',
@@ -292,15 +292,15 @@ class MatchConfigSeeder extends Seeder
             'enabled' => false,
             'weight' => 100,
             'hunters' => 1,
-            'runners' => 1,
+            'runners' => 4,
         ]);
         MatchConfiguration::Create([
-            'name' => 'Rebirth Capture - 1v4',
+            'name' => 'Rebirth Capture - 1v6',
             'asset_path' => '/Game/Configuration/MatchConfig/MatchConfig_Rebirth_1v6_CapturePoint.MatchConfig_Rebirth_1v6_CapturePoint',
             'enabled' => false,
             'weight' => 100,
             'hunters' => 1,
-            'runners' => 1,
+            'runners' => 6,
         ]);
     }
 }

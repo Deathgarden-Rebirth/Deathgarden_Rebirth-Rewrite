@@ -2,7 +2,8 @@
 
 namespace App\Enums\Game;
 
-use App\Models\Admin\ExperienceMultipliers;
+use App\Models\Admin\MatchBonusSchedule;
+use Carbon\CarbonInterface;
 
 enum ExperienceEventType: string
 {
@@ -17,9 +18,10 @@ enum ExperienceEventType: string
     case Resources = 'Resources';
     case TeamActions = 'TeamActions';
 
-    public function getMultiplier(): float {
-        $experienceMultipliers = ExperienceMultipliers::get();
-
-        return $experienceMultipliers->getEventTypeMultiplier($this);
+    /**
+     * @param CarbonInterface|null $matchStart when the match started: a match started before a bonus ended keeps that bonus
+     */
+    public function getMultiplier(?CarbonInterface $matchStart = null): float {
+        return MatchBonusSchedule::experienceMultiplier($this, $matchStart);
     }
 }

@@ -72,6 +72,7 @@ class PlayerData extends Model
                     ...$configClass::getDefaultPowers(),
                     ...$configClass::getDefaultWeapons(),
                     ...$configClass::getDefaultEquippedPerks(),
+                    ...$configClass::getDefaultCustomizations(),
                 ];
 
                 $itemIds = UuidHelper::convertFromHexToUuidCollecton($itemIds, true);
@@ -95,6 +96,7 @@ class PlayerData extends Model
                     ...$configClass::getDefaultPowers(),
                     ...$configClass::getDefaultWeapons(),
                     ...$configClass::getDefaultEquippedPerks(),
+                    ...$configClass::getDefaultCustomizations(),
                 ];
 
                 $itemIds = UuidHelper::convertFromHexToUuidCollecton($itemIds, true);
@@ -131,7 +133,9 @@ class PlayerData extends Model
     }
 
     public function characterDataForCharacter(Characters $character): CharacterData|Model|null {
-        return $this->characterData()->firstWhere('character', $character->value);
+        // firstOrCreate: players created before a character was added have no row for it yet
+        $attributeValue = ['character' => $character->value];
+        return $this->characterData()->firstOrCreate($attributeValue, $attributeValue);
     }
 
     public function lastHunterCharacterData(): CharacterData|Model  {

@@ -1,0 +1,135 @@
+# English slurs (blocked).
+# Syntax: "word" = whole word, "word*" = word start, "*word" = word end, "*word*" = anywhere in a word.
+# Entries with spaces are phrases. Leetspeak, repeated letters, spaced out letters and look-alike letters
+# are handled by the filter, so only list the plain spelling. Every language's lists are checked for every message.
+# Imported into the profanity_terms table with "php artisan app:profanity-import".
+
+# Racial and ethnic
+*nigger*
+*nigga*
+niggah
+niggaz
+nigguh
+niggur*
+nigglet*
+niqqa*
+niqqer*
+nibba*
+nigra
+nigras
+negroid*
+wigger*
+wigga*
+nig
+nigs
+nignog
+nig nog
+coon
+coons
+jigaboo*
+jiggaboo*
+porch monkey
+porch monkeys
+jungle bunny
+jungle bunnies
+sambo
+sambos
+darkie
+darkies
+darky
+golliwog*
+wetback*
+beaner
+beaners
+spic
+spics
+chink
+chinks
+chinky
+gook
+gooks
+zipperhead*
+slant eye
+slant eyes
+slanteye*
+ching chong
+chingchong*
+chink eyes
+raghead*
+rag head
+towelhead*
+towel head
+sand monkeys
+camel jockey
+camel jockeys
+sand monkey
+paki
+pakis
+wog
+wogs
+dago
+dagos
+wop
+wops
+gypo
+gyppo
+redskin
+redskins
+injun
+injuns
+squaw
+squaws
+muzzie*
+kike
+kikes
+kyke
+jewed
+christ killer
+christ killers
+gas the jews
+kill all jews
+hitler was right
+heil hitler
+sieg heil
+white power
+
+# Homophobic and transphobic
+*faggot*
+faggit*
+fagget*
+fagit*
+phaggot*
+fgt
+fagg*
+fag
+fags
+dyke
+dykes
+tranny
+trannies
+trannys
+trannie
+trany
+shemale*
+troon
+troons
+
+# Ableist
+# "retard" alone is the French word for "delay", so only these forms and phrases
+retarded
+retardo
+retardos
+you retard
+ur retard
+youre a retard
+you're a retard
+ur a retard
+fucking retard
+stupid retard
+such a retard
+retart*
+reetard*
+spaz
+spazz*
+spastic*
+mongoloid*

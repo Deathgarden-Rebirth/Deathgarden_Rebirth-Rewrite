@@ -1,0 +1,15 @@
+# Italian insults, harassment and self-harm incitement (blocked).
+# Ordinary swearing ("cazzo", "merda", "vaffanculo") is intentionally not listed.
+
+puttana*
+troia
+troie
+stronzo
+stronza
+stronzi
+coglione*
+ammazzati
+vai a morire
+spero che muori
+spero che tu muoia
+impiccati

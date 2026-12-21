@@ -1,0 +1,16 @@
+# English exceptions. A blocked match that lies completely inside one of these is ignored.
+snigger*
+niggard*
+niggl*
+niger
+nigeria*
+nigerien*
+retardant*
+retardation
+fagging
+rapeseed*
+# Spanish "rapper"
+rapero*
+rapera*
+# Swedish "kiss", collapses to "kys"
+kyss*

@@ -9,9 +9,19 @@ $('#allUsers').on('change', (event) => {
 });
 
 $('#mailer-form').on('submit', (event) => {
+    const everyone = $('#allUsers').prop('checked');
     let users = $('#users').select2('data');
-    if(users.length === 0 && !$('#allUsers').prop('checked')) {
-        alert('You need to select at least one user to send this message to, or check the checkbox to send it to all.');
+
+    if (users.length === 0 && !everyone) {
+        alert('Pick at least one player, or tick "Send to every player".');
         event.preventDefault();
+        return;
+    }
+
+    if (everyone) {
+        const count = Number(event.currentTarget.dataset.playerCount || 0).toLocaleString();
+        if (!confirm(`Send this message to every player (${count})?`)) {
+            event.preventDefault();
+        }
     }
 });

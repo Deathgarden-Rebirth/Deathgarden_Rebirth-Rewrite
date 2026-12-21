@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Web\Admin\Tools;
 
 use App\Enums\Auth\Permissions;
 use App\Enums\Game\ExperienceEventType;
-use App\Http\Requests\Api\Admin\Tools\SaveCurrencyConfiguration;
-use App\Http\Requests\Api\Admin\Tools\SaveMatchConfigurationRequest;
+use App\Http\Requests\Api\Admin\Tools\SaveMatchEventRequest;
 use App\Http\Requests\Api\Admin\Tools\SaveMatchmakingConfigurationRequest;
 use App\Models\Admin\CurrencyMultipliers;
 use App\Models\Admin\ExperienceMultipliers;
+use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\MatchmakingSettings;
-use Session;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Session;
 
 class MatchConfigurationController extends AdminToolController
 {
@@ -24,47 +26,83 @@ class MatchConfigurationController extends AdminToolController
 
     public function index()
     {
-        return view('admin.tools.match-configuration');
+        // Reset the multipliers first if the event end time has passed, so the page shows what applies now
+        MatchBonusSchedule::expireIfDue();
+
+        $experience = ExperienceMultipliers::get();
+        $currency = CurrencyMultipliers::get();
+
+        return view('admin.tools.match-configuration', [
+            'experience' => collect(SaveMatchEventRequest::EXPERIENCE_TYPES)
+                ->map(fn ($label, $type) => $experience->getEventTypeMultiplier(ExperienceEventType::from($type)))
+                ->all(),
+            'currency' => collect(SaveMatchEventRequest::CURRENCIES)
+                ->map(fn ($label, $field) => (float) $currency->$field)
+                ->all(),
+            'schedule' => MatchBonusSchedule::get(),
+            'matchmaking' => MatchmakingSettings::get(),
+        ]);
     }
 
-    public function saveExperience(SaveMatchConfigurationRequest $request)
+    /**
+     * Starts or changes the event: all multipliers and the end time in one go.
+     */
+    public function saveEvent(SaveMatchEventRequest $request)
     {
-        $experienceMultipliers = ExperienceMultipliers::get();
+        $schedule = MatchBonusSchedule::get();
+        $experience = ExperienceMultipliers::get();
+        $currency = CurrencyMultipliers::get();
+        $hasBonus = $request->hasBonus();
 
         try {
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::ConstructDefeats, $request->constructDefeatsMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::Downing, $request->downingMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::Drones, $request->dronesMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::Execution, $request->executionMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::GardenFinale, $request->gardenFinaleMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::Hacking, $request->hackingMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::HunterClose, $request->hunterCloseMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::Resources, $request->resourcesMultiplier);
-            $experienceMultipliers->setEventTypeMultiplier(ExperienceEventType::TeamActions, $request->teamActionsMultiplier);
-            $experienceMultipliers->save();
+            foreach ($request->experience as $type => $multiplier) {
+                $experience->setEventTypeMultiplier(ExperienceEventType::from($type), $multiplier);
+            }
+            foreach ($request->currency as $field => $multiplier) {
+                $currency->$field = $multiplier;
+            }
 
-            Session::flash('alert-success', 'Configuration saved successfully.');
+            // Without a bonus there is nothing to end
+            $schedule->eventName = $hasBonus ? $request->eventName : null;
+            $schedule->endsAt = $hasBonus ? $request->endsAt : null;
+
+            $schedule->save();
+            $experience->save();
+            $currency->save();
+
+            Log::info('Match event saved', [
+                'by' => Auth::user()?->last_known_username,
+                'event' => $schedule->eventName,
+                'endsAt' => $schedule->endsAt,
+                'experience' => $request->experience,
+                'currency' => $request->currency,
+            ]);
+
+            $name = $schedule->eventName === null ? 'The event' : '"'.e($schedule->eventName).'"';
+            Session::flash('alert-success', match (true) {
+                ! $hasBonus => 'Every multiplier is back to 1, no event is running.',
+                $schedule->endsAt === null => "$name is live and runs until you end it.",
+                default => "$name is live until ".now()->setTimestamp($schedule->endsAt)->format('Y-m-d H:i').' '.config('app.timezone').'.',
+            });
         } catch (\Exception $e) {
-            Session::flash('alert-error', 'Configuration could not be saved, something went wrong: '.$e->getMessage());
+            Session::flash('alert-error', 'The event could not be saved: '.e($e->getMessage()));
         }
 
         return back();
     }
 
-    public function saveCurrency(SaveCurrencyConfiguration $request)
+    /**
+     * Ends the event now. Matches that already started keep its bonus (see MatchBonusSchedule).
+     */
+    public function endEvent()
     {
-        $currencyMultiplier = CurrencyMultipliers::get();
+        $schedule = MatchBonusSchedule::get();
+        $schedule->endsAt = now()->getTimestamp();
+        $schedule->save();
 
-        try {
-            $currencyMultiplier->currencyA = $request->currencyAMultiplier;
-            $currencyMultiplier->currencyB = $request->currencyBMultiplier;
-            $currencyMultiplier->currencyC = $request->currencyCMultiplier;
-            $currencyMultiplier->save();
+        MatchBonusSchedule::expireIfDue();
 
-            Session::flash('alert-success', 'Configuration saved successfully.');
-        } catch (\Exception $e) {
-            Session::flash('alert-error', 'Configuration could not be saved, something went wrong: '.$e->getMessage());
-        }
+        Session::flash('alert-success', 'Event ended. Every multiplier is 1 again; matches that already started keep the bonus.');
 
         return back();
     }
@@ -79,7 +117,7 @@ class MatchConfigurationController extends AdminToolController
 
             Session::flash('alert-success', 'Matchmaking configuration saved successfully.');
         } catch (\Exception $e) {
-            Session::flash('alert-error', 'Matchmaking configuration could not be saved, something went wrong: '.$e->getMessage());
+            Session::flash('alert-error', 'Matchmaking configuration could not be saved, something went wrong: '.e($e->getMessage()));
         }
 
         return back();

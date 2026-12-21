@@ -1,0 +1,186 @@
+# English insults, harassment, threats and self-harm incitement (blocked).
+# Ordinary swearing on its own ("fuck", "fucking", "shit", "damn", "wtf") is intentionally not listed:
+# only insults and phrases aimed at someone block.
+# "slut" means "end" and "sluta" means "stop" in Swedish, so it is only listed in phrases.
+# "prick" means "dot" in Swedish, also phrases only. "noob", "trash", "worthless" and "pathetic" on their own
+# are normal game talk ("this perk is trash"), so only the phrases aimed at a player are listed.
+
+# Insults
+cunt*
+whore*
+bitch*
+biatch*
+son of a bitch
+sons of bitches
+asshole*
+arsehole*
+dickhead*
+dickface*
+dicksucker*
+cocksucker*
+twat
+twats
+wanker*
+bellend*
+idiot* # allow-collision: "idiota"/"idiot" is the same insult in es, pt and sv
+moron*
+loser
+losers
+dumbass*
+dipshit*
+jackass*
+scum
+scumbag*
+cuck
+cucks
+cucked
+incel
+incels
+you prick
+ur a prick
+youre a prick
+you're a prick
+fucking prick
+little prick
+you slut
+ur a slut
+youre a slut
+you're a slut
+dirty slut
+stupid slut
+slut bitch
+slutty
+worthless player
+you are worthless
+youre worthless
+you're worthless
+ur worthless
+your worthless
+worthless trash
+you are pathetic
+youre pathetic
+you're pathetic
+ur pathetic
+your pathetic
+autist
+autists
+you autistic
+ur autistic
+youre autistic
+you're autistic
+you are autistic
+
+# Directed swearing
+fuck you
+fuck u
+fuk you
+fuk u
+fck you
+fck u
+fk you
+f you
+f u
+fuck off
+fuck yourself
+go fuck yourself
+gfy
+fuck your mom
+fuck ur mom
+fuck your mother
+fuck your mum
+fuck ur mum
+stfu
+shut the fuck up
+shut the f up
+shut up bitch
+shut up noob
+shut your mouth
+shut ur mouth
+
+# Gaming toxicity
+ez noob
+ez noobs
+you noob
+u noob
+noob team
+trash player
+trash players
+garbage player
+garbage players
+you are trash
+youre trash
+you're trash
+ur trash
+your trash
+you are garbage
+youre garbage
+you're garbage
+ur garbage
+
+# Your mom
+your mom gay
+ur mom gay
+your mom fat
+your moms fat
+yo mama
+yo momma
+yo mamma
+i fucked your mom
+i fucked ur mom
+
+# Self-harm incitement
+kys
+kill yourself
+kill yourselves
+kill urself
+kill ur self
+kill your self
+kill yoself
+kill yo self
+kill youself
+go die
+go and die
+uninstall and die
+neck yourself
+neck urself
+hang yourself
+hang urself
+rope yourself
+rope urself
+drink bleach
+die in a fire
+i hope you die
+hope you die
+hope u die
+hope you get cancer
+get cancer
+end yourself
+end your life
+slit your wrists
+
+# Sexual harassment
+rape*
+rapist*
+suck my dick
+suck my cock
+suck my balls
+suck me off
+blow me
+send nudes
+send nude
+send me nudes
+show me your tits
+show your tits
+show tits
+
+# Threats
+i will kill you irl
+ill kill you irl
+kill you irl
+i know where you live
+i know where u live
+dox
+doxx*
+doxed
+doxing
+swat you

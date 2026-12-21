@@ -22,6 +22,8 @@ class SwitchItemConfig extends CharacterItemConfig
         '81688A484ADDF511C219C89DF3B2CE4F',
         '5DD486354855AEA9825B79AE6E306C82',
         'C619BC1049C2C0FAC3907A914FD26469',
+        // HT_DEFT_001_Logo000: No Emblem (Emblem slot, the only emblem this character can use)
+        '4845CB3F49B8AA6BF81F4991625008B7',
     ];
 
     protected static array $defaultEquippedBonuses = [

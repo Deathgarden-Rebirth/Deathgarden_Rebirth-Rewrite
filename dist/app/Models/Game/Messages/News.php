@@ -37,4 +37,38 @@ class News extends Model
         'title' => 'News Title',
         'body' => 'News Description',
     ];
+
+    public const STATUS_LIVE = 'live';
+
+    public const STATUS_SCHEDULED = 'scheduled';
+
+    public const STATUS_ENDED = 'ended';
+
+    public const STATUS_DISABLED = 'disabled';
+
+    /**
+     * Whether the game shows the news today. The game API compares whole days (NewsController), so this does too.
+     */
+    public function adminStatus(?Carbon $now = null): string
+    {
+        $today = ($now ?? Carbon::now())->toDateString();
+
+        if (! $this->enabled) {
+            return self::STATUS_DISABLED;
+        }
+
+        if ($this->from_date === null || $this->to_date === null) {
+            return self::STATUS_DISABLED;
+        }
+
+        if ($this->from_date->toDateString() > $today) {
+            return self::STATUS_SCHEDULED;
+        }
+
+        if ($this->to_date->toDateString() < $today) {
+            return self::STATUS_ENDED;
+        }
+
+        return self::STATUS_LIVE;
+    }
 }

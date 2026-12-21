@@ -59,5 +59,5 @@
     <h3 class="text-2xl my-4 headline">
         CHAT HISTORY
     </h3>
-    <x-admin.chat-history :messages="$game->getChatMessages()" />
+    <x-admin.full-chat :lines="\App\Classes\Moderation\MatchChatHistory::forMatch($game->id, $game)" />
 </div>

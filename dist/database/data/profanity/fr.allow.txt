@@ -1,0 +1,15 @@
+# French exceptions. "retard" means "delay" in French and would otherwise hit the English "retard*" entry.
+en retard
+du retard
+de retard
+un retard
+le retard
+mon retard
+ton retard
+son retard
+retarder
+retardé
+retardés
+retardée
+retardement
+retardataire*

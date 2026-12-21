@@ -27,4 +27,18 @@ enum Patchline: int
             self::PLAYTESTER => Roles::Playtester,
         };
     }
+
+    /**
+     * Roles that get this patchline in the launcher, null when everyone does.
+     * Admins get every patchline; moderators only get live, they don't test or patch the game.
+     *
+     * @return list<Roles>|null
+     */
+    public function allowedRoles(): ?array {
+        return match($this) {
+            self::LIVE => null,
+            self::DEV => [Roles::Admin],
+            self::PLAYTESTER => [Roles::Admin, Roles::Playtester],
+        };
+    }
 }

@@ -50,6 +50,9 @@ class PlayerController extends Controller
         $user = Auth::user();
         $playerData = $user->playerData();
 
+        // every level of the power chains must be owned before the client reads the inventory, or the menu shows level 1
+        CharacterData::grantPowerLevels($playerData);
+
         $inventoryItems = $playerData->inventory;
         $inventoryData = [];
 
@@ -181,6 +184,7 @@ class PlayerController extends Controller
             ...$config::getDefaultEquippedWeapons(),
             ...$config::getDefaultWeapons(),
             ...$config::getDefaultEquippedBonuses(),
+            ...$config::getDefaultCustomizations(),
         ], true);
         $inventory = $characterData->playerData->inventory();
 

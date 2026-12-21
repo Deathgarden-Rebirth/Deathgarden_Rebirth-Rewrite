@@ -46,9 +46,7 @@ class PatchController extends Controller
             return response()->json(['error' => 'Invalid patchline'], 404);
         }
 
-        $neededRole = $patchline->getNeededRole();
-
-        if ($neededRole !== null && (! Auth::check() || ! Auth::user()->hasRole($neededRole->value))) {
+        if ($patchline->allowedRoles() !== null && (! Auth::check() || ! Auth::user()->canUsePatchline($patchline))) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
@@ -89,9 +87,7 @@ class PatchController extends Controller
             return response()->json(['error' => 'Invalid patchline'], 404);
         }
 
-        $neededRole = $patchline->getNeededRole();
-
-        if ($neededRole !== null && (! Auth::check() || ! Auth::user()->hasRole($neededRole->value))) {
+        if ($patchline->allowedRoles() !== null && (! Auth::check() || ! Auth::user()->canUsePatchline($patchline))) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 

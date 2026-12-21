@@ -1,0 +1,31 @@
+# Spanish slurs (blocked). Accents are folded (ó -> o).
+# "negro" is the ordinary word for the colour and is intentionally not listed.
+
+# Racial, ethnic and religious
+sudaca*
+negrata*
+moro de mierda
+moros de mierda
+judío de mierda
+judíos de mierda
+sudaca de mierda
+
+# Homophobic and transphobic
+maricón*
+maricones
+marica
+maricas
+joto
+jotos
+bollera*
+tortillera*
+travelo*
+sidoso*
+
+# Ableist
+subnormal*
+retrasado mental
+retrasados mentales
+eres un retrasado
+mongólico*
+retardado*

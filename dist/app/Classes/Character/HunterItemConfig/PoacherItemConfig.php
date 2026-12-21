@@ -25,10 +25,13 @@ class PoacherItemConfig extends CharacterItemConfig
         'D91835664F2FAD7765BCF78B18CA9082',
         'AA25DA8543EDF88C233713B438B43365',
         '9373067D4895DE2C33EFBA8711F6E1D6',
+        HunterEmblems::DEFAULT_EMBLEM,
     ];
 
+    protected static array $defaultCustomizations = HunterEmblems::OWNED;
+
     protected static array $defaultEquippedBonuses = [
-        '0FBE5C46F94E906875E84BA3C115B9B5',
+        'A52CD9C272F3469A9800F1809277D03A',
         '6BE28177483A89CF00B2FD839726ACE1',
         '1098BEE241B1515B44013A87EDB16BDC',
     ];
@@ -36,7 +39,7 @@ class PoacherItemConfig extends CharacterItemConfig
     protected static array $defaultEquippedPowers = [
         'D14477DA4ED69E001DC36ABCEA0B42BC',
         '08DC38B6470A7A5B0BA025B96279DAA8',
-        '0703E3634B0E4409623E2D8C06B14C79',
+        '5159591743CBF0B57EC6FEB3341960D6',
     ];
 
     protected static array $additionalPerks = [

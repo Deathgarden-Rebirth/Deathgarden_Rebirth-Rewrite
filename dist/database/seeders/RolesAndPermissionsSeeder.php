@@ -32,6 +32,8 @@ class RolesAndPermissionsSeeder extends Seeder
        $chatReportsPerm = Permission::findOrCreate(Permissions::CHAT_REPORTS->value);
        $playerReportsPerm = Permission::findOrCreate(Permissions::PLAYER_REPORTS->value);
        $matchConfigPerm = Permission::findOrCreate(Permissions::MATCH_CONFIGIURATION->value);
+       $matchAnalyticsPerm = Permission::findOrCreate(Permissions::MATCH_ANALYTICS->value);
+       $crashReportsPerm = Permission::findOrCreate(Permissions::CRASH_REPORTS->value);
 
        $adminRole->givePermissionTo(
            $viewAdminAreaPerm,
@@ -46,6 +48,8 @@ class RolesAndPermissionsSeeder extends Seeder
            $chatReportsPerm,
            $playerReportsPerm,
            $matchConfigPerm,
+           $matchAnalyticsPerm,
+           $crashReportsPerm,
        )->save();
 
        $moderatorRole->givePermissionTo(

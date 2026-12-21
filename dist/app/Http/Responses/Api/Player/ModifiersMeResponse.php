@@ -46,6 +46,11 @@ class ModifiersMeResponse implements \JsonSerializable
 
         if($this->expMulti->anyModifierActive()) {
             foreach (ExperienceEventType::cases() as $type) {
+                // Skip this type since we dont have a modifier for it
+                if($type === ExperienceEventType::CompletedChallenges) {
+                    continue;
+                }
+
                 $value = $this->expMulti->getEventTypeMultiplier($type);
 
                 if($value !== 1.0) {
@@ -54,6 +59,6 @@ class ModifiersMeResponse implements \JsonSerializable
             }
         }
 
-        return $data;
+        return ['modifiers' => [$data]];
     }
 }

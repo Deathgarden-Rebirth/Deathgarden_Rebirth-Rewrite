@@ -23,6 +23,10 @@ class ModifierCenterController extends Controller
         $currency = CurrencyMultipliers::get();
         $event = MatchBonusSchedule::get();
 
+        if(!$experience->anyModifierActive() && !$currency->anyMultiplierActive()) {
+            return json_encode(['modifiers' => []]);
+        }
+
         return json_encode(new ModifiersMeResponse(
             $experience,
             $currency,

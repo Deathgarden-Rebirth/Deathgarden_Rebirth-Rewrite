@@ -25,7 +25,7 @@ class BountyHunterItemConfig extends CharacterItemConfig
     ];
 
     // Swift Hunt (OG Deathgarden outfit) lower body/upper body/head, HT_STALKER_SRA_Prog001a, HT_INQUISITOR_ARD_Prog001,
-    // HT_HUNTER_SRB_Default + Default emblem
+    // HT_HUNTER_SRB_Default + No Emblem
     protected static array $defaultEquipment = [
         '0724B2F9EB408535C3F10DB57E4F6BDC',
         'E5D7A022D148A8CF0598CC0CC925A1F3',

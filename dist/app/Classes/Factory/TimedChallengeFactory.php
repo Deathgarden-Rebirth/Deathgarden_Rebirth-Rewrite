@@ -59,33 +59,36 @@ abstract class TimedChallengeFactory
         '/Game/Challenges/Challenge_JustPlay.Challenge_JustPlay' => 5,
     ];
 
+    // CurrencyA = Iron, CurrencyB = Blood Cells, CurrencyC = Ink Cells. One of the three is picked per challenge.
+    // Scaled to the catalog prices: weapon/power levels cost 50-275 Ink Cells, perk levels 50-450 Blood Cells.
+    // Iron is higher because it mostly pays for cosmetics (1100 and up).
     const DAILY_REWARDS = [
         'CurrencyA' => [
-            'min' => 1000,
-            'max' => 2500,
+            'min' => 250,
+            'max' => 500,
         ],
         'CurrencyB' => [
-            'min' => 1000,
-            'max' => 2500,
+            'min' => 100,
+            'max' => 250,
         ],
         'CurrencyC' => [
-            'min' => 1000,
-            'max' => 2500,
+            'min' => 100,
+            'max' => 250,
         ],
     ];
 
     const WEEKLY_REWARDS = [
         'CurrencyA' => [
-            'min' => 2500,
-            'max' => 5000,
+            'min' => 750,
+            'max' => 1250,
         ],
         'CurrencyB' => [
-            'min' => 3500,
-            'max' => 5500,
+            'min' => 350,
+            'max' => 550,
         ],
         'CurrencyC' => [
-            'min' => 2500,
-            'max' => 5000,
+            'min' => 250,
+            'max' => 500,
         ],
     ];
 
@@ -196,7 +199,7 @@ abstract class TimedChallengeFactory
      * @return Reward
      * @throws TimedChallengeFactoryException
      */
-    protected static function pickReward(
+    public static function pickReward(
         ChallengeType $type,
     ): Reward {
         $rewardsArray = match ($type) {

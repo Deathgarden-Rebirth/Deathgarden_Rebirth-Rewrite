@@ -21,7 +21,9 @@ class GenerateTimedChallenges extends Command
      *
      * @var string
      */
-    protected $signature = 'app:generate-timed-challenges';
+    protected $signature = 'app:generate-timed-challenges
+                            {--refresh-rewards : Give already generated Daily/Weekly challenges that have not started yet a new reward}
+                            {--include-active : With --refresh-rewards, also change the challenges that are running right now}';
 
     /**
      * The console command description.
@@ -40,6 +42,11 @@ class GenerateTimedChallenges extends Command
      */
     public function handle()
     {
+        if ($this->option('refresh-rewards')) {
+            $this->refreshRewards();
+            return;
+        }
+
         $dailyToday = Carbon::today();
         $dailyToday->setTime(static::INTERVAL_HOUR, static::INTERVAL_MINUTE);
 
@@ -64,6 +71,32 @@ class GenerateTimedChallenges extends Command
             foreach ($weeklys as $time)
                 $this->createIfMissing($time, $faction, ChallengeType::Weekly, $log);
         }
+    }
+
+    /**
+     * Challenges are generated ahead of time, so after changing the reward ranges in TimedChallengeFactory the
+     * existing ones still have the old rewards. Event challenges are never touched.
+     */
+    protected function refreshRewards(): void
+    {
+        $column = $this->option('include-active') ? 'end_time' : 'start_time';
+
+        $challenges = TimedChallenge::whereIn('type', [ChallengeType::Daily, ChallengeType::Weekly])
+            ->where($column, '>', Carbon::now())
+            ->orderBy('start_time')
+            ->get();
+
+        foreach ($challenges as $challenge) {
+            $old = $challenge->getRewards()[0] ?? null;
+            $new = TimedChallengeFactory::pickReward($challenge->type);
+            $challenge->rewards = [$new];
+            $challenge->save();
+
+            $this->line(sprintf('%s %s %s: %s -> %d %s', $challenge->start_time, $challenge->type->value, $challenge->faction->value,
+                $old === null ? 'none' : $old->amount.' '.$old->id, $new->amount, $new->id));
+        }
+
+        $this->info('Updated the rewards of '.$challenges->count().' challenge(s).');
     }
 
     protected function createIfMissing(Carbon $time, Faction $faction, ChallengeType $type, $log): void

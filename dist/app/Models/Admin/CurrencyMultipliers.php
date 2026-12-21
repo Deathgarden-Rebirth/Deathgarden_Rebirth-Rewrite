@@ -19,4 +19,9 @@ class CurrencyMultipliers extends AbstractFileBasedModel
     {
         return new static();
     }
+
+    public function anyMultiplierActive(): bool
+    {
+        return $this->currencyA !== 1 || $this->currencyB !== 1 || $this->currencyC !== 1;
+    }
 }

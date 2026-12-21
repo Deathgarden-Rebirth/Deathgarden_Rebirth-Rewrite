@@ -68,4 +68,17 @@ class ExperienceMultipliers extends AbstractFileBasedModel
     {
         return new static();
     }
+
+    // Check if any modifier is other than 1
+    public function anyModifierActive(): bool {
+        return $this->constructDefeats !== 1 ||
+            $this->downing !== 1 ||
+            $this->drones !== 1 ||
+            $this->execution !== 1 ||
+            $this->gardenFinale !== 1 ||
+            $this->hacking !== 1 ||
+            $this->hunterClose !== 1 ||
+            $this->resources !== 1 ||
+            $this->teamActions !== 1;
+    }
 }

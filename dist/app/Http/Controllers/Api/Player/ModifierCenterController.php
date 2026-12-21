@@ -17,7 +17,7 @@ class ModifierCenterController extends Controller
      *
      * @return false|string
      */
-    public function modifiersMe(string $userId)
+    public function modifiersMe(?string $userId = null)
     {
         $experience = ExperienceMultipliers::get();
         $currency = CurrencyMultipliers::get();

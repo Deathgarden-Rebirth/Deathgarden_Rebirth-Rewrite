@@ -33,13 +33,13 @@ class ModifiersMeResponse implements \JsonSerializable
         ];
 
         if($this->currMulti->anyMultiplierActive()) {
-             if($this->currMulti->currencyA !== 1) {
+             if($this->currMulti->currencyA != 1) {
                  $data['effects']['CurrencyListPercent']['currencyA'] = $this->currMulti->currencyA * 100 - 100;
              }
-             if($this->currMulti->currencyB !== 1) {
+             if($this->currMulti->currencyB != 1) {
                  $data['effects']['CurrencyListPercent']['currencyB'] = $this->currMulti->currencyB * 100 - 100;
              }
-             if($this->currMulti->currencyC !== 1) {
+             if($this->currMulti->currencyC != 1) {
                  $data['effects']['CurrencyListPercent']['currencyC'] = $this->currMulti->currencyC * 100 - 100;
              }
         }
@@ -53,7 +53,7 @@ class ModifiersMeResponse implements \JsonSerializable
 
                 $value = $this->expMulti->getEventTypeMultiplier($type);
 
-                if($value !== 1.0) {
+                if($value != 1) {
                     $data['effects']['ProgressionExperiencePerEventType'][$type->value] = $value * 100 - 100;
                 }
             }

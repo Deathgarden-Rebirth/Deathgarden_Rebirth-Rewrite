@@ -357,6 +357,54 @@ test('getChallenges hides the challenges of a playtest from other players', func
         ->and($paths(eventPlayer('Tester', Roles::Playtester)))->toBe([EVENT_DELIVER, EVENT_REVIVE]);
 });
 
+test('a playtest of an already scheduled event shows its challenges right away', function () {
+    $editor = app(GameEventEditor::class);
+    $event = challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 500)]);
+    $event = $editor->save($event, eventPayload($event, ['starts_at' => now()->addWeek()->format('Y-m-d\TH:i'), 'ends_at' => now()->addWeeks(2)->format('Y-m-d\TH:i')]));
+    $event = $editor->release($event);
+    expect(TimedChallenge::currentChallenges()->count())->toBe(0);
+
+    $event = $editor->startPlaytest($event);
+    expect(TimedChallenge::currentChallenges()->count())->toBe(1);
+
+    // And they wait again for the start once it is released
+    $editor->release($event);
+    expect(TimedChallenge::currentChallenges()->count())->toBe(0);
+});
+
+test('a playtest that is over can be changed and released', function () {
+    $this->withoutVite();
+    $editor = app(GameEventEditor::class);
+    $event = $editor->startPlaytest(eventPass([eventCurrency('CurrencyA', 500)]));
+    $this->travelTo($event->claimUntil()->addMinute());
+    $this->artisan('game-events:settle')->assertSuccessful();
+
+    $this->actingAs(eventPlayer('Admin', Roles::Admin))->withoutMiddleware([\App\Http\Middleware\AccessLogger::class]);
+    $this->get(route('game-events.edit', $event))->assertOk()->assertSee('Playtest over')->assertSee('Back to draft');
+
+    $event = $editor->withdraw($event->fresh());
+    $event = $editor->save($event, eventPayload($event, ['starts_at' => now()->subHour()->format('Y-m-d\TH:i'), 'ends_at' => now()->addWeek()->format('Y-m-d\TH:i')]));
+    $editor->release($event);
+    expect(GameEvent::visibleTo(eventPlayer())->modelKeys())->toBe([$event->id]);
+});
+
+test('a last piece that comes by inbox also brings the outfit itself', function () {
+    $pieces = [eventItem('A_Item_Head'), eventItem('A_Item_Body')];
+    $set = eventItem('A_Fullset_Item_Night', pieces: $pieces);
+    $event = app(GameEventEditor::class)->release(eventPass(array_map(fn ($piece) => eventItemTier($piece), $pieces), set: $set));
+    $complete = eventPlayer();
+    $half = eventPlayer('Half');
+    eventService()->addMatchExperience($complete, $complete->playerData(), 2000, now());
+    eventService()->addMatchExperience($half, $half->playerData(), 1000, now());
+    eventService()->claim($complete, $event, $event->tiers()->value('id'));
+
+    $this->travelTo($event->claimUntil()->addMinute());
+    $this->artisan('game-events:settle')->assertSuccessful();
+    $items = fn (User $user) => array_column(InboxMessage::where('user_id', $user->id)->sole()->claimable, 'id');
+    expect($items($complete))->toBe([$pieces[1]->id, $set->id])
+        ->and($items($half))->toBe([$pieces[0]->id]);
+});
+
 test('extending an event moves the end of its challenges', function () {
     $event = app(GameEventEditor::class)->release(challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 500)]));
     $end = now()->addMonth()->startOfMinute();
@@ -510,7 +558,9 @@ test('the game gets its events, claims, and is told when it cannot', function ()
     expect($json['name'])->toBe('Winterlich')
         ->and($json['xp'])->toBe(1200)
         ->and($json['unlockedTiers'])->toBe(1)
-        ->and($json['pages'][0]['title'])->toBe('Way of the Warlord')
+        // The game knows the outfit's name in the player's language
+        ->and($json['pages'][0]['title'])->toBe('')
+        ->and($json['pages'][0]['setId'])->toBe(str_replace('-', '', $set->id))
         ->and(array_column($json['pages'][0]['tiers'], 'xp'))->toBe([1000, 2000])
         ->and($json['pages'][0]['tiers'][0]['reward']['id'])->toBe(str_replace('-', '', $head->id));
 

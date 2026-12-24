@@ -168,7 +168,7 @@ class GameEventService
                 return $claim;
             })->all();
 
-            $this->completeOutfits($event, $tiers, $playerData);
+            $playerData->inventory()->syncWithoutDetaching($this->completedOutfits($event, $tiers, $playerData));
             $playerData->save();
 
             return ['claims' => $claims, 'playerData' => $playerData];
@@ -191,7 +191,7 @@ class GameEventService
 
         // A playtest leaves nothing behind
         if ($event->status === GameEventStatus::Released) {
-            $event->load('tiers.page', 'challenges');
+            $event->load('pages', 'tiers', 'challenges');
 
             foreach ($this->participants($event)->chunk(500) as $ids) {
                 foreach (PlayerData::whereIn('id', $ids)->get() as $playerData) {
@@ -250,6 +250,9 @@ class GameEventService
                 else
                     $items[$reward['id']] = 1;
             }
+
+            foreach ($this->completedOutfits($event, $tiers, $playerData, array_keys($items)) as $setId)
+                $items[$setId] = 1;
 
             $claimable = [];
             foreach ($currencies as $id => $amount)
@@ -353,16 +356,26 @@ class GameEventService
 
     /**
      * Buying an outfit also gives the outfit itself (PurchaseController::purchaseSet), so the last piece of it does too.
+     *
+     * @param string[] $alsoOwned item ids the player is about to get
+     * @return string[] outfits that are complete with these tiers and not owned yet
      */
-    private function completeOutfits(GameEvent $event, Collection $claimedTiers, PlayerData $playerData): void
+    private function completedOutfits(GameEvent $event, Collection $tiers, PlayerData $playerData, array $alsoOwned = []): array
     {
-        $sets = $event->pages->whereIn('id', $claimedTiers->pluck('game_event_page_id'))->pluck('set_item_id')->filter()->unique();
+        $sets = CatalogItem::with('bundleItems:id')
+            ->findMany($event->pages->whereIn('id', $tiers->pluck('game_event_page_id'))->pluck('set_item_id')->filter()->unique());
+        if ($sets->isEmpty())
+            return [];
 
-        foreach (CatalogItem::with('bundleItems:id')->findMany($sets) as $set) {
-            $pieces = $set->bundleItems->pluck('id');
-            if ($pieces->isNotEmpty() && $playerData->inventory()->whereIn('catalog_items.id', $pieces)->count() === $pieces->count())
-                $playerData->inventory()->syncWithoutDetaching([$set->id]);
-        }
+        $wanted = $sets->pluck('id')->merge($sets->flatMap->bundleItems->pluck('id'))->unique();
+        $owned = $playerData->inventory()->whereIn('catalog_items.id', $wanted)->pluck('catalog_items.id')->merge($alsoOwned);
+
+        return $sets
+            ->filter(fn (CatalogItem $set) => $set->bundleItems->isNotEmpty()
+                && ! $owned->contains($set->id)
+                && $set->bundleItems->pluck('id')->diff($owned)->isEmpty())
+            ->pluck('id')
+            ->all();
     }
 
     public function ownsItem(PlayerData $playerData, string $itemId): bool

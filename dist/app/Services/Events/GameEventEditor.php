@@ -81,7 +81,9 @@ class GameEventEditor
             if ($event->updated_at?->getTimestamp() !== (int) $data['version'])
                 throw new GameEventException('Somebody else saved this event in the meantime. Reload the page to get their version.', 409);
             if ($event->settled_at !== null)
-                throw new GameEventException('This event is over and its rewards were sent out. Copy it to run it again.', 409);
+                throw new GameEventException($event->status === GameEventStatus::Playtest
+                    ? 'This playtest is over. Put the event back to draft to change it.'
+                    : 'This event is over and its rewards were sent out. Copy it to run it again.', 409);
 
             if ($event->isPublic())
                 $this->checkLiveChanges($event, $data);
@@ -147,6 +149,8 @@ class GameEventEditor
             $this->assertReady($event);
             $this->removeProgress($event);
             $event->status = GameEventStatus::Released;
+            // A playtest that ran to its end is closed as well
+            $event->settled_at = null;
             $event->save();
             $this->syncTimedChallenges($event);
 
@@ -165,6 +169,7 @@ class GameEventEditor
 
             $this->removeProgress($event);
             $event->status = GameEventStatus::Draft;
+            $event->settled_at = null;
             $event->save();
 
             return $event;
@@ -226,6 +231,8 @@ class GameEventEditor
             // A playtest runs right away, whatever the start date says
             if ($event->status === GameEventStatus::Released)
                 $timed->start_time = $event->starts_at;
+            elseif ($timed->start_time->isFuture())
+                $timed->start_time = now();
             $timed->end_time = $event->ends_at;
             // The rewards are on the tiers and have to be claimed; what is in here would be granted on completion
             $timed->rewards = [];

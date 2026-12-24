@@ -47,8 +47,8 @@ class GameEventEntry
             'unlockedTiers' => $unlocked,
             'claimedTiers' => $claims->count(),
             'pages' => $event->pages->map(fn (GameEventPage $page) => [
-                'title' => GameEvent::localized($page->title, $language)
-                    ?? ($page->setItem === null ? '' : GameEventPage::readableItemName($page->setItem->display_name)),
+                // Empty without an own title: the game has the name of the outfit (setId) in the player's language
+                'title' => GameEvent::localized($page->title, $language) ?? '',
                 'character' => $page->character,
                 'setId' => $page->set_item_id === null ? null : static::hex($page->set_item_id),
                 'tiers' => $page->tiers->map(fn ($tier) => [

@@ -1,4 +1,5 @@
 @php
+    use App\Enums\Game\GameEventStatus;
     use App\Http\Controllers\Web\Admin\Tools\GameEventsController;
 
     /** @var \App\Models\Game\Events\GameEvent $event */
@@ -9,15 +10,16 @@
     /** @var string $timezone */
 
     $phase = $event->phase();
+    $playtest = $event->status === GameEventStatus::Playtest;
     $locked = $event->isPublic();
     $over = $event->settled_at !== null;
     [$tone, $label, $explanation] = match ($phase) {
         'draft' => ['slate', 'Draft', 'Only visible here.'],
-        'playtest' => ['purple', 'Playtest', 'Playtesters and admins see it in the game now. Their progress is removed with the release.'],
+        'playtest' => ['purple', 'Playtest', 'Playtesters and admins see it in the game now. The release removes their progress, but they keep the items and currencies they claimed.'],
         'scheduled' => ['sky', 'Scheduled', 'Starts by itself for everybody '.$event->starts_at->diffForHumans().'.'],
         'live' => ['green', 'Live', 'Ends by itself '.$event->ends_at->diffForHumans().'.'],
         'claiming' => ['amber', 'Over, claims open', 'Unlocked rewards can be claimed until '.$event->claimUntil()->format('D j M, H:i').'. What is left then goes to the inboxes.'],
-        default => ['slate', 'Ended', $over ? 'Finished '.$event->settled_at->format('D j M Y, H:i').'.' : 'Being finished within the next minutes.'],
+        default => $playtest ? ['slate', 'Playtest over', 'Put it back to draft to change its dates and go on.'] : ['slate', 'Ended', $over ? 'Finished '.$event->settled_at->format('D j M Y, H:i').'.' : 'Being finished within the next minutes.'],
     };
 @endphp
 
@@ -39,10 +41,10 @@
                     <p class="mt-2 text-slate-300">{{ $explanation }}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2" :class="dirty && 'pointer-events-none opacity-40'" :title="dirty ? 'Save your changes first' : ''">
-                    @if(in_array($phase, ['draft', 'playtest', 'scheduled'], true))
-                        @if($phase !== 'playtest')
+                    @if(! $locked)
+                        @if(! $playtest)
                             <form method="post" action="{{ route('game-events.playtest', $event) }}">@csrf
-                                <x-admin.ui.button :disabled="$check['errors'] !== []">Start playtest</x-admin.ui.button>
+                                <x-admin.ui.button :disabled="$check['errors'] !== []" title="For playtesters and admins. What they claim is real, they keep it.">Start playtest</x-admin.ui.button>
                             </form>
                         @endif
                         @if($phase !== 'scheduled')
@@ -293,7 +295,7 @@
                     <div class="mt-4 flex flex-col gap-4">
                         <x-admin.ui.field label="Start" for="starts-at"><input id="starts-at" type="datetime-local" class="admin-field" x-model="state.starts_at" @disabled($locked)></x-admin.ui.field>
                         <x-admin.ui.field label="End" for="ends-at"><input id="ends-at" type="datetime-local" class="admin-field" x-model="state.ends_at"></x-admin.ui.field>
-                        <x-admin.ui.field label="Days to claim after the end" for="claim-days" hint="Unclaimed rewards then go to the players' inboxes.">
+                        <x-admin.ui.field label="Days to claim after the end" for="claim-days" hint="Unclaimed rewards then go to the players' inboxes. With 0, matches that are still running at the end may not count.">
                             <input id="claim-days" type="number" min="0" max="60" class="admin-field" x-model.number="state.claim_days">
                         </x-admin.ui.field>
                     </div>

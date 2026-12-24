@@ -29,7 +29,7 @@ class GameEventController extends Controller
         return response()->json([
             'serverTime' => now()->getTimestamp(),
             'events' => GameEvent::visibleTo($user)
-                ->load('pages.tiers', 'pages.setItem', 'tiers', 'challenges')
+                ->load('pages.tiers', 'tiers', 'challenges')
                 ->map(fn (GameEvent $event) => GameEventEntry::make($event, $playerData, $this->service, $language))
                 ->all(),
         ]);
@@ -46,7 +46,7 @@ class GameEventController extends Controller
         ]);
 
         $user = Auth::user();
-        $event = GameEvent::with('pages.tiers', 'pages.setItem', 'tiers', 'challenges')->find($data['eventId']);
+        $event = GameEvent::with('pages.tiers', 'tiers', 'challenges')->find($data['eventId']);
         if ($event === null)
             return response()->json(['message' => 'Event not found.'], 404);
 

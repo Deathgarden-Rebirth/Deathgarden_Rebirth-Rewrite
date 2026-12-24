@@ -16,4 +16,6 @@ Schedule::command('match-bonuses:expire')->everyMinute()->withoutOverlapping();
 Schedule::command('world-files:prune')->hourly()->withoutOverlapping();
 // Post-match chat filter inbox summaries are sent when a match is archived; this catches matches whose end was never reported
 Schedule::command('chat-filter:send-summaries')->everyTenMinutes()->withoutOverlapping();
+// Rewards that were not claimed by the end of an event's claim period go to the inbox
+Schedule::command('game-events:settle')->everyFiveMinutes()->withoutOverlapping();
 // Schedule::command('app:set-currency-modifiers')->hourlyAt(1);

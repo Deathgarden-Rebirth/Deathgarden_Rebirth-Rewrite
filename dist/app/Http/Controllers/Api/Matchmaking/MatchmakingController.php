@@ -30,6 +30,7 @@ use App\Models\Admin\Versioning\CurrentGameVersion;
 use App\Models\Game\Matchmaking\Game;
 use App\Models\Game\Matchmaking\QueuedPlayer;
 use App\Models\User\User;
+use App\Services\Events\GameEventService;
 use Auth;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -357,6 +358,13 @@ class MatchmakingController extends Controller
                     $gainedCurrencyB,
                     $gainedCurrencyC,
                 );
+
+                // Event passes. The match is archived already, a problem here must not make the game send it again
+                try {
+                    app(GameEventService::class)->addMatchExperience($user, $playerData, $experienceSum, $game->created_at);
+                } catch (\Throwable $e) {
+                    Log::error('Event experience could not be saved', ['user' => $user->id, 'match' => $game->id, 'xp' => $experienceSum, 'error' => $e->getMessage()]);
+                }
             });
         } catch (LockTimeoutException $e) {
             return response('The Player end of match request for this user is currently being processed', 409);

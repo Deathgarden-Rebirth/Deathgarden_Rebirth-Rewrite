@@ -45,7 +45,10 @@ class ChallengeController extends Controller
         $user = $request->user;
         $timedChallenges = TimedChallenge::currentChallenges()
             ->where('type', $request->type)
-            ->get();
+            ->with('gameEvent')
+            ->get()
+            // Challenges of an event that is only playtested are for playtesters
+            ->filter(fn (TimedChallenge $challenge) => $challenge->gameEvent === null || $challenge->gameEvent->isVisibleTo($user));
 
         $challenges = [];
         $timedChallenges->each(function (TimedChallenge $challenge) use (&$challenges, $user) {

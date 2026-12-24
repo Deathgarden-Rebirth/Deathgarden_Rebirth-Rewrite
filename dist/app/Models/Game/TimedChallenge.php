@@ -6,11 +6,13 @@ use App\Enums\Game\ChallengeType;
 use App\Enums\Game\Faction;
 use App\Enums\Game\RewardType;
 use App\Http\Responses\Api\General\Reward;
+use App\Models\Game\Events\GameEvent;
 use App\Models\User\PlayerData;
 use Carbon\Carbon;
 use Eloquent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
@@ -69,6 +71,14 @@ class TimedChallenge extends Model
     public function playerData(): BelongsToMany
     {
         return $this->belongsToMany(PlayerData::class)->withPivot(['progress', 'claimed']);
+    }
+
+    /**
+     * The event this challenge belongs to, null for daily, weekly and separately created event challenges.
+     */
+    public function gameEvent(): BelongsTo
+    {
+        return $this->belongsTo(GameEvent::class);
     }
 
     public static function currentChallenges(): Eloquent|Builder {

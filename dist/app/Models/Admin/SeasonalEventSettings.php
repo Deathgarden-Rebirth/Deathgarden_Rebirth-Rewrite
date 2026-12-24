@@ -4,6 +4,7 @@ namespace App\Models\Admin;
 
 use App\Enums\Game\SeasonalEvent;
 use App\Models\AbstractFileBasedModel;
+use App\Models\Game\Events\GameEvent;
 
 /**
  * The seasonal event switch: which event the game shows, and from when until when.
@@ -38,13 +39,14 @@ class SeasonalEventSettings extends AbstractFileBasedModel
     public int $mapShare = 50;
 
     /**
-     * The event that runs right now, null when there is none.
+     * The event that runs right now, null when there is none. The switch goes first; without it the decoration of the
+     * running event of the Events page is used.
      */
     public static function current(): ?SeasonalEvent
     {
         $settings = static::get();
 
-        return $settings->isRunning() ? $settings->selected() : null;
+        return $settings->isRunning() ? $settings->selected() : GameEvent::currentDecoration();
     }
 
     /**

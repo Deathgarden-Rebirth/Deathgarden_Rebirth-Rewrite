@@ -32,6 +32,7 @@ abstract class AdminToolController extends Controller
             LauncherController::class,
             LogViewerController::class,
             MatchConfigurationController::class,
+            GameEventsController::class,
             MatchAnalyticsController::class,
             UsersController::class,
             ChatMessageController::class,

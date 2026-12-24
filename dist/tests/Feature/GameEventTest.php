@@ -1,0 +1,564 @@
+<?php
+
+use App\Enums\Auth\Permissions;
+use App\Enums\Auth\Roles;
+use App\Enums\Game\Characters;
+use App\Enums\Game\CharacterState;
+use App\Enums\Game\ExperienceEventType;
+use App\Enums\Game\GameEventStatus;
+use App\Enums\Game\GameEventType;
+use App\Enums\Game\ItemQuality;
+use App\Enums\Game\SeasonalEvent;
+use App\Exceptions\GameEventException;
+use App\Http\Controllers\Api\Player\ChallengeController;
+use App\Http\Controllers\Web\Admin\Tools\AdminToolController;
+use App\Http\Controllers\Web\Admin\Tools\GameEventsController;
+use App\Models\Admin\ExperienceMultipliers;
+use App\Models\Admin\SeasonalEventSettings;
+use App\Models\Game\CatalogItem;
+use App\Models\Game\Events\GameEvent;
+use App\Models\Game\Inbox\InboxMessage;
+use App\Models\Game\TimedChallenge;
+use App\Models\User\PlayerData;
+use App\Models\User\User;
+use App\Services\Events\GameEventEditor;
+use App\Services\Events\GameEventService;
+use App\Services\Events\GameEventValidator;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+
+const EVENT_DELIVER = '/Game/Challenges/Challenge_Deliver_Runner.Challenge_Deliver_Runner';
+const EVENT_REVIVE = '/Game/Challenges/Progression/General/Challenge_Revive_Runner.Challenge_Revive_Runner';
+const EVENT_EXITS = '/Game/Challenges/Progression/General/Challenge_Exit_Runner.Challenge_Exit_Runner';
+
+beforeEach(function () {
+    Storage::fake('local');
+    (new ReflectionProperty(\App\Models\AbstractFileBasedModel::class, 'disk'))->setValue(null, null);
+
+    config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'database.connections.sqlite.url' => null]);
+    DB::purge('sqlite');
+
+    foreach ([
+        '2014_10_12_000000_create_users_table',
+        '2024_02_14_205305_create_permission_tables',
+        '2024_02_14_215520_add_source_to_user',
+        '2024_02_15_012544_create_player_data_table',
+        '2024_02_15_013020_create_character_data_table',
+        '2024_02_16_223813_add_last_known_name_to_users',
+        '2024_02_17_180538_create_catalog_tables',
+        '2024_02_17_190318_create_catalog_meta_gameplay_tags',
+        '2024_02_17_191458_create_catalog_bundle_items_table',
+        '2024_02_20_223106_add_new_character_data',
+        '2024_02_21_234724_add_faction_levels_to_player_data',
+        '2024_02_24_152115_add_currency_to_player_data',
+        '2024_02_24_154905_add_player_inventory_table',
+        '2024_03_01_022841_create_quitter_states_table',
+        '2024_03_02_115041_create_match_configurations_table',
+        '2024_03_02_142500_create_games_table',
+        '2024_05_20_024342_create_inbox_messages_table',
+        '2024_07_31_185616_create_archived_player_progressions_table',
+        '2024_12_03_201112_create_timed_challenges_table',
+        '2024_12_03_203904_create_player_data_timed_chalenge_table',
+        '2026_12_24_230000_create_game_events_tables',
+    ] as $migration)
+        (require database_path("migrations/$migration.php"))->up();
+
+    Role::findOrCreate(Roles::Playtester->value);
+    $this->freezeSecond();
+});
+
+function eventPlayer(string $name = 'Player', ?Roles $role = null): User
+{
+    $user = new User();
+    $user->id = Str::uuid()->toString();
+    $user->steam_id = random_int(1, PHP_INT_MAX);
+    $user->last_known_username = $name;
+    $user->saveQuietly();
+
+    // Without the default items and characters a real registration adds
+    $data = new PlayerData();
+    $data->user_id = $user->id;
+    $data->saveQuietly();
+
+    if ($role !== null)
+        $user->assignRole($role->value);
+
+    return $user;
+}
+
+function eventItem(string $name, ItemQuality $quality = ItemQuality::Epic, array $pieces = []): CatalogItem
+{
+    $item = new CatalogItem();
+    $item->forceFill([
+        'id' => Str::uuid()->toString(), 'display_name' => $name, 'initial_quantity' => 0, 'consumable' => false, 'purchasable' => true,
+        'meta_min_player_level' => 0, 'meta_min_character_level' => 0, 'meta_is_unbreakable_fullset' => false,
+        'meta_origin' => 'None', 'meta_quality' => $quality->value, 'meta_group_type' => '', 'meta_has_bundle_items' => $pieces !== [],
+    ])->save();
+    $item->bundleItems()->sync(array_map(fn ($piece) => $piece->id, $pieces));
+
+    return $item;
+}
+
+function eventCurrency(string $currency, int $amount, int $xp = 1000): array
+{
+    return ['reward_type' => 'currency', 'reward_id' => $currency, 'amount' => $amount, 'required_xp' => $xp];
+}
+
+function eventItemTier(CatalogItem $item, int $xp = 1000): array
+{
+    return ['reward_type' => 'inventory', 'reward_id' => $item->id, 'amount' => 1, 'required_xp' => $xp];
+}
+
+/** What the editor page sends */
+function eventPayload(GameEvent $event, array $change = []): array
+{
+    $event = $event->fresh(['pages.tiers', 'challenges']);
+
+    return array_replace([
+        'version' => $event->updated_at->getTimestamp(),
+        'type' => $event->type->value,
+        'name' => $event->name,
+        'claim_days' => $event->claim_days,
+        'starts_at' => $event->starts_at?->format('Y-m-d\TH:i') ?? now()->subDay()->format('Y-m-d\TH:i'),
+        'ends_at' => $event->ends_at?->format('Y-m-d\TH:i') ?? now()->addWeek()->format('Y-m-d\TH:i'),
+        'pages' => $event->pages->map(fn ($page) => [
+            ...$page->only(['id', 'set_item_id', 'title']),
+            'tiers' => $page->tiers->map(fn ($tier) => [...$tier->only(['id', 'reward_id', 'amount', 'required_xp']), 'reward_type' => $tier->reward_type->value])->all(),
+        ])->all(),
+        'challenges' => $event->challenges->map(fn ($c) => [...$c->only(['id', 'blueprint_path', 'completion_value']), 'faction' => $c->faction->value])->all(),
+    ], $change);
+}
+
+function eventPass(array $tiers, array $change = [], ?CatalogItem $set = null): GameEvent
+{
+    $editor = app(GameEventEditor::class);
+    $event = $editor->create('Winter Pass', GameEventType::Xp);
+
+    return $editor->save($event, eventPayload($event, [
+        'pages' => [['set_item_id' => $set?->id, 'title' => ['en' => 'Page'], 'tiers' => $tiers]], ...$change,
+    ]));
+}
+
+function challengeEvent(array $challenges, array $tiers): GameEvent
+{
+    $editor = app(GameEventEditor::class);
+    $event = $editor->create('Launch', GameEventType::Challenges);
+
+    return $editor->save($event, eventPayload($event, [
+        'pages' => [['title' => ['en' => 'Page'], 'tiers' => $tiers]],
+        'challenges' => array_map(fn ($c) => ['blueprint_path' => $c[0], 'faction' => 'Runner', 'completion_value' => $c[1]], $challenges),
+    ]));
+}
+
+function eventService(): GameEventService
+{
+    return app(GameEventService::class);
+}
+
+function eventReport(User $user, TimedChallenge $challenge, int $progress, bool $complete = false): void
+{
+    // The game asks for the progress first, which links the player to the challenge
+    $challenge->getProgressForPlayer($user->playerData()->id);
+    $controller = new ChallengeController();
+    $id = 'Timed:'.$challenge->id;
+    $complete
+        ? (fn () => $this->setChallengeAsCompleted($id, $user))->call($controller)
+        : (fn () => $this->addProgressToChallenge($id, $progress, $user))->call($controller);
+}
+
+test('match experience unlocks tiers and only counts for matches that started during the event', function () {
+    $event = app(GameEventEditor::class)->release(eventPass([eventCurrency('CurrencyA', 500), eventCurrency('CurrencyB', 200, 2000)]));
+    $user = eventPlayer();
+    $data = $user->playerData();
+
+    eventService()->addMatchExperience($user, $data, 900, $event->starts_at->copy()->subMinute());
+    expect(eventService()->experienceOf($event, $data))->toBe(0);
+
+    eventService()->addMatchExperience($user, $data, 999, now());
+    expect(eventService()->unlockedTierCount($event, $data))->toBe(0);
+    eventService()->addMatchExperience($user, $data, 1, now());
+    expect(eventService()->unlockedTierCount($event, $data))->toBe(1);
+
+    // Started in time, reported after the end
+    $this->travelTo($event->ends_at->copy()->addMinutes(20));
+    eventService()->addMatchExperience($user, $data, 2000, $event->ends_at->copy()->subMinute());
+    eventService()->addMatchExperience($user, $data, 5000, now());
+    expect(eventService()->experienceOf($event, $data))->toBe(3000)
+        ->and(eventService()->unlockedTierCount($event, $data))->toBe(2);
+});
+
+test('the end of a match adds its experience with the bonus, once', function () {
+    (require database_path('migrations/2024_07_31_185625_create_archived_games_table.php'))->up();
+    (require database_path('migrations/2026_12_12_060000_add_match_size_and_base_gains_to_archives.php'))->up();
+
+    $event = app(GameEventEditor::class)->release(eventPass([eventCurrency('CurrencyA', 500)]));
+    $user = eventPlayer();
+    $user->playerData()->quitterState()->create();
+    $user->playerData()->characterDataForCharacter(Characters::Smoke);
+
+    $type = ExperienceEventType::TeamActions;
+    $multipliers = ExperienceMultipliers::get();
+    $multipliers->setEventTypeMultiplier($type, 2);
+    $multipliers->save();
+
+    $configuration = DB::table('match_configurations')->insertGetId(['name' => 'Test', 'enabled' => true, 'weight' => 1, 'hunters' => 1, 'runners' => 5, 'asset_path' => '']);
+    $match = Str::uuid()->toString();
+    DB::table('games')->insert(['id' => $match, 'status' => 'Closed', 'creator_user_id' => $user->id, 'match_configuration_id' => $configuration,
+        'created_at' => now()->subMinutes(10), 'updated_at' => now()]);
+
+    $request = ['data' => [
+        'playerId' => $user->id, 'faction' => 'Runner', 'characterGroup' => 'RunnerGroupE', 'playtime' => 600, 'platform' => 'PC', 'hasQuit' => false,
+        'characterState' => CharacterState::cases()[0]->value, 'matchId' => $match, 'matchGameMode' => 'x',
+        'experienceEvents' => [['type' => $type->value, 'amount' => 300]], 'earnedCurrencies' => [], 'completedChallenges' => [],
+    ]];
+    $this->actingAs(User::find($user->id))->withoutMiddleware();
+    $this->postJson('/api/v1/extensions/progression/playerEndOfMatch', $request)->assertOk();
+    $this->postJson('/api/v1/extensions/progression/playerEndOfMatch', $request)->assertOk();
+
+    expect(eventService()->experienceOf($event, $user->playerData()))->toBe(600);
+});
+
+test('a reward can be claimed once, and only when it is unlocked', function () {
+    $head = eventItem('RN_X_Head_Item_Mask');
+    $event = app(GameEventEditor::class)->release(eventPass([eventItemTier($head), eventCurrency('CurrencyA', 500)]));
+    $user = eventPlayer();
+    [$first, $second] = $event->tiers()->get()->all();
+    eventService()->addMatchExperience($user, $user->playerData(), 1500, now());
+
+    expect(fn () => eventService()->claim($user, $event, $second->id))->toThrow(GameEventException::class);
+
+    $result = eventService()->claim($user, $event, $first->id);
+    expect($result['claims'])->toHaveCount(1)
+        ->and($result['claims'][0]->compensated)->toBeFalse()
+        ->and($user->playerData()->inventory()->pluck('catalog_items.id')->all())->toBe([$head->id]);
+
+    expect(fn () => eventService()->claim($user, $event, $first->id))->toThrow(GameEventException::class)
+        ->and(eventService()->claim($user, $event)['claims'])->toBe([])
+        ->and($user->playerData()->currency_a)->toBe(1000);
+});
+
+test('claiming everything adds up currencies and gives the outfit itself with its last piece', function () {
+    $pieces = [eventItem('A_Item_Head'), eventItem('A_Item_Body')];
+    $set = eventItem('A_Fullset_Item_Night', pieces: $pieces);
+    $event = app(GameEventEditor::class)->release(eventPass([eventItemTier($pieces[0]), eventCurrency('CurrencyC', 300), eventItemTier($pieces[1])], set: $set));
+    $user = eventPlayer();
+
+    eventService()->addMatchExperience($user, $user->playerData(), 2000, now());
+    eventService()->claim($user, $event);
+    expect($user->playerData()->currency_c)->toBe(800)
+        ->and($user->playerData()->inventory()->whereKey($set->id)->exists())->toBeFalse();
+
+    eventService()->addMatchExperience($user, $user->playerData(), 1000, now());
+    eventService()->claim($user, $event);
+    expect($user->playerData()->inventory()->whereKey($set->id)->exists())->toBeTrue();
+});
+
+test('an item the player already owns becomes currency by its quality', function () {
+    $epic = eventItem('A_Item_Epic');
+    $other = eventItem('A_Item_Special', ItemQuality::Specialized);
+    $event = app(GameEventEditor::class)->release(eventPass([eventItemTier($epic), eventItemTier($other)], ['compensation' => ['Epic' => ['currency' => 'CurrencyB', 'amount' => 777]]]));
+    $user = eventPlayer();
+    $user->playerData()->inventory()->attach([$epic->id, $other->id]);
+    eventService()->addMatchExperience($user, $user->playerData(), 2000, now());
+
+    $claims = eventService()->claim($user, $event)['claims'];
+    expect(array_map(fn ($c) => [$c->reward_id, $c->amount, $c->compensated], $claims))->toBe([['CurrencyB', 777, true], ['CurrencyA', 800, true]])
+        ->and($user->playerData()->currency_b)->toBe(500 + 777)
+        ->and($user->playerData()->currency_a)->toBe(1000 + 800);
+});
+
+test('a claim waits for the match end of the same player', function () {
+    // The lock name must stay the one playerEndOfMatch uses
+    $source = file_get_contents(app_path('Http/Controllers/Api/Matchmaking/MatchmakingController.php'));
+    expect($source)->toContain("Cache::lock('playerEndOfMatch' . \$user->id)")
+        ->and(GameEventService::walletLockName('x'))->toBe('playerEndOfMatchx');
+});
+
+test('completed challenges unlock tiers in order, without granting anything by themselves', function () {
+    $event = app(GameEventEditor::class)->release(challengeEvent([[EVENT_DELIVER, 50], [EVENT_REVIVE, 5]], [eventCurrency('CurrencyA', 500), eventCurrency('CurrencyB', 100)]));
+    $user = eventPlayer();
+    [$deliver, $revive] = $event->challenges()->with('timedChallenge')->get()->map->timedChallenge->all();
+
+    // The second challenge first: it still unlocks the first tier
+    eventReport($user, $revive, 0, complete: true);
+    expect($user->playerData()->currency_a)->toBe(1000)
+        ->and(eventService()->unlockedTierCount($event->fresh(), $user->playerData()))->toBe(1);
+
+    // A late progress report does not take the completion back
+    eventReport($user, $revive, 2);
+    eventReport($user, $deliver, 49);
+    expect(eventService()->unlockedTierCount($event->fresh(), $user->playerData()))->toBe(1);
+
+    eventService()->claim($user, $event->fresh());
+    expect($user->playerData()->currency_a)->toBe(1500)
+        ->and($user->playerData()->currency_b)->toBe(500);
+});
+
+test('lowering a goal completes the challenge for players who are past it', function () {
+    $event = app(GameEventEditor::class)->release(challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 500)]));
+    $user = eventPlayer();
+    eventReport($user, TimedChallenge::first(), 40);
+
+    $data = eventPayload($event);
+    $data['challenges'][0]['completion_value'] = 40;
+    $event = app(GameEventEditor::class)->save($event, $data);
+
+    expect(TimedChallenge::first()->completion_value)->toBe(40)
+        ->and(eventService()->unlockedTierCount($event, $user->playerData()))->toBe(1);
+});
+
+test('a playtest is only seen by playtesters and admins, and starts right away', function () {
+    $future = ['starts_at' => now()->addWeek()->format('Y-m-d\TH:i'), 'ends_at' => now()->addWeeks(2)->format('Y-m-d\TH:i')];
+    $event = app(GameEventEditor::class)->startPlaytest(eventPass([eventCurrency('CurrencyA', 500)], $future));
+    $tester = eventPlayer('Tester', Roles::Playtester);
+    $normal = eventPlayer('Normal');
+
+    foreach ([$tester, $normal] as $user)
+        eventService()->addMatchExperience($user, $user->playerData(), 1000, now());
+
+    expect(GameEvent::visibleTo($tester)->modelKeys())->toBe([$event->id])
+        ->and(GameEvent::visibleTo($normal)->modelKeys())->toBe([])
+        ->and(eventService()->experienceOf($event, $normal->playerData()))->toBe(0)
+        ->and(eventService()->claim($tester, $event)['claims'])->toHaveCount(1)
+        ->and(fn () => eventService()->claim($normal, $event))->toThrow(GameEventException::class);
+
+    // Everybody starts at zero with the release, which waits for its start date
+    $event = app(GameEventEditor::class)->release($event);
+    expect(eventService()->experienceOf($event, $tester->playerData()))->toBe(0)
+        ->and($event->claims()->count())->toBe(0)
+        ->and($event->phase())->toBe('scheduled')
+        ->and(GameEvent::visibleTo($tester)->all())->toBe([]);
+
+    $this->travelTo(now()->addWeek()->addMinute());
+    expect(GameEvent::visibleTo($normal)->modelKeys())->toBe([$event->id]);
+});
+
+test('getChallenges hides the challenges of a playtest from other players', function () {
+    app(GameEventEditor::class)->startPlaytest(challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 500)]));
+    $separate = new TimedChallenge();
+    $separate->forceFill(['type' => 'Event', 'faction' => 'Runner', 'blueprint_path' => EVENT_REVIVE, 'completion_value' => 5,
+        'start_time' => now()->subHour(), 'end_time' => now()->addDay(), 'rewards' => []])->save();
+
+    $paths = function (User $user) {
+        $response = $this->actingAs($user)->withoutMiddleware()
+            ->postJson('/api/v1/extensions/challenges/getChallenges', ['data' => ['userId' => $user->id, 'challengeType' => 'Event']])
+            ->assertOk();
+
+        return array_column($response->json('challenges'), 'challengeBlueprint');
+    };
+
+    expect($paths(eventPlayer()))->toBe([EVENT_REVIVE])
+        ->and($paths(eventPlayer('Tester', Roles::Playtester)))->toBe([EVENT_DELIVER, EVENT_REVIVE]);
+});
+
+test('extending an event moves the end of its challenges', function () {
+    $event = app(GameEventEditor::class)->release(challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 500)]));
+    $end = now()->addMonth()->startOfMinute();
+    $id = TimedChallenge::first()->id;
+
+    app(GameEventEditor::class)->save($event, eventPayload($event, ['ends_at' => $end->format('Y-m-d\TH:i')]));
+    expect(TimedChallenge::first()->end_time->equalTo($end))->toBeTrue()
+        ->and(TimedChallenge::first()->id)->toBe($id);
+});
+
+test('daily and weekly challenges avoid the challenges of an event', function () {
+    app(GameEventEditor::class)->release(challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 500)]));
+    $this->artisan('app:generate-timed-challenges')->assertSuccessful();
+
+    expect(TimedChallenge::where('type', '!=', 'Event')->count())->toBeGreaterThan(0)
+        ->and(TimedChallenge::where('type', '!=', 'Event')->where('blueprint_path', EVENT_DELIVER)->count())->toBe(0);
+});
+
+test('a running event refuses changes that take something from players', function () {
+    $head = eventItem('A_Item_Head');
+    $event = app(GameEventEditor::class)->release(eventPass([eventItemTier($head), eventCurrency('CurrencyA', 500)]));
+    $user = eventPlayer();
+    eventService()->addMatchExperience($user, $user->playerData(), 1000, now());
+    eventService()->claim($user, $event);
+
+    $refused = function (callable $change) use ($event) {
+        $data = eventPayload($event);
+        $change($data);
+        expect(fn () => app(GameEventEditor::class)->save($event, $data))->toThrow(GameEventException::class);
+    };
+
+    $refused(fn (&$d) => $d['pages'][0]['tiers'][0] = [...$d['pages'][0]['tiers'][0], ...eventCurrency('CurrencyA', 1)]);
+    $refused(fn (&$d) => array_pop($d['pages'][0]['tiers']));
+    $refused(fn (&$d) => $d['pages'][0]['tiers'] = array_reverse($d['pages'][0]['tiers']));
+    $refused(fn (&$d) => $d['pages'][0]['tiers'][1]['required_xp'] = 5000);
+    $refused(fn (&$d) => $d['ends_at'] = now()->addDay()->format('Y-m-d\TH:i'));
+    $refused(fn (&$d) => $d['starts_at'] = now()->addDay()->format('Y-m-d\TH:i'));
+    $refused(fn (&$d) => $d['version'] = 1);
+    expect(fn () => app(GameEventEditor::class)->withdraw($event->fresh()))->toThrow(GameEventException::class);
+
+    // Allowed: other texts, less XP, another reward nobody has yet, one more at the end
+    $data = eventPayload($event, ['name' => ['en' => 'New name', 'de' => 'Neuer Name']]);
+    $data['pages'][0]['tiers'][1] = [...$data['pages'][0]['tiers'][1], 'amount' => 900, 'required_xp' => 500];
+    $data['pages'][0]['tiers'][] = eventCurrency('CurrencyB', 50);
+    $event = app(GameEventEditor::class)->save($event, $data);
+    expect($event->name['de'])->toBe('Neuer Name')
+        ->and($event->tiers->pluck('amount')->all())->toBe([1, 900, 50])
+        ->and($event->claims()->count())->toBe(1);
+});
+
+test('what was not claimed goes to the inbox once, after the claim period', function () {
+    $pieces = [eventItem('A_Item_Head'), eventItem('A_Item_Owned')];
+    $tiers = [eventItemTier($pieces[0]), eventCurrency('CurrencyA', 500), eventCurrency('CurrencyA', 250), eventItemTier($pieces[1]), eventCurrency('CurrencyB', 99)];
+    $event = app(GameEventEditor::class)->release(eventPass($tiers));
+    $user = eventPlayer();
+    $nothing = eventPlayer('Nothing unlocked');
+    $user->playerData()->inventory()->attach($pieces[1]->id);
+    eventService()->addMatchExperience($user, $user->playerData(), 4000, now());
+    eventService()->addMatchExperience($nothing, $nothing->playerData(), 10, now());
+    eventService()->claim($user, $event, $event->tiers()->where('position', 2)->value('id'));
+
+    // Rewards can still be claimed after the end
+    $this->travelTo($event->claimUntil()->subMinute());
+    $this->artisan('game-events:settle')->assertSuccessful();
+    expect(InboxMessage::count())->toBe(0)->and($event->fresh()->isVisibleTo($user))->toBeTrue();
+
+    $this->travelTo($event->claimUntil()->addMinute());
+    // Another message in the same second, the game could not tell the two apart
+    $other = new InboxMessage();
+    $other->forceFill(['received' => now()->startOfSecond(), 'user_id' => $user->id, 'title' => 't', 'body' => 'b', 'flag' => 'NEW', 'tag' => 't'])->save();
+    $this->artisan('game-events:settle')->assertSuccessful();
+
+    $message = InboxMessage::where('tag', 'Event')->sole();
+    expect($message->user_id)->toBe($user->id)
+        ->and($message->received->equalTo($other->received))->toBeFalse()
+        // 250 left of the currency tiers, and 2000 for the owned epic item
+        ->and($message->claimable)->toBe([
+            ['type' => 'Currency', 'amount' => 2250, 'id' => 'CurrencyA'],
+            ['type' => 'Inventory', 'amount' => 1, 'id' => $pieces[0]->id],
+        ])
+        ->and($event->fresh()->settled_at)->not->toBeNull();
+
+    // Even when the event is handled again
+    DB::table('game_events')->update(['settled_at' => null]);
+    $this->artisan('game-events:settle')->assertSuccessful();
+    expect(InboxMessage::where('tag', 'Event')->count())->toBe(1);
+});
+
+test('a playtest sends nothing to the inbox', function () {
+    $event = app(GameEventEditor::class)->startPlaytest(eventPass([eventCurrency('CurrencyA', 500)]));
+    $tester = eventPlayer('Tester', Roles::Playtester);
+    eventService()->addMatchExperience($tester, $tester->playerData(), 1000, now());
+
+    $this->travelTo($event->claimUntil()->addMinute());
+    $this->artisan('game-events:settle')->assertSuccessful();
+    expect(InboxMessage::count())->toBe(0)->and($event->fresh()->settled_at)->not->toBeNull();
+});
+
+test('incomplete events are not released', function () {
+    $editor = app(GameEventEditor::class);
+    $event = $editor->create('Empty', GameEventType::Challenges);
+    expect(fn () => $editor->release($event))->toThrow(GameEventException::class)
+        ->and($event->fresh()->status)->toBe(GameEventStatus::Draft);
+
+    $event = challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 1), eventCurrency('CurrencyA', 1)]);
+    expect(app(GameEventValidator::class)->check($event)['errors'])->toHaveCount(1)
+        ->and(app(GameEventValidator::class)->check($event)['errors'][0])->toContain('1 challenge(s) do not match 2 reward(s)');
+});
+
+test('warnings name missing translations, double items and unused challenges', function () {
+    $head = eventItem('A_Item_Head');
+    $warnings = app(GameEventValidator::class)->check(eventPass([eventItemTier($head), eventItemTier($head)]))['warnings'];
+    expect(implode("\n", $warnings))->toContain('The name is not translated to German')->toContain('Rewards 1 and 2 are the same item');
+
+    $warnings = app(GameEventValidator::class)->check(challengeEvent([[EVENT_EXITS, 5]], [eventCurrency('CurrencyA', 1)]))['warnings'];
+    expect(implode("\n", $warnings))->toContain('Challenge 1 was never used');
+});
+
+test('a copy is a draft without dates and leaves the original alone', function () {
+    $event = app(GameEventEditor::class)->release(challengeEvent([[EVENT_DELIVER, 50]], [eventCurrency('CurrencyA', 500)]));
+    $copy = app(GameEventEditor::class)->duplicate($event);
+
+    expect($copy->status)->toBe(GameEventStatus::Draft)
+        ->and($copy->starts_at)->toBeNull()
+        ->and($copy->key)->not->toBe($event->key)
+        ->and($copy->tiers()->count())->toBe(1)
+        ->and($copy->challenges()->value('timed_challenge_id'))->toBeNull()
+        ->and(TimedChallenge::count())->toBe(1);
+});
+
+test('the decoration of a running event is used unless the switch picks one', function () {
+    $event = app(GameEventEditor::class)->release(eventPass([eventCurrency('CurrencyA', 500)], ['decoration' => SeasonalEvent::LunarNewYear->value]));
+    expect(SeasonalEventSettings::current())->toBe(SeasonalEvent::LunarNewYear);
+
+    app(GameEventEditor::class)->end($event->fresh());
+    expect(SeasonalEventSettings::current())->toBeNull();
+});
+
+test('the game gets its events, claims, and is told when it cannot', function () {
+    $head = eventItem('RN_X_Head_Item_Life_in_the_Ruins');
+    $set = eventItem('RN_X_Fullset_Item_Way_of_the_Warlord', pieces: [$head]);
+    $event = eventPass([eventItemTier($head), eventCurrency('CurrencyA', 500)], ['name' => ['en' => 'Winter', 'de' => 'Winterlich'], 'pages' => [
+        ['set_item_id' => $set->id, 'title' => [], 'tiers' => [eventItemTier($head), eventCurrency('CurrencyA', 500)]],
+    ]]);
+    app(GameEventEditor::class)->release($event);
+    $user = eventPlayer();
+    eventService()->addMatchExperience($user, $user->playerData(), 1200, now());
+
+    $this->actingAs($user)->withoutMiddleware();
+    $json = $this->getJson('/api/v1/extensions/events?language=de-DE')->assertOk()->json('events.0');
+    expect($json['name'])->toBe('Winterlich')
+        ->and($json['xp'])->toBe(1200)
+        ->and($json['unlockedTiers'])->toBe(1)
+        ->and($json['pages'][0]['title'])->toBe('Way of the Warlord')
+        ->and(array_column($json['pages'][0]['tiers'], 'xp'))->toBe([1000, 2000])
+        ->and($json['pages'][0]['tiers'][0]['reward']['id'])->toBe(str_replace('-', '', $head->id));
+
+    $this->postJson('/api/v1/extensions/events/claim', ['eventId' => $event->id])->assertOk()
+        ->assertJsonPath('claimed.0.reward.type', 'inventory')
+        ->assertJsonPath('event.claimedTiers', 1)
+        ->assertJsonPath('wallet.0.balance', 1000);
+    $this->postJson('/api/v1/extensions/events/claim', ['eventId' => $event->id, 'tierId' => $json['pages'][0]['tiers'][0]['id']])->assertStatus(409);
+    $this->postJson('/api/v1/extensions/events/claim', ['eventId' => 999])->assertNotFound();
+});
+
+test('events are an admin tool for admins only', function () {
+    expect(AdminToolController::getAllTools())->toContain(GameEventsController::class)
+        ->and(GameEventsController::getNeededPermission())->toBe(Permissions::GAME_EVENTS->value)
+        ->and(Route::has(GameEventsController::class))->toBeTrue()
+        ->and(Permission::findByName(Permissions::GAME_EVENTS->value)->roles->pluck('name')->all())->toBe([Roles::Admin->value]);
+});
+
+test('the admin pages open and save', function () {
+    $this->withoutVite();
+    $head = eventItem('RN_X_Head_Item_Life_in_the_Ruins');
+    eventItem('RN_X_Fullset_Item_Set', pieces: [$head]);
+    $admin = eventPlayer('Admin', Roles::Admin);
+    $this->actingAs($admin)->withoutMiddleware([\App\Http\Middleware\AccessLogger::class]);
+
+    $this->post(route('game-events.store'), ['name' => 'Test </script> event', 'type' => 'xp'])->assertRedirect();
+    $event = GameEvent::sole();
+    $this->get(route(GameEventsController::class))->assertOk()->assertSee('Test &lt;/script&gt; event', false);
+    $this->get(route('game-events.edit', $event))->assertOk()->assertDontSee('Test </script> event', false)->assertSee('The track has no rewards.');
+    $this->getJson(route('game-events.items', ['term' => 'life in']))->assertOk()->assertJsonPath('0.id', $head->id);
+
+    $data = eventPayload($event, ['pages' => [['title' => ['en' => 'P'], 'tiers' => [eventItemTier($head)]]]]);
+    $this->putJson(route('game-events.update', $event), $data)->assertOk();
+    expect($event->tiers()->count())->toBe(1);
+    // Saved from an older page
+    $this->putJson(route('game-events.update', $event), $data)->assertStatus(409);
+    $data['pages'][0]['tiers'][0]['reward_id'] = 'nonsense';
+    $this->putJson(route('game-events.update', $event), $data)->assertStatus(422);
+
+    $this->post(route('game-events.release', $event))->assertRedirect();
+    expect($event->fresh()->phase())->toBe('live');
+    $this->get(route('game-events.edit', $event))->assertOk();
+
+    $this->actingAs(eventPlayer('Moderator', Roles::Playtester))->get(route(GameEventsController::class))->assertForbidden();
+});
+
+test('the migration can be rolled back', function () {
+    (require database_path('migrations/2026_12_24_230000_create_game_events_tables.php'))->down();
+    expect(Schema::hasTable('game_events'))->toBeFalse()
+        ->and(Schema::hasColumn('timed_challenges', 'game_event_id'))->toBeFalse();
+});

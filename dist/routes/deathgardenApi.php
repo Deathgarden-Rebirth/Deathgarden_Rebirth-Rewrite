@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Matchmaking\MatchmakingController;
 use App\Http\Controllers\Api\ModerationController;
 use App\Http\Controllers\Api\Player\ChallengeController;
 use App\Http\Controllers\Api\Player\CurrencyController;
+use App\Http\Controllers\Api\Player\GameEventController;
 use App\Http\Controllers\Api\Player\InboxController;
 use App\Http\Controllers\Api\Player\PresenceController;
 use App\Http\Controllers\Api\Player\MetadataController;
@@ -59,6 +60,9 @@ Route::prefix('v1')->group(function () {
 
         Route::post('extensions/challenges/getChallengeProgressionBatch', [ChallengeController::class, 'getProgressionBatch']);
         Route::post('extensions/challenges/getChallenges', [ChallengeController::class, 'getChallenges']);
+
+        Route::get('extensions/events', [GameEventController::class, 'index']);
+        Route::post('extensions/events/claim', [GameEventController::class, 'claim']);
 
         Route::post('extensions/purchase/item', [PurchaseController::class, 'purchaseItem']);
         Route::post('extensions/purchase/set', [PurchaseController::class, 'purchaseSet']);

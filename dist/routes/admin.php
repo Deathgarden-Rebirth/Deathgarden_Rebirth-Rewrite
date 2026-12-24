@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\Admin\DashboardController;
 use App\Http\Controllers\Web\Admin\Tools\ChatMessageController;
 use App\Http\Controllers\Web\Admin\Tools\CrashReportsController;
 use App\Http\Controllers\Web\Admin\Tools\FileManagerController;
+use App\Http\Controllers\Web\Admin\Tools\GameEventsController;
 use App\Http\Controllers\Web\Admin\Tools\GameNewsController;
 use App\Http\Controllers\Web\Admin\Tools\InboxMailerController;
 use App\Http\Controllers\Web\Admin\Tools\LauncherController;
@@ -86,6 +87,18 @@ Route::post('match-configuration/event/end', [MatchConfigurationController::clas
 Route::post('match-configuration/seasonal-event', [MatchConfigurationController::class, 'saveSeasonalEvent'])->name('match-configuration.save.seasonal-event');
 Route::post('match-configuration/seasonal-event/end', [MatchConfigurationController::class, 'endSeasonalEvent'])->name('match-configuration.end.seasonal-event');
 Route::post('match-configuration/matchmaking', [MatchConfigurationController::class, 'saveMatchmaking'])->name('match-configuration.save.matchmaking');
+
+Route::get('events', [GameEventsController::class, 'index'])->name(GameEventsController::class);
+Route::post('events', [GameEventsController::class, 'store'])->name('game-events.store');
+Route::get('events/items', [GameEventsController::class, 'items'])->name('game-events.items');
+Route::get('events/{event}', [GameEventsController::class, 'edit'])->name('game-events.edit');
+Route::put('events/{event}', [GameEventsController::class, 'update'])->name('game-events.update');
+Route::delete('events/{event}', [GameEventsController::class, 'destroy'])->name('game-events.destroy');
+Route::post('events/{event}/duplicate', [GameEventsController::class, 'duplicate'])->name('game-events.duplicate');
+Route::post('events/{event}/playtest', [GameEventsController::class, 'playtest'])->name('game-events.playtest');
+Route::post('events/{event}/release', [GameEventsController::class, 'release'])->name('game-events.release');
+Route::post('events/{event}/withdraw', [GameEventsController::class, 'withdraw'])->name('game-events.withdraw');
+Route::post('events/{event}/end', [GameEventsController::class, 'end'])->name('game-events.end');
 
 Route::get('match-analytics', [MatchAnalyticsController::class, 'index'])->name(MatchAnalyticsController::class);
 

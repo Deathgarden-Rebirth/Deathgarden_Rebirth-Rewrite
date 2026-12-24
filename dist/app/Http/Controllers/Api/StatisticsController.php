@@ -10,6 +10,7 @@ use App\Enums\Game\ExperienceEventType;
 use App\Http\Responses\Api\Statistics\MatchBonusesResponse;
 use App\Http\Responses\Api\Statistics\OnlinePlayersResponse;
 use App\Models\Admin\MatchBonusSchedule;
+use App\Models\Admin\SeasonalEventSettings;
 use App\Models\Admin\LauncherMessage;
 use App\Models\Admin\LauncherRelease;
 use App\Models\Game\Matchmaking\QueuedPlayer;
@@ -83,6 +84,7 @@ class StatisticsController extends Controller
             'endsIn' => $hasEnd ? max(0, $schedule->endsAt - now()->getTimestamp()) : -1,
             'endsAt' => $hasEnd ? now()->setTimestamp($schedule->endsAt)->toIso8601String() : null,
             ...$values,
+            'seasonalEvent' => SeasonalEventSettings::current()?->value,
         ]));
     }
 

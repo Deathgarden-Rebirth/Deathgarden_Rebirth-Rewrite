@@ -6,10 +6,12 @@ use App\Enums\Auth\Permissions;
 use App\Enums\Game\ExperienceEventType;
 use App\Http\Requests\Api\Admin\Tools\SaveMatchEventRequest;
 use App\Http\Requests\Api\Admin\Tools\SaveMatchmakingConfigurationRequest;
+use App\Http\Requests\Api\Admin\Tools\SaveSeasonalEventRequest;
 use App\Models\Admin\CurrencyMultipliers;
 use App\Models\Admin\ExperienceMultipliers;
 use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\MatchmakingSettings;
+use App\Models\Admin\SeasonalEventSettings;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -41,6 +43,7 @@ class MatchConfigurationController extends AdminToolController
                 ->all(),
             'schedule' => MatchBonusSchedule::get(),
             'matchmaking' => MatchmakingSettings::get(),
+            'seasonal' => SeasonalEventSettings::get(),
         ]);
     }
 
@@ -103,6 +106,57 @@ class MatchConfigurationController extends AdminToolController
         MatchBonusSchedule::expireIfDue();
 
         Session::flash('alert-success', 'Event ended. Every multiplier is 1 again; matches that already started keep the bonus.');
+
+        return back();
+    }
+
+    /**
+     * Switches a seasonal event on, or changes the one that is on.
+     */
+    public function saveSeasonalEvent(SaveSeasonalEventRequest $request)
+    {
+        $seasonal = SeasonalEventSettings::get();
+
+        try {
+            $seasonal->event = $request->event->value;
+            $seasonal->startsAt = $request->startsAt;
+            $seasonal->endsAt = $request->endsAt;
+            $seasonal->mapShare = $request->mapShare;
+            $seasonal->save();
+
+            Log::info('Seasonal event saved', [
+                'by' => Auth::user()?->last_known_username,
+                'event' => $seasonal->event,
+                'startsAt' => $seasonal->startsAt,
+                'endsAt' => $seasonal->endsAt,
+                'mapShare' => $seasonal->mapShare,
+            ]);
+
+            Session::flash('alert-success', $request->event->label().($seasonal->isPlanned()
+                ? ' starts '.now()->setTimestamp($seasonal->startsAt)->format('Y-m-d H:i').' '.config('app.timezone').'.'
+                : ' is on. The game picks it up within a few seconds.'));
+        } catch (\Exception $e) {
+            Session::flash('alert-error', 'The seasonal event could not be saved: '.e($e->getMessage()));
+        }
+
+        return back();
+    }
+
+    /**
+     * Switches the seasonal event off.
+     */
+    public function endSeasonalEvent()
+    {
+        $seasonal = SeasonalEventSettings::get();
+        $label = $seasonal->selected()?->label() ?? 'The seasonal event';
+
+        $seasonal->event = null;
+        $seasonal->startsAt = null;
+        $seasonal->endsAt = null;
+        $seasonal->save();
+
+        Log::info('Seasonal event switched off', ['by' => Auth::user()?->last_known_username, 'event' => $label]);
+        Session::flash('alert-success', "$label is off. The game goes back to its normal look within a few seconds; matches that already run keep theirs.");
 
         return back();
     }

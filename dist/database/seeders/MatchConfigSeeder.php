@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Game\SeasonalEvent;
 use App\Models\Game\Matchmaking\MatchConfiguration;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -301,6 +302,33 @@ class MatchConfigSeeder extends Seeder
             'weight' => 100,
             'hunters' => 1,
             'runners' => 6,
+        ]);
+        MatchConfiguration::Create([
+            'name' => 'Lunar New Year - 1v4',
+            'asset_path' => '/Game/Configuration/MatchConfig/MatchConfig_Rebirth_1v4_LunarNewYear.MatchConfig_Rebirth_1v4_LunarNewYear',
+            'enabled' => true,
+            'weight' => 100,
+            'hunters' => 1,
+            'runners' => 4,
+            'seasonal_event' => SeasonalEvent::LunarNewYear->value,
+        ]);
+        MatchConfiguration::Create([
+            'name' => 'Lunar New Year - 1v5',
+            'asset_path' => '/Game/Configuration/MatchConfig/MatchConfig_Rebirth_1v5_LunarNewYear.MatchConfig_Rebirth_1v5_LunarNewYear',
+            'enabled' => true,
+            'weight' => 100,
+            'hunters' => 1,
+            'runners' => 5,
+            'seasonal_event' => SeasonalEvent::LunarNewYear->value,
+        ]);
+        MatchConfiguration::Create([
+            'name' => 'Lunar New Year - 1v6',
+            'asset_path' => '/Game/Configuration/MatchConfig/MatchConfig_Rebirth_1v6_LunarNewYear.MatchConfig_Rebirth_1v6_LunarNewYear',
+            'enabled' => true,
+            'weight' => 100,
+            'hunters' => 1,
+            'runners' => 6,
+            'seasonal_event' => SeasonalEvent::LunarNewYear->value,
         ]);
     }
 }

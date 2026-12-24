@@ -6,6 +6,7 @@
     /** @var array<string, float> $currency */
     /** @var \App\Models\Admin\MatchBonusSchedule $schedule */
     /** @var \App\Models\Admin\MatchmakingSettings $matchmaking */
+    /** @var \App\Models\Admin\SeasonalEventSettings $seasonal */
 
     $tz = config('app.timezone');
     $now = Carbon::now($tz);
@@ -13,6 +14,9 @@
     $running = collect([...$experience, ...$currency])->contains($isBonus);
     $endsAt = $schedule->endsAt === null ? null : Carbon::createFromTimestamp($schedule->endsAt, $tz);
     $lastEnd = $schedule->expiredEndsAt === null ? null : Carbon::createFromTimestamp($schedule->expiredEndsAt, $tz);
+    $seasonalEvent = $seasonal->isOver() ? null : $seasonal->selected();
+    $seasonalStart = $seasonal->startsAt === null ? null : Carbon::createFromTimestamp($seasonal->startsAt, $tz);
+    $seasonalEnd = $seasonal->endsAt === null ? null : Carbon::createFromTimestamp($seasonal->endsAt, $tz);
     $format = fn (float $value) => '×'.rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
 
     // Duration shortcuts, worked out in the app's time zone like the form field
@@ -260,6 +264,57 @@
                 </div>
             </aside>
         </form>
+
+        {{-- Seasonal event --}}
+        <x-admin.ui.section title="Seasonal event" class="mt-8"
+                            description="Decorates the locker rooms, the stadium and the character viewer, and puts the event's map into the rotation. It has nothing to do with the bonuses above, both can run on their own.">
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+                @if($seasonalEvent && $seasonal->isPlanned())
+                    <x-admin.ui.pill tone="amber">Planned</x-admin.ui.pill>
+                    <span class="font-semibold text-white">{{ $seasonalEvent->label() }}</span>
+                    <span class="text-slate-400">Starts {{ $seasonalStart->format('D j M, H:i') }} {{ $tz }} ({{ $seasonalStart->diffForHumans() }}){{ $seasonalEnd ? ' and ends '.$seasonalEnd->format('D j M, H:i') : '' }}.</span>
+                @elseif($seasonalEvent)
+                    <x-admin.ui.pill tone="green">On</x-admin.ui.pill>
+                    <span class="font-semibold text-white">{{ $seasonalEvent->label() }}</span>
+                    <span class="text-slate-400">{{ $seasonalEnd ? 'Ends '.$seasonalEnd->format('D j M, H:i').' '.$tz.' ('.$seasonalEnd->diffForHumans().').' : 'No end time: it runs until you switch it off.' }}</span>
+                @else
+                    <x-admin.ui.pill>Off</x-admin.ui.pill>
+                    <span class="text-slate-400">The game has its normal look.</span>
+                @endif
+                @if($seasonalEvent)
+                    <form method="post" action="{{ route('match-configuration.end.seasonal-event') }}" class="sm:ml-auto"
+                          onsubmit="return confirm('Switch the seasonal event off? The game goes back to its normal look.')">
+                        @csrf
+                        <x-admin.ui.button variant="danger">Switch off</x-admin.ui.button>
+                    </form>
+                @endif
+            </div>
+
+            <form method="post" action="{{ route('match-configuration.save.seasonal-event') }}" class="mt-5 flex flex-col gap-5">
+                @csrf
+                <div class="flex flex-wrap items-start gap-4">
+                    <x-admin.ui.field label="Event" for="seasonal_event" error="seasonal_event" class="w-56">
+                        <select id="seasonal_event" name="seasonal_event" class="admin-field">
+                            @foreach(\App\Enums\Game\SeasonalEvent::cases() as $case)
+                                <option value="{{ $case->value }}" @selected(old('seasonal_event', $seasonal->event) === $case->value)>{{ $case->label() }}</option>
+                            @endforeach
+                        </select>
+                    </x-admin.ui.field>
+                    <x-admin.ui.field label="Start ({{ $tz }}, now {{ $now->format('H:i') }})" for="seasonal_starts_at" error="seasonal_starts_at" class="w-64" hint="Empty: right away.">
+                        <input id="seasonal_starts_at" name="seasonal_starts_at" type="datetime-local" class="admin-field" value="{{ old('seasonal_starts_at', $seasonalEvent ? $seasonalStart?->format('Y-m-d\TH:i') : '') }}">
+                    </x-admin.ui.field>
+                    <x-admin.ui.field label="End ({{ $tz }})" for="seasonal_ends_at" error="seasonal_ends_at" class="w-64" hint="Empty: until you switch it off.">
+                        <input id="seasonal_ends_at" name="seasonal_ends_at" type="datetime-local" class="admin-field" value="{{ old('seasonal_ends_at', $seasonalEvent ? $seasonalEnd?->format('Y-m-d\TH:i') : '') }}">
+                    </x-admin.ui.field>
+                    <x-admin.ui.field label="Matches on the event map (%)" for="seasonal_map_share" error="seasonal_map_share" class="w-64" hint="0: only the decorations. 100: every match, good for testing.">
+                        <input id="seasonal_map_share" name="seasonal_map_share" type="number" min="0" max="100" step="1" required class="admin-field" value="{{ old('seasonal_map_share', $seasonal->mapShare) }}">
+                    </x-admin.ui.field>
+                </div>
+                <div class="flex justify-end">
+                    <x-admin.ui.button variant="primary">{{ $seasonalEvent ? 'Save' : 'Switch on' }}</x-admin.ui.button>
+                </div>
+            </form>
+        </x-admin.ui.section>
 
         {{-- Matchmaking --}}
         <x-admin.ui.section title="Matchmaking" class="mt-8">

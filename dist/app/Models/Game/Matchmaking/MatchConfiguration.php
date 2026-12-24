@@ -2,6 +2,7 @@
 
 namespace App\Models\Game\Matchmaking;
 
+use App\Models\Admin\SeasonalEventSettings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,7 @@ class MatchConfiguration extends Model
         'runners',
         'weight',
         'asset_path',
+        'seasonal_event',
     ];
 
     protected $attributes = [
@@ -30,7 +32,8 @@ class MatchConfiguration extends Model
     ];
 
     /**
-     * return the Available match configs for the given player counts
+     * return the Available match configs for the given player counts.
+     * Configs of a seasonal event are only available while that event runs.
      *
      * @param int $runnerCount
      * @param int $hunterCount
@@ -41,6 +44,9 @@ class MatchConfiguration extends Model
         return MatchConfiguration::where('runners', '<=', $runnerCount)
             ->where('hunters', '<=', $hunterCount)
             ->where('enabled', '=', true)
+            ->where(fn ($query) => $query
+                ->whereNull('seasonal_event')
+                ->orWhere('seasonal_event', '=', SeasonalEventSettings::current()?->value ?? ''))
             ->get();
     }
 
@@ -62,6 +68,8 @@ class MatchConfiguration extends Model
         if ($filteredConfigs->isNotEmpty())
             $collection = $filteredConfigs;
 
+        $collection = static::rollSeasonalMap($collection);
+
         $weightSum = $collection->sum('weight');
         $random = random_int(1, $weightSum);
         $selectWalk = 0;
@@ -75,5 +83,19 @@ class MatchConfiguration extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Decides whether the match is played on the map of the running seasonal event (its share is set in the admin area).
+     * Without a config of the event for this lobby, or without any other config, there is nothing to decide.
+     */
+    protected static function rollSeasonalMap(Collection $collection): Collection
+    {
+        [$seasonal, $regular] = $collection->partition(fn (MatchConfiguration $config) => $config->seasonal_event !== null);
+
+        if ($seasonal->isEmpty() || $regular->isEmpty())
+            return $collection;
+
+        return random_int(1, 100) <= SeasonalEventSettings::get()->mapShare ? $seasonal : $regular;
     }
 }

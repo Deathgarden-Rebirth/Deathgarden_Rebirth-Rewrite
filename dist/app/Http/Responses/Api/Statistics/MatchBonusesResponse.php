@@ -3,7 +3,7 @@
 namespace App\Http\Responses\Api\Statistics;
 
 /**
- * Public view of the match bonuses for the game's matchmaking screen.
+ * Public view of the match bonuses for the game's matchmaking screen, and of the seasonal event for its maps.
  * Flat on purpose: the game reads each value by its key, so keys must stay unique and must not be renamed.
  * Multipliers are the ones that apply to a match started now (1 once the bonus has ended).
  */
@@ -32,6 +32,8 @@ class MatchBonusesResponse
         public float $xpHunterClose,
         public float $xpResources,
         public float $xpTeamActions,
+        /** SeasonalEvent that runs now, null without one: the game shows its decorations by it */
+        public ?string $seasonalEvent,
     )
     {
     }

@@ -6,6 +6,7 @@ use App\Models\Admin\ExperienceMultipliers;
 use App\Models\Admin\LauncherMessage;
 use App\Models\Admin\MatchmakingSettings;
 use App\Models\Admin\MatchBonusSchedule;
+use App\Models\Admin\SeasonalEventSettings;
 use App\Models\Admin\Versioning\CurrentCatalogVersion;
 use App\Models\Admin\Versioning\CurrentContentVersion;
 use App\Models\Admin\Versioning\CurrentGameVersion;
@@ -146,6 +147,7 @@ return [
         ExperienceMultipliers::class,
         MatchmakingSettings::class,
         MatchBonusSchedule::class,
+        SeasonalEventSettings::class,
         CurrentCatalogVersion::class,
         CurrentContentVersion::class,
         CurrentGameVersion::class,

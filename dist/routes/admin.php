@@ -83,6 +83,8 @@ Route::post('versioning', [VersioningController::class, 'save'])->name('versioni
 Route::get('match-configuration', [MatchConfigurationController::class, 'index'])->name(MatchConfigurationController::class);
 Route::post('match-configuration/event', [MatchConfigurationController::class, 'saveEvent'])->name('match-configuration.save.event');
 Route::post('match-configuration/event/end', [MatchConfigurationController::class, 'endEvent'])->name('match-configuration.end.event');
+Route::post('match-configuration/seasonal-event', [MatchConfigurationController::class, 'saveSeasonalEvent'])->name('match-configuration.save.seasonal-event');
+Route::post('match-configuration/seasonal-event/end', [MatchConfigurationController::class, 'endSeasonalEvent'])->name('match-configuration.end.seasonal-event');
 Route::post('match-configuration/matchmaking', [MatchConfigurationController::class, 'saveMatchmaking'])->name('match-configuration.save.matchmaking');
 
 Route::get('match-analytics', [MatchAnalyticsController::class, 'index'])->name(MatchAnalyticsController::class);

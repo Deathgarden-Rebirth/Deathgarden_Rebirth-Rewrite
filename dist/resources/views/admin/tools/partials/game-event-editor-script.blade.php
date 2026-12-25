@@ -75,20 +75,24 @@
                 return { id: null, reward_type: 'currency', reward_id: id, amount: { CurrencyA: 1500, CurrencyB: 1000, CurrencyC: 500 }[id], required_xp: this.tierXp(), claims: 0 };
             },
             tierXp() { return this.state.type === 'xp' ? (Number(this.xpForAll) || 1000) : 0 },
-            itemRow(item) { return { id: null, reward_type: 'inventory', reward_id: item.id, amount: 1, required_xp: this.tierXp(), name: item.name, quality: item.quality, slot: item.slot, claims: 0 } },
+            itemRow(item) { return { id: null, reward_type: 'inventory', reward_id: item.id, amount: 1, required_xp: this.tierXp(), name: item.name, quality: item.quality, slot: item.slot, character: item.character, claims: 0 } },
             // Adds the reward as a new tier at the end of the page, or puts it on the tier that is being changed
             place(page, row) {
                 const tier = page.tiers.find((tier) => tier.uid === page.replace);
                 if (tier) {
-                    const { reward_type, reward_id, amount, name, quality, slot } = row;
-                    Object.assign(tier, { reward_type, reward_id, amount, name, quality, slot });
+                    const { reward_type, reward_id, amount, name, quality, slot, character } = row;
+                    Object.assign(tier, { reward_type, reward_id, amount, name, quality, slot, character });
                 } else {
                     page.tiers.push(uid(row));
                 }
+                // The first item decides who stands on a page that has no character yet
+                if (!page.character && row.character) page.character = row.character;
                 page.replace = null;
                 page.search = '';
                 page.results = [];
             },
+            // "for Fog", when the item is not for the character of its page
+            wearer(page, item) { return item.character && item.character !== page.character ? 'for ' + this.options.characters[item.character] : null },
             removeTier(page, t) {
                 if (page.replace === page.tiers[t].uid) page.replace = null;
                 page.tiers.splice(t, 1);

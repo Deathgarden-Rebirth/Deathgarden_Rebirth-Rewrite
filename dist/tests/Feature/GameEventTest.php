@@ -621,6 +621,7 @@ test('the decoration of a running event is used unless the switch picks one', fu
 
 test('the game gets its events, claims, and is told when it cannot', function () {
     $head = eventItem('RN_X_Head_Item_Life_in_the_Ruins');
+    $head->addGameplayTags(['Customization.RN.Character.Head', 'Runner.Smoke']);
     $set = eventItem('RN_X_Fullset_Item_Way_of_the_Warlord', pieces: [$head]);
     $event = eventPass([eventItemTier($head), eventCurrency('CurrencyA', 500)], ['name' => ['en' => 'Winter', 'de' => 'Winterlich'], 'pages' => [
         ['set_item_id' => $set->id, 'title' => [], 'tiers' => [eventItemTier($head), eventCurrency('CurrencyA', 500)]],
@@ -638,6 +639,8 @@ test('the game gets its events, claims, and is told when it cannot', function ()
         ->and($json['pages'][0]['title'])->toBe('')
         ->and($json['pages'][0]['setId'])->toBe(str_replace('-', '', $set->id))
         ->and(array_column($json['pages'][0]['tiers'], 'xp'))->toBe([1000, 2000])
+        // The item is Fog's, the currency is nobody's
+        ->and(array_column($json['pages'][0]['tiers'], 'character'))->toBe(['Smoke', null])
         ->and($json['pages'][0]['tiers'][0]['reward']['id'])->toBe(str_replace('-', '', $head->id));
 
     $this->postJson('/api/v1/extensions/events/claim', ['eventId' => $event->id])->assertOk()
@@ -666,7 +669,8 @@ test('the admin pages open and save', function () {
     $event = GameEvent::sole();
     $this->get(route(GameEventsController::class))->assertOk()->assertSee('Test &lt;/script&gt; event', false);
     $this->get(route('game-events.edit', $event))->assertOk()->assertDontSee('Test </script> event', false)->assertSee('The track has no rewards.');
-    $this->getJson(route('game-events.items', ['term' => 'life in']))->assertOk()->assertJsonPath('0.id', $head->id);
+    $head->addGameplayTags('Hunter.Poacher');
+    $this->getJson(route('game-events.items', ['term' => 'life in']))->assertOk()->assertJsonPath('0.id', $head->id)->assertJsonPath('0.character', 'Poacher');
 
     $data = eventPayload($event, ['pages' => [['title' => ['en' => 'P'], 'tiers' => [eventItemTier($head)]]]]);
     $this->putJson(route('game-events.update', $event), $data)->assertOk();

@@ -2,10 +2,13 @@
 
 namespace App\Models\Game\Events;
 
+use App\Enums\Game\Characters;
 use App\Models\Game\CatalogItem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * One page of a track, usually an outfit with its pieces.
@@ -67,5 +70,28 @@ class GameEventPage extends Model
 
         // Hunter weapons: an abbreviation of the weapon right after the character
         return preg_match('/^HT_[A-Za-z]+_[A-Z]{2,4}_(?:STR|OR|Prog)\d/', $displayName) === 1 ? 'Weapon' : null;
+    }
+
+    /**
+     * The character each item is made for, by the catalog's "Runner.Smoke" / "Hunter.Poacher" tags. Items without such a
+     * tag (weapon skins are shared by a weapon, not a character) are left out.
+     *
+     * @param iterable<string> $itemIds
+     * @return array<string, string> item id => Characters value
+     */
+    public static function charactersOf(iterable $itemIds): array
+    {
+        $ids = collect($itemIds)->unique()->values();
+        if ($ids->isEmpty())
+            return [];
+
+        return DB::table('catalog_item_meta_gameplay_tags')
+            ->whereIn('catalog_item_id', $ids)
+            ->where(fn ($query) => $query->where('gameplay_tag', 'like', 'Runner.%')->orWhere('gameplay_tag', 'like', 'Hunter.%'))
+            ->orderBy('gameplay_tag')
+            ->get()
+            ->mapWithKeys(fn ($row) => [$row->catalog_item_id => Characters::tryFrom(Str::after($row->gameplay_tag, '.'))?->value])
+            ->filter()
+            ->all();
     }
 }

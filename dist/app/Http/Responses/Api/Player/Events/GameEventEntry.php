@@ -26,6 +26,9 @@ class GameEventEntry
         $unlocked = $service->unlockedTierCount($event, $playerData);
         $isPass = $event->type === GameEventType::Xp;
 
+        // Who wears each item, for the figure of the page
+        $characters = GameEventPage::charactersOf($event->tiers->where('reward_type', RewardType::Inventory)->pluck('reward_id'));
+
         $total = 0;
         $totals = [];
         foreach ($event->tiers as $tier)
@@ -49,6 +52,7 @@ class GameEventEntry
             'pages' => $event->pages->map(fn (GameEventPage $page) => [
                 // Empty without an own title: the game has the name of the outfit (setId) in the player's language
                 'title' => GameEvent::localized($page->title, $language) ?? '',
+                // Who stands on the page while no reward is picked
                 'character' => $page->character,
                 'setId' => $page->set_item_id === null ? null : static::hex($page->set_item_id),
                 'tiers' => $page->tiers->map(fn ($tier) => [
@@ -57,6 +61,8 @@ class GameEventEntry
                     // Experience over the whole track at which the tier unlocks
                     'xp' => $isPass ? $totals[$tier->id] : 0,
                     'reward' => static::reward($tier->reward_type, $tier->reward_id, $tier->amount),
+                    // Null for currencies and for items that belong to no single character (weapon skins)
+                    'character' => $characters[$tier->reward_id] ?? null,
                     'unlocked' => $tier->position <= $unlocked,
                     'claimed' => $claims->has($tier->id),
                 ])->all(),

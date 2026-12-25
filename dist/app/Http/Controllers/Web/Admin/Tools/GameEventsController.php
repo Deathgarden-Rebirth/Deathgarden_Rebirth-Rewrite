@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Web\Admin\Tools;
 
 use App\Classes\Config\EventChallengeConfig;
 use App\Enums\Auth\Permissions;
-use App\Enums\Game\Characters;
 use App\Enums\Game\GameEventStatus;
 use App\Enums\Game\GameEventType;
 use App\Enums\Game\RewardType;
@@ -24,7 +23,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class GameEventsController extends AdminToolController
@@ -89,6 +87,7 @@ class GameEventsController extends AdminToolController
     {
         $check = $validator->check($event);
         $names = CatalogItem::findMany($event->tiers->where('reward_type', RewardType::Inventory)->pluck('reward_id')->unique(), ['id', 'display_name', 'meta_quality'])->keyBy('id');
+        $characters = GameEventPage::charactersOf($names->modelKeys());
         $claims = $event->claims()->selectRaw('game_event_tier_id, count(*) as total')->groupBy('game_event_tier_id')->pluck('total', 'game_event_tier_id');
         $date = fn ($value) => $value?->timezone(config('app.timezone'))->format('Y-m-d\TH:i') ?? '';
 
@@ -124,6 +123,7 @@ class GameEventsController extends AdminToolController
                             ? GameEventPage::readableItemName($names[$tier->reward_id]->display_name) : null,
                         'quality' => $names->get($tier->reward_id)?->meta_quality?->value,
                         'slot' => $names->has($tier->reward_id) ? GameEventPage::slotOf($names[$tier->reward_id]->display_name) : null,
+                        'character' => $characters[$tier->reward_id] ?? null,
                         'claims' => (int) ($claims[$tier->id] ?? 0),
                     ])->all(),
                 ])->all(),
@@ -174,17 +174,21 @@ class GameEventsController extends AdminToolController
             return [];
 
         // The catalog has underscores where the names have spaces. "_" matches any single character in LIKE, so also those
-        return CatalogItem::query()
+        $items = CatalogItem::query()
             ->where('display_name', 'like', '%'.str_replace(['%', ' '], ['', '_'], $term).'%')
             ->where('meta_has_bundle_items', false)
             ->orderBy('display_name')
             ->limit(40)
-            ->get(['id', 'display_name', 'meta_quality'])
+            ->get(['id', 'display_name', 'meta_quality']);
+        $characters = GameEventPage::charactersOf($items->modelKeys());
+
+        return $items
             ->map(fn (CatalogItem $item) => [
                 'id' => $item->id,
                 'name' => GameEventPage::readableItemName($item->display_name),
                 'asset' => $item->display_name,
                 'slot' => GameEventPage::slotOf($item->display_name),
+                'character' => $characters[$item->id] ?? null,
                 'quality' => $item->meta_quality?->value,
             ]);
     }
@@ -267,25 +271,27 @@ class GameEventsController extends AdminToolController
      */
     private function sets(): array
     {
-        $tags = DB::table('catalog_item_meta_gameplay_tags')->where('gameplay_tag', 'like', 'Runner.%')->orWhere('gameplay_tag', 'like', 'Hunter.%')
-            ->pluck('gameplay_tag', 'catalog_item_id');
         $defaults = GameEventService::defaultItemIds();
 
-        return CatalogItem::where('display_name', 'like', '%fullset%')
+        $sets = CatalogItem::where('display_name', 'like', '%fullset%')
             ->with('bundleItems:id,display_name,meta_quality')
             ->orderBy('display_name')
             ->get(['id', 'display_name'])
-            ->filter(fn (CatalogItem $set) => $set->bundleItems->isNotEmpty())
+            ->filter(fn (CatalogItem $set) => $set->bundleItems->isNotEmpty());
+        $characters = GameEventPage::charactersOf($sets->modelKeys());
+
+        return $sets
             ->map(fn (CatalogItem $set) => [
                 'id' => $set->id,
                 'name' => GameEventPage::readableItemName($set->display_name),
-                'character' => Characters::tryFrom(Str::after($tags[$set->id] ?? '', '.'))?->value,
+                'character' => $characters[$set->id] ?? null,
                 'default' => $set->bundleItems->every(fn (CatalogItem $piece) => in_array($piece->id, $defaults, true)),
                 'pieces' => $set->bundleItems->map(fn (CatalogItem $piece) => [
                     'id' => $piece->id,
                     'name' => GameEventPage::readableItemName($piece->display_name),
                     'quality' => $piece->meta_quality?->value,
                     'slot' => GameEventPage::slotOf($piece->display_name),
+                    'character' => $characters[$set->id] ?? null,
                     // The head is the piece players want most, it comes last
                 ])->sortBy(fn (array $piece) => ['Weapon' => 0, 'Lower body' => 1, 'Vambrace' => 2, 'Upper body' => 3, 'Head' => 4][$piece['slot']] ?? 2)->values()->all(),
             ])

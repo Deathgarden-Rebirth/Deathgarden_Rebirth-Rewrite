@@ -149,7 +149,7 @@
                                             <template x-for="set in options.sets" :key="set.id"><option :value="set.id" x-text="setLabel(set)" :selected="set.id === page.set_item_id"></option></template>
                                         </select>
                                     </x-admin.ui.field>
-                                    <x-admin.ui.field label="Character">
+                                    <x-admin.ui.field label="Character" hint="Who stands on the page. An item for somebody else shows that character while it is picked.">
                                         <select class="admin-field" x-model="page.character">
                                             <option value="">None</option>
                                             <template x-for="(name, id) in options.characters" :key="id"><option :value="id" x-text="name" :selected="id === page.character"></option></template>
@@ -178,7 +178,7 @@
                                                 <template x-if="tier.reward_type === 'inventory'">
                                                     <div>
                                                         <span class="text-white" x-text="tier.name ?? 'Not in the catalog'"></span>
-                                                        <span class="ml-2 text-xs text-slate-400" x-text="[tier.slot, tier.quality].filter(Boolean).join(', ')"></span>
+                                                        <span class="ml-2 text-xs text-slate-400" x-text="[tier.slot, tier.quality, wearer(page, tier)].filter(Boolean).join(', ')"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="tier.reward_type === 'currency'">
@@ -223,7 +223,7 @@
                                             <div x-show="page.results.length" x-cloak class="absolute z-20 mt-1 max-h-72 w-96 max-w-[80vw] overflow-y-auto rounded-md border border-slate-600 bg-slate-800 shadow-lg">
                                                 <template x-for="item in page.results" :key="item.id">
                                                     <button type="button" class="block w-full px-3 py-2 text-left hover:bg-slate-700" @click="place(page, itemRow(item))">
-                                                        <span class="text-sm text-white" x-text="item.name"></span> <span class="text-xs text-slate-400" x-text="[item.slot, item.quality].filter(Boolean).join(', ')"></span>
+                                                        <span class="text-sm text-white" x-text="item.name"></span> <span class="text-xs text-slate-400" x-text="[item.slot, item.quality, options.characters[item.character]].filter(Boolean).join(', ')"></span>
                                                         <span class="block truncate text-xs text-slate-500" x-text="item.asset"></span>
                                                     </button>
                                                 </template>

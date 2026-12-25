@@ -116,7 +116,7 @@
                 {{-- Track --}}
                 <x-admin.ui.section title="Track">
                     <x-slot:actions>
-                        <span class="text-sm text-slate-400" x-text="tierCount + ' rewards on ' + state.pages.length + ' of up to ' + options.limits.pages + ' pages'"></span>
+                        <span class="text-sm text-slate-400" x-text="tierCount + ' tiers on ' + state.pages.length + ' of up to ' + options.limits.pages + ' pages'"></span>
                     </x-slot:actions>
 
                     @if($locked)
@@ -128,9 +128,10 @@
                             <div class="rounded-lg border border-slate-600 bg-slate-900/40"
                                  @dragover.prevent="dragOver(p)" @drop.prevent="drop()">
                                 <div class="flex flex-wrap items-center gap-3 border-b border-slate-700 px-3 py-2">
-                                    <span class="w-6 text-center text-sm text-slate-500" x-text="p + 1"></span>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="truncate font-semibold text-white" x-text="pageTitle(page)"></div>
+                                    <span class="whitespace-nowrap text-sm text-slate-400" x-text="'Page ' + (p + 1)"></span>
+                                    <div class="min-w-48 flex-1">
+                                        <div x-show="page.set_item_id" class="truncate font-semibold text-white" x-text="pageTitle(page)"></div>
+                                        <input x-show="!page.set_item_id" class="admin-field h-8!" maxlength="60" placeholder="Title of the page (English)" aria-label="Title of the page (English)" x-model="page.title.en">
                                         <div class="text-xs text-slate-400" x-text="options.characters[page.character] ?? 'No character'"></div>
                                     </div>
                                     <button type="button" class="px-2 text-sm text-slate-400 hover:text-white" @click="page.open = !page.open" x-text="page.open ? 'Hide details' : 'Details'"></button>
@@ -154,7 +155,7 @@
                                             <template x-for="(name, id) in options.characters" :key="id"><option :value="id" x-text="name" :selected="id === page.character"></option></template>
                                         </select>
                                     </x-admin.ui.field>
-                                    <x-admin.ui.field class="md:col-span-2" label="Own title instead of the outfit's name">
+                                    <x-admin.ui.field class="md:col-span-2" label="Title in other languages" hint="With an outfit, leave it empty to show the outfit's name.">
                                         <div class="flex gap-2">
                                             <select class="admin-field w-44!" x-model="language">
                                                 <template x-for="(name, code) in options.languages" :key="code"><option :value="code" x-text="name" :selected="code === language"></option></template>
@@ -167,12 +168,12 @@
                                 <div class="divide-y divide-slate-800">
                                     <template x-for="(tier, t) in page.tiers" :key="tier.uid">
                                         <div class="flex flex-wrap items-center gap-3 px-3 py-2 text-sm"
-                                             :class="drag?.uid === tier.uid && 'opacity-40'"
+                                             :class="[drag?.uid === tier.uid && 'opacity-40', page.replace === tier.uid && 'bg-indigo-950/40']"
                                              @dragover.prevent.stop="dragOver(p, t)">
-                                            <span class="w-6 text-center text-slate-500"
+                                            <span class="w-14 whitespace-nowrap text-slate-400"
                                                   :class="!options.live && 'cursor-grab'" :draggable="!options.live" :title="options.live ? '' : 'Drag to move'"
                                                   @dragstart="drag = tier; $event.dataTransfer.effectAllowed = 'move'" @dragend="drag = null"
-                                                  x-text="position(p, t)"></span>
+                                                  x-text="'Tier ' + position(p, t)"></span>
                                             <div class="min-w-48 flex-1">
                                                 <template x-if="tier.reward_type === 'inventory'">
                                                     <div>
@@ -194,30 +195,51 @@
                                                 <input type="number" min="0" step="50" class="admin-field h-8! w-24!" aria-label="XP from the reward before" x-model.number="tier.required_xp"> XP
                                                 <span class="w-24 text-right text-xs text-slate-500" title="XP on the whole track at which this reward unlocks" x-text="'at ' + xpAt(p, t).toLocaleString()"></span>
                                             </label>
-                                            <button type="button" class="text-slate-500 hover:text-rose-300 disabled:opacity-0" title="Remove reward"
-                                                    :disabled="options.live && tier.id" @click="page.tiers.splice(t, 1)">✕</button>
+                                            <div class="flex items-center gap-1">
+                                                <button type="button" class="px-1.5 text-xs text-slate-400 hover:text-white disabled:opacity-30" title="Put another reward on this tier"
+                                                        :disabled="options.live && tier.claims > 0" @click="page.replace = page.replace === tier.uid ? null : tier.uid">Change</button>
+                                                @unless($locked)
+                                                    <button type="button" class="px-1 text-slate-400 hover:text-white disabled:opacity-30" title="Move tier up" :disabled="p === 0 && t === 0" @click="moveTier(p, t, -1)">↑</button>
+                                                    <button type="button" class="px-1 text-slate-400 hover:text-white disabled:opacity-30" title="Move tier down"
+                                                            :disabled="p === state.pages.length - 1 && t === page.tiers.length - 1" @click="moveTier(p, t, 1)">↓</button>
+                                                @endunless
+                                                <button type="button" class="px-1 text-slate-500 hover:text-rose-300 disabled:opacity-0" title="Remove tier"
+                                                        :disabled="options.live && tier.id" @click="removeTier(page, t)">✕</button>
+                                            </div>
                                         </div>
                                     </template>
-                                    <p x-show="page.tiers.length === 0" class="px-3 py-3 text-sm text-slate-500">No rewards on this page yet.</p>
+                                    <p x-show="page.tiers.length === 0" class="px-3 py-3 text-sm text-slate-500">No tiers on this page yet.</p>
                                 </div>
 
-                                <div class="flex flex-wrap items-center gap-2 border-t border-slate-700 px-3 py-2"
-                                     x-show="!options.live || p === state.pages.length - 1">
-                                    <x-admin.ui.button type="button" size="sm" @click="addCurrency(page)">Add currency</x-admin.ui.button>
-                                    <div class="relative" @click.outside="page.results = []">
-                                        <input class="admin-field h-8! w-64!" placeholder="Add an item: search the catalog" x-model="page.search"
-                                               @input.debounce.300ms="searchItems(page)" @keydown.escape="page.results = []">
-                                        <div x-show="page.results.length" x-cloak class="absolute z-20 mt-1 max-h-72 w-96 overflow-y-auto rounded-md border border-slate-600 bg-slate-800 shadow-lg">
-                                            <template x-for="item in page.results" :key="item.id">
-                                                <button type="button" class="block w-full px-3 py-2 text-left hover:bg-slate-700" @click="addItem(page, item)">
-                                                    <span class="text-sm text-white" x-text="item.name"></span> <span class="text-xs text-slate-400" x-text="[item.slot, item.quality].filter(Boolean).join(', ')"></span>
-                                                    <span class="block truncate text-xs text-slate-500" x-text="item.asset"></span>
-                                                </button>
-                                            </template>
+                                {{-- One place to add a tier or to change the reward of one --}}
+                                <div class="border-t border-slate-700 px-3 py-3" :class="page.replace && 'bg-indigo-950/40'"
+                                     x-show="!options.live || p === state.pages.length - 1 || page.replace">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-semibold text-white" x-text="page.replace ? 'New reward for tier ' + replacedPosition(p) + ':' : 'Add a tier:'"></span>
+                                        <x-admin.ui.button type="button" size="sm" @click="place(page, nextCurrency())">Currency</x-admin.ui.button>
+                                        <div class="relative" @click.outside="page.results = []">
+                                            <input class="admin-field h-8! w-64!" placeholder="Any item: search the catalog" x-model="page.search"
+                                                   @input.debounce.300ms="searchItems(page)" @keydown.escape="page.results = []">
+                                            <div x-show="page.results.length" x-cloak class="absolute z-20 mt-1 max-h-72 w-96 max-w-[80vw] overflow-y-auto rounded-md border border-slate-600 bg-slate-800 shadow-lg">
+                                                <template x-for="item in page.results" :key="item.id">
+                                                    <button type="button" class="block w-full px-3 py-2 text-left hover:bg-slate-700" @click="place(page, itemRow(item))">
+                                                        <span class="text-sm text-white" x-text="item.name"></span> <span class="text-xs text-slate-400" x-text="[item.slot, item.quality].filter(Boolean).join(', ')"></span>
+                                                        <span class="block truncate text-xs text-slate-500" x-text="item.asset"></span>
+                                                    </button>
+                                                </template>
+                                            </div>
                                         </div>
+                                        <button type="button" x-show="page.replace" class="px-2 text-sm text-slate-400 hover:text-white" @click="page.replace = null">Cancel</button>
+                                        <span class="ml-auto text-xs" :class="page.tiers.length > perPage ? 'text-rose-300' : 'text-slate-500'"
+                                              x-text="page.tiers.length + ' of up to ' + perPage + ' tiers'"></span>
                                     </div>
-                                    <span class="ml-auto text-xs" :class="page.tiers.length > perPage ? 'text-rose-300' : 'text-slate-500'"
-                                          x-text="page.tiers.length + ' of up to ' + perPage + ' rewards'"></span>
+                                    <div class="mt-2 flex flex-wrap items-center gap-2" x-show="missingPieces(page).length">
+                                        <span class="text-xs text-slate-400">Pieces of the outfit:</span>
+                                        <template x-for="piece in missingPieces(page)" :key="piece.id">
+                                            <button type="button" class="rounded-full border border-slate-600 px-2.5 py-0.5 text-xs text-slate-200 hover:bg-slate-700" @click="place(page, itemRow(piece))"
+                                                    x-text="[piece.slot, piece.name].filter(Boolean).join(': ')"></button>
+                                        </template>
+                                    </div>
                                 </div>
                             </div>
                         </template>
@@ -226,10 +248,14 @@
                     {{-- Add pages --}}
                     <div class="mt-5 rounded-lg border border-dashed border-slate-600 p-4">
                         <h3 class="font-semibold text-white">Add pages</h3>
-                        <p class="mt-1 text-sm text-slate-400">Pick outfits. Each becomes a page with its pieces as rewards, and a currency reward between them.</p>
+                        <div class="mt-3 flex flex-wrap items-center gap-3">
+                            <x-admin.ui.button type="button" size="sm" @click="addPage({})">Add a page for single items</x-admin.ui.button>
+                            <span class="text-sm text-slate-400">An empty page with its own title, for any items and currencies.</span>
+                        </div>
+                        <p class="mt-4 text-sm text-slate-400">Or pick outfits. Each becomes a page with its pieces as tiers, which you can then change like any other.</p>
                         <div class="mt-3 flex flex-wrap gap-2">
                             <input class="admin-field w-64!" placeholder="Filter by name or character" x-model="setFilter">
-                            <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" class="admin-check" x-model="fillCurrency"> Currency in between</label>
+                            <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" class="admin-check" x-model="fillCurrency"> Currency between the pieces</label>
                         </div>
                         <div class="mt-3 grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
                             <template x-for="set in filteredSets" :key="set.id">
@@ -240,11 +266,10 @@
                                 </label>
                             </template>
                         </div>
-                        <div class="mt-4 flex gap-2">
+                        <div class="mt-4">
                             <x-admin.ui.button type="button" size="sm" variant="primary" ::disabled="picked.length === 0" @click="addPicked()">
-                                <span x-text="picked.length ? 'Add ' + picked.length + (picked.length === 1 ? ' page' : ' pages') : 'Add pages'"></span>
+                                <span x-text="picked.length ? 'Add ' + picked.length + (picked.length === 1 ? ' outfit page' : ' outfit pages') : 'Add outfit pages'"></span>
                             </x-admin.ui.button>
-                            <x-admin.ui.button type="button" size="sm" @click="addPage({})">Add an empty page</x-admin.ui.button>
                         </div>
                     </div>
                 </x-admin.ui.section>

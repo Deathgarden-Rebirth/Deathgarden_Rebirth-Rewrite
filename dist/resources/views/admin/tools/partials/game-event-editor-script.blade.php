@@ -4,7 +4,7 @@
         let nextUid = 1;
         const uid = (row) => ({ ...row, uid: nextUid++ });
         const page = (row) => uid({
-            id: null, set_item_id: null, character: null, title: {}, open: false, search: '', results: [], ...row,
+            id: null, set_item_id: null, character: null, title: {}, open: false, search: '', results: [], replace: null, ...row,
             tiers: (row.tiers ?? []).map(uid),
         });
         // Pages without the things only this page needs, as they are sent and compared
@@ -61,7 +61,7 @@
             xpAt(p, t) { return this.state.pages.flatMap((page) => page.tiers).slice(0, this.position(p, t)).reduce((sum, tier) => sum + (Number(tier.required_xp) || 0), 0) },
             position(p, t) { return this.state.pages.slice(0, p).reduce((sum, page) => sum + page.tiers.length, 0) + t + 1 },
 
-            addPage(row) { this.state.pages.push(page({ open: !row.set_item_id, ...row })) },
+            addPage(row) { this.state.pages.push(page(row)) },
             removePage(p) {
                 if (this.state.pages[p].tiers.length === 0 || confirm('Remove the page "' + this.pageTitle(this.state.pages[p]) + '" with its rewards?')) this.state.pages.splice(p, 1);
             },
@@ -76,11 +76,36 @@
             },
             tierXp() { return this.state.type === 'xp' ? (Number(this.xpForAll) || 1000) : 0 },
             itemRow(item) { return { id: null, reward_type: 'inventory', reward_id: item.id, amount: 1, required_xp: this.tierXp(), name: item.name, quality: item.quality, slot: item.slot, claims: 0 } },
-            addCurrency(page) { page.tiers.push(uid(this.nextCurrency())) },
-            addItem(page, item) {
-                page.tiers.push(uid(this.itemRow(item)));
+            // Adds the reward as a new tier at the end of the page, or puts it on the tier that is being changed
+            place(page, row) {
+                const tier = page.tiers.find((tier) => tier.uid === page.replace);
+                if (tier) {
+                    const { reward_type, reward_id, amount, name, quality, slot } = row;
+                    Object.assign(tier, { reward_type, reward_id, amount, name, quality, slot });
+                } else {
+                    page.tiers.push(uid(row));
+                }
+                page.replace = null;
                 page.search = '';
                 page.results = [];
+            },
+            removeTier(page, t) {
+                if (page.replace === page.tiers[t].uid) page.replace = null;
+                page.tiers.splice(t, 1);
+            },
+            // Over the page borders too
+            moveTier(p, t, by) {
+                const tiers = this.state.pages[p].tiers;
+                const [tier] = tiers.splice(t, 1);
+                if (t + by >= 0 && t + by <= tiers.length) return tiers.splice(t + by, 0, tier);
+                const other = this.state.pages[p + by].tiers;
+                by < 0 ? other.push(tier) : other.unshift(tier);
+                if (this.state.pages[p].replace === tier.uid) this.state.pages[p].replace = null;
+            },
+            replacedPosition(p) { return this.position(p, this.state.pages[p].tiers.findIndex((tier) => tier.uid === this.state.pages[p].replace)) },
+            missingPieces(page) {
+                const used = page.tiers.map((tier) => tier.reward_id);
+                return (this.sets[page.set_item_id]?.pieces ?? []).filter((piece) => !used.includes(piece.id));
             },
             addPicked() {
                 this.picked.forEach((id) => {

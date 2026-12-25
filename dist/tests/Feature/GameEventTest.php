@@ -651,6 +651,42 @@ test('the game gets its events, claims, and is told when it cannot', function ()
     $this->postJson('/api/v1/extensions/events/claim', ['eventId' => 999])->assertNotFound();
 });
 
+test('the Events screen gets and claims as plain lines', function () {
+    $head = eventItem('RN_X_Head_Item_Mask');
+    $head->addGameplayTags('Runner.Smoke');
+    $event = eventPass([eventItemTier($head), eventCurrency('CurrencyB', 250)], ['name' => ['en' => "Winter | Pass\nLine"]]);
+    app(GameEventEditor::class)->release($event);
+    [$first, $second] = $event->tiers()->pluck('id')->all();
+    $page = $event->pages()->value('id');
+    $user = eventPlayer();
+    eventService()->addMatchExperience($user, $user->playerData(), 1200, now());
+    $this->actingAs($user)->withoutMiddleware();
+    $time = now()->getTimestamp();
+    $hex = str_replace('-', '', $head->id);
+
+    $response = $this->get('/api/v1/extensions/events?format=lines&language=de')->assertOk();
+    expect($response->headers->get('Content-Type'))->toStartWith('text/plain');
+    expect(explode("\n", $response->getContent()))->toBe([
+        "v|1|$time",
+        'wallet|1000|500|500',
+        "event|{$event->id}|winter-pass|xp|{$event->starts_at->getTimestamp()}|{$event->ends_at->getTimestamp()}|{$event->claimUntil()->getTimestamp()}|0|1200|1|0|2||Winter / Pass Line",
+        "page|{$event->id}|0|||Page",
+        "tier|{$event->id}|1|$first|0|1000|i|$hex|1|Smoke|1|0",
+        "tier|{$event->id}|2|$second|0|2000|c|CurrencyB|250||0|0",
+        '',
+    ]);
+
+    // Values in the address, as the exe's bridge sends them
+    $lines = explode("\n", $this->post("/api/v1/extensions/events/claim?format=lines&eventId={$event->id}&tierId=$first&n=7")->assertOk()->getContent());
+    expect($lines[2])->toBe("claim|7|200|{$event->id}|$first|")
+        ->and($lines[5])->toBe("tier|{$event->id}|1|$first|0|1000|i|$hex|1|Smoke|1|1");
+
+    // Refused: the status is in the text, the answer itself is still 200
+    $lines = explode("\n", $this->post("/api/v1/extensions/events/claim?format=lines&eventId={$event->id}&tierId=$second&n=8")->assertOk()->getContent());
+    expect($lines)->toBe(["v|1|$time", 'wallet|1000|500|500', "claim|8|409|{$event->id}||This reward is locked or already claimed.", ''])
+        ->and(explode("\n", $this->post('/api/v1/extensions/events/claim?format=lines&n=9')->assertOk()->getContent())[2])->toStartWith('claim|9|422|0||');
+});
+
 test('events are an admin tool for admins only', function () {
     expect(AdminToolController::getAllTools())->toContain(GameEventsController::class)
         ->and(GameEventsController::getNeededPermission())->toBe(Permissions::GAME_EVENTS->value)

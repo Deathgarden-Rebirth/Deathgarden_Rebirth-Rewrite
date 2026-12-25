@@ -6,10 +6,13 @@ use App\Exceptions\GameEventException;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\Api\Player\CurrencyResponse;
 use App\Http\Responses\Api\Player\Events\GameEventEntry;
+use App\Http\Responses\Api\Player\Events\GameEventLines;
 use App\Models\Game\Events\GameEvent;
+use App\Models\User\PlayerData;
 use App\Services\Events\GameEventService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * The Events screen of the game: which events there are, how far the player is, and claiming rewards.
@@ -26,37 +29,65 @@ class GameEventController extends Controller
         $playerData = $user->playerData();
         $language = $this->language($request);
 
-        return response()->json([
-            'serverTime' => now()->getTimestamp(),
-            'events' => GameEvent::visibleTo($user)
-                ->load('pages.tiers', 'tiers', 'challenges')
-                ->map(fn (GameEvent $event) => GameEventEntry::make($event, $playerData, $this->service, $language))
-                ->all(),
-        ]);
+        $events = GameEvent::visibleTo($user)
+            ->load('pages.tiers', 'tiers', 'challenges')
+            ->map(fn (GameEvent $event) => GameEventEntry::make($event, $playerData, $this->service, $language))
+            ->all();
+
+        if ($this->wantsLines($request))
+            return $this->lines(GameEventLines::make($events, $this->wallet($playerData)));
+
+        return response()->json(['serverTime' => now()->getTimestamp(), 'events' => $events]);
     }
 
     /**
-     * Claims one tier, or everything that is unlocked when no tier is given.
+     * Claims one tier, or everything that is unlocked when no tier is given. The Events screen sends its values in the
+     * address (the exe's HTTP bridge sends no body) with format=lines, and a number "n" that comes back with the answer,
+     * so it knows which of its claims was answered.
      */
     public function claim(Request $request)
     {
-        $data = $request->validate([
+        $lines = $this->wantsLines($request);
+        $user = Auth::user();
+        $refuse = function (int $status, string $message, ?int $eventId = null) use ($request, $lines, $user) {
+            if (! $lines)
+                return response()->json(['message' => $message], $status);
+
+            $claim = ['n' => (int) $request->input('n'), 'status' => $status, 'eventId' => $eventId ?? 0, 'tiers' => [], 'message' => $message];
+
+            // The status is in the text: the bridge hands the game the body of an answer, not its status code
+            return $this->lines(GameEventLines::make([], $this->wallet($user->playerData()), $claim));
+        };
+
+        $validator = Validator::make($request->all(), [
             'eventId' => ['required', 'integer'],
             'tierId' => ['nullable', 'integer'],
+            'n' => ['nullable', 'integer'],
         ]);
+        if ($validator->fails())
+            return $lines ? $refuse(422, $validator->errors()->first()) : response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        $data = $validator->validated();
 
-        $user = Auth::user();
         $event = GameEvent::with('pages.tiers', 'tiers', 'challenges')->find($data['eventId']);
         if ($event === null)
-            return response()->json(['message' => 'Event not found.'], 404);
+            return $refuse(404, 'Event not found.');
 
         try {
-            $result = $this->service->claim($user, $event, $data['tierId'] ?? null);
+            $result = $this->service->claim($user, $event, isset($data['tierId']) ? (int) $data['tierId'] : null);
         } catch (GameEventException $e) {
-            return response()->json(['message' => $e->getMessage()], $e->getCode());
+            return $refuse($e->getCode(), $e->getMessage(), $event->id);
         }
 
         $playerData = $result['playerData'];
+
+        if ($lines) {
+            $claim = ['n' => (int) ($data['n'] ?? 0), 'status' => 200, 'eventId' => $event->id,
+                'tiers' => array_map(fn ($claim) => $claim->game_event_tier_id, $result['claims']), 'message' => ''];
+
+            return $this->lines(GameEventLines::make(
+                [GameEventEntry::make($event, $playerData, $this->service, $this->language($request))], $this->wallet($playerData), $claim,
+            ));
+        }
 
         return response()->json([
             'claimed' => array_map(fn ($claim) => [
@@ -68,6 +99,24 @@ class GameEventController extends Controller
             'wallet' => (new CurrencyResponse($playerData->currency_a, $playerData->currency_b, $playerData->currency_c))->jsonSerialize()['list'],
             'event' => GameEventEntry::make($event, $playerData, $this->service, $this->language($request)),
         ]);
+    }
+
+    private function wantsLines(Request $request): bool
+    {
+        return $request->query('format') === 'lines';
+    }
+
+    private function lines(string $text)
+    {
+        return response($text, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+    }
+
+    /**
+     * @return array{0: int, 1: int, 2: int} Iron, Blood Cells, Ink Cells
+     */
+    private function wallet(PlayerData $playerData): array
+    {
+        return [$playerData->currency_a, $playerData->currency_b, $playerData->currency_c];
     }
 
     /**

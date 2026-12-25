@@ -33,46 +33,62 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::create('arena_maps', function (Blueprint $table) {
-            $table->id();
-            $table->string('key', 60)->unique();
-            $table->string('name', 80);
-            $table->string('biome', 120)->unique();
-            $table->string('map_group', 60);
-            $table->string('tag', 20)->nullable();
-            $table->string('bonus_currency', 20)->nullable();
-            $table->unsignedInteger('bonus_amount')->default(0);
-            $table->timestamps();
-        });
+        // Every step checks what is already there: MySQL keeps the tables and columns of a run that stopped half way,
+        // so the migration has to be able to run again on such a database.
+        if (!Schema::hasTable('arena_maps')) {
+            Schema::create('arena_maps', function (Blueprint $table) {
+                $table->id();
+                $table->string('key', 60)->unique();
+                $table->string('name', 80);
+                $table->string('biome', 120)->unique();
+                $table->string('map_group', 60);
+                $table->string('tag', 20)->nullable();
+                $table->string('bonus_currency', 20)->nullable();
+                $table->unsignedInteger('bonus_amount')->default(0);
+                $table->timestamps();
+            });
+        }
 
-        Schema::create('match_configuration_maps', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('match_configuration_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
-            $table->foreignId('arena_map_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
-            $table->string('asset_path', 300);
-            $table->unsignedInteger('weight')->default(1);
-            $table->timestamps();
-            $table->unique(['match_configuration_id', 'arena_map_id']);
-        });
+        // Nothing refers to this table. A copy left by a stopped run has no unique key yet and no rows: build it again
+        if (!Schema::hasColumn('games', 'vote_candidates')) {
+            Schema::dropIfExists('match_configuration_maps');
+        }
 
-        Schema::table('games', function (Blueprint $table) {
-            // Ids of the match_configuration_maps on the vote cards, in card order. Null: this match has no vote
-            $table->json('vote_candidates')->nullable();
-            $table->timestamp('vote_ends_at')->nullable();
-            $table->json('vote_result')->nullable();
-            // Until then the players see the result and the match is held back
-            $table->timestamp('vote_release_at')->nullable();
-            $table->foreignId('arena_map_id')->nullable()->constrained()->nullOnDelete();
-            // The match configuration asset of the voted map, sent to the game instead of the configuration's own
-            $table->string('match_asset_path', 300)->nullable();
-        });
+        if (!Schema::hasTable('match_configuration_maps')) {
+            Schema::create('match_configuration_maps', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('match_configuration_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
+                $table->foreignId('arena_map_id')->constrained()->cascadeOnUpdate()->cascadeOnDelete();
+                $table->string('asset_path', 300);
+                $table->unsignedInteger('weight')->default(1);
+                $table->timestamps();
+                // Named by hand: the name Laravel builds from the table and columns is longer than the 64 characters MySQL allows
+                $table->unique(['match_configuration_id', 'arena_map_id'], 'match_configuration_maps_pair_unique');
+            });
+        }
 
-        Schema::table('game_user', function (Blueprint $table) {
-            $table->unsignedTinyInteger('map_vote')->nullable();
-            $table->boolean('map_vote_ready')->default(false);
-        });
+        if (!Schema::hasColumn('games', 'vote_candidates')) {
+            Schema::table('games', function (Blueprint $table) {
+                // Ids of the match_configuration_maps on the vote cards, in card order. Null: this match has no vote
+                $table->json('vote_candidates')->nullable();
+                $table->timestamp('vote_ends_at')->nullable();
+                $table->json('vote_result')->nullable();
+                // Until then the players see the result and the match is held back
+                $table->timestamp('vote_release_at')->nullable();
+                $table->foreignId('arena_map_id')->nullable()->constrained()->nullOnDelete();
+                // The match configuration asset of the voted map, sent to the game instead of the configuration's own
+                $table->string('match_asset_path', 300)->nullable();
+            });
+        }
 
-        if (Schema::hasTable('archived_games')) {
+        if (!Schema::hasColumn('game_user', 'map_vote')) {
+            Schema::table('game_user', function (Blueprint $table) {
+                $table->unsignedTinyInteger('map_vote')->nullable();
+                $table->boolean('map_vote_ready')->default(false);
+            });
+        }
+
+        if (Schema::hasTable('archived_games') && !Schema::hasColumn('archived_games', 'arena_map')) {
             Schema::table('archived_games', function (Blueprint $table) {
                 $table->string('arena_map', 80)->nullable();
             });
@@ -80,6 +96,10 @@ return new class extends Migration
 
         $now = now();
         foreach (self::MAPS as $biome => [$key, $name, $group]) {
+            if (DB::table('arena_maps')->where('biome', $biome)->exists()) {
+                continue;
+            }
+
             DB::table('arena_maps')->insert([
                 'key' => $key, 'name' => $name, 'biome' => $biome, 'map_group' => $group, 'created_at' => $now, 'updated_at' => $now,
             ]);

@@ -8,6 +8,7 @@ use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Models\Admin\MatchmakingSettings;
 use App\Models\Game\Matchmaking\Game;
 use App\Models\Game\Matchmaking\MatchConfiguration;
+use App\Services\Matchmaking\MapVoteService;
 use App\Models\Game\Matchmaking\QueuedPlayer;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
@@ -44,6 +45,8 @@ class ProcessMatchmaking extends Command
     public function handle(): void
     {
         $matchmakingSettings = MatchmakingSettings::get();
+        // Votes whose time is up close here as well, so a match never waits for a player to ask
+        app(MapVoteService::class)->closeDueVotes();
         // Select all queued Players/party leaders, descending by party size
         $players = QueuedPlayer::withCount('followingUsers')
             ->sharedLock()
@@ -153,6 +156,10 @@ class ProcessMatchmaking extends Command
         }
 
         $newGame->determineHost();
+
+        // With the map vote on, the players vote on the map first; the match is held back until then (see MapVoteService)
+        if (app(MapVoteService::class)->start($newGame))
+            static::log()->info('Map vote started for game '.$newGame->id.': '.json_encode($newGame->vote_candidates));
     }
 
     protected function tryFillOpenGames(Collection|array &$hunters, Collection|array &$runners): void

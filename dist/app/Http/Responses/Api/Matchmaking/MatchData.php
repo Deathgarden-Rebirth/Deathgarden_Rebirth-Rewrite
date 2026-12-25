@@ -71,6 +71,7 @@ class MatchData
 
         $data->props = new MatchProperties(
             $game->matchConfiguration,
+            $game->match_asset_path,
         );
 
         return $data;

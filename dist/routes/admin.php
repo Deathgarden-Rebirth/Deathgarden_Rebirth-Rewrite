@@ -87,6 +87,8 @@ Route::post('match-configuration/event/end', [MatchConfigurationController::clas
 Route::post('match-configuration/seasonal-event', [MatchConfigurationController::class, 'saveSeasonalEvent'])->name('match-configuration.save.seasonal-event');
 Route::post('match-configuration/seasonal-event/end', [MatchConfigurationController::class, 'endSeasonalEvent'])->name('match-configuration.end.seasonal-event');
 Route::post('match-configuration/matchmaking', [MatchConfigurationController::class, 'saveMatchmaking'])->name('match-configuration.save.matchmaking');
+Route::post('match-configuration/map-vote', [MatchConfigurationController::class, 'saveMapVote'])->name('match-configuration.save.map-vote');
+Route::post('match-configuration/maps', [MatchConfigurationController::class, 'saveMaps'])->name('match-configuration.save.maps');
 
 Route::get('events', [GameEventsController::class, 'index'])->name(GameEventsController::class);
 Route::post('events', [GameEventsController::class, 'store'])->name('game-events.store');

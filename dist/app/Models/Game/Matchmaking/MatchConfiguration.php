@@ -31,6 +31,11 @@ class MatchConfiguration extends Model
         'runners' => 5,
     ];
 
+    public function maps(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(MatchConfigurationMap::class);
+    }
+
     /**
      * return the Available match configs for the given player counts.
      * Configs of a seasonal event are only available while that event runs.

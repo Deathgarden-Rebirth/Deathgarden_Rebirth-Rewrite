@@ -41,6 +41,10 @@ class Game extends Model
 
     protected $casts = [
         'status' => MatchStatus::class,
+        'vote_candidates' => 'array',
+        'vote_result' => 'array',
+        'vote_ends_at' => 'datetime',
+        'vote_release_at' => 'datetime',
     ];
 
     public function creator(): BelongsTo
@@ -56,6 +60,22 @@ class Game extends Model
     public function players(): BelongsToMany
     {
         return $this->belongsToMany(User::class)->withPivot('side')->withTimestamps();
+    }
+
+    /**
+     * The map the players voted for. Null without a map vote: the game then picks the map itself.
+     */
+    public function arenaMap(): BelongsTo
+    {
+        return $this->belongsTo(ArenaMap::class);
+    }
+
+    /**
+     * The match configuration asset the game loads: the one of the voted map, or the configuration's own.
+     */
+    public function matchAssetPath(): ?string
+    {
+        return $this->match_asset_path ?? $this->matchConfiguration?->asset_path;
     }
 
     public function addQueuedPlayer(QueuedPlayer $player): void
@@ -126,6 +146,8 @@ class Game extends Model
         $archived->match_configuration = $this->matchConfiguration?->name;
         $archived->hunters = $this->matchConfiguration?->hunters;
         $archived->runners = $this->matchConfiguration?->runners;
+        if ($this->arena_map_id !== null)
+            $archived->arena_map = $this->arenaMap?->name;
 
         $archived->chat_messages = Cache::get(ModerationController::CHAT_CACHE_KEY . $this->id, []);
         // The cache forgets the chat 30 minutes after the last message, the stored messages don't

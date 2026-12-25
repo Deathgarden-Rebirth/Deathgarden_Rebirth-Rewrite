@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\Game\Faction;
 use App\Enums\Game\Matchmaking\MatchStatus;
 use App\Models\Game\Matchmaking\Game;
+use App\Services\Matchmaking\MapVoteService;
 use App\Models\Game\Matchmaking\QueuedPlayer;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -65,8 +66,13 @@ class MatchmakingCleanup extends Command
         $log->info('Closed games set to Killed: ' . json_encode($closedGamesToKill->getQueueableIds(), JSON_PRETTY_PRINT));
 
         // delete games where the hunter crashed on loading into the arena, leaving the game stuck at created
+        // A match with a map vote is only handed to the Hunter when the vote is over, so its time starts then
+        app(MapVoteService::class)->closeDueVotes();
+        $stuckSince = Carbon::now()->subSeconds(static::CREATED_GAME_TIMEOUT);
         $deletedCreatedGames = Game::where('status', '=', MatchStatus::Created)
-            ->where('created_at', '<', Carbon::now()->subSeconds(static::CREATED_GAME_TIMEOUT))
+            ->where(fn ($query) => $query
+                ->where(fn ($query) => $query->whereNull('vote_candidates')->where('created_at', '<', $stuckSince))
+                ->orWhere(fn ($query) => $query->whereNotNull('vote_candidates')->where('vote_release_at', '<', $stuckSince)))
             ->delete();
 
         $log->info('Deleted Stuck Created games: ' . json_encode($deletedCreatedGames, JSON_PRETTY_PRINT));
@@ -79,6 +85,13 @@ class MatchmakingCleanup extends Command
                 MatchStatus::Opened->value,
             ])
             ->where('game_user.updated_at', '<', Carbon::now()->subSeconds(static::PLAYER_HEARTBEAT_TIMEOUT * 60))
+            // Map vote: a Scavenger whose game crashed during the vote stays in the match until it starts, so the match
+            // starts with everyone and is filled up like any other afterwards. A Hunter who is gone still ends it:
+            // without the host there is no match.
+            ->where(fn ($query) => $query
+                ->whereNull('games.vote_candidates')
+                ->orWhere('games.vote_release_at', '<=', Carbon::now())
+                ->orWhereColumn('games.creator_user_id', 'game_user.user_id'))
             ->get(['user_id']);
 
         $userIdArray = [];

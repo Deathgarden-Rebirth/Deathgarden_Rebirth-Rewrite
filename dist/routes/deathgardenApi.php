@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\Auth\SteamAuthController;
 use App\Http\Controllers\Api\Eula\EulaConsentController;
 use App\Http\Controllers\Api\LeaderboardController;
+use App\Http\Controllers\Api\Matchmaking\MapVoteController;
 use App\Http\Controllers\Api\Matchmaking\MatchmakingController;
 use App\Http\Controllers\Api\ModerationController;
 use App\Http\Controllers\Api\Player\ChallengeController;
@@ -83,6 +84,8 @@ Route::prefix('v1')->group(function () {
 
 
         Route::post('queue', [MatchmakingController::class, 'queue']);
+        Route::get('extensions/map-vote', [MapVoteController::class, 'index']);
+        Route::post('extensions/map-vote/vote', [MapVoteController::class, 'vote']);
         // Because there is no dedicated endpoint the game calls for canceling the queue, we abuse the
         // matchmaking metrics endpoint in the web.php routes file.
         Route::get('match/{matchId}', [MatchmakingController::class, 'matchInfo']);

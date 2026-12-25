@@ -10,18 +10,23 @@ class MatchProperties implements \JsonSerializable
 
     protected string $platform = 'Windows';
 
-    public function __construct(MatchConfiguration $matchConfiguration)
+    /**
+     * @param ?string $assetPath the match configuration asset of the voted map, when the players voted on the map
+     */
+    public function __construct(MatchConfiguration $matchConfiguration, protected ?string $assetPath = null)
     {
         $this->matchConfiguration = $matchConfiguration;
     }
 
     public function jsonSerialize(): mixed
     {
+        $assetPath = $this->assetPath ?? $this->matchConfiguration->asset_path;
+
         return [
-            'matchConfiguration' => $this->matchConfiguration->asset_path,
+            'matchConfiguration' => $assetPath,
             'countA' => $this->matchConfiguration->hunters,
             'countB' => $this->matchConfiguration->runners,
-            'gameMode' => md5($this->matchConfiguration->asset_path) . '-Default',
+            'gameMode' => md5($assetPath) . '-Default',
             'platform' => $this->platform,
         ];
     }

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Web\Admin\Tools;
 
 use App\Enums\Auth\Permissions;
 use App\Enums\Game\ExperienceEventType;
+use App\Http\Requests\Api\Admin\Tools\SaveArenaMapsRequest;
+use App\Http\Requests\Api\Admin\Tools\SaveMapVoteRequest;
 use App\Http\Requests\Api\Admin\Tools\SaveMatchEventRequest;
 use App\Http\Requests\Api\Admin\Tools\SaveMatchmakingConfigurationRequest;
 use App\Http\Requests\Api\Admin\Tools\SaveSeasonalEventRequest;
@@ -12,6 +14,12 @@ use App\Models\Admin\ExperienceMultipliers;
 use App\Models\Admin\MatchBonusSchedule;
 use App\Models\Admin\MatchmakingSettings;
 use App\Models\Admin\SeasonalEventSettings;
+use App\Models\Game\Matchmaking\ArenaMap;
+use App\Models\Game\Matchmaking\MatchConfiguration;
+use App\Models\Game\Matchmaking\MatchConfigurationMap;
+use App\Services\Matchmaking\MapVoteService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
@@ -44,7 +52,33 @@ class MatchConfigurationController extends AdminToolController
             'schedule' => MatchBonusSchedule::get(),
             'matchmaking' => MatchmakingSettings::get(),
             'seasonal' => SeasonalEventSettings::get(),
+            'mapVote' => $this->mapVote(),
         ]);
+    }
+
+    /**
+     * The maps of the map vote and, per match configuration that has maps, how often each is offered.
+     *
+     * @return array{maps: \Illuminate\Support\Collection, configurations: \Illuminate\Support\Collection, ready: int, enabledConfigurations: int}
+     */
+    protected function mapVote(): array
+    {
+        // The page still opens when the code is deployed before the migration ran
+        if (! Schema::hasTable('arena_maps'))
+            return ['maps' => collect(), 'configurations' => collect(), 'ready' => 0, 'enabledConfigurations' => 0];
+
+        $service = app(MapVoteService::class);
+        $configurations = MatchConfiguration::whereHas('maps')->with('maps')->orderByDesc('enabled')->orderBy('runners')->orderBy('name')->get()
+            ->each(fn (MatchConfiguration $configuration) => $configuration->setAttribute('can_vote', $service->canVote($configuration)));
+        $enabled = MatchConfiguration::where('enabled', true)->get();
+
+        return [
+            'maps' => ArenaMap::orderBy('name')->get(),
+            'configurations' => $configurations,
+            // Enabled configurations whose matches get a vote. The others start the normal way
+            'ready' => $enabled->filter(fn (MatchConfiguration $configuration) => $service->canVote($configuration))->count(),
+            'enabledConfigurations' => $enabled->count(),
+        ];
     }
 
     /**
@@ -157,6 +191,73 @@ class MatchConfigurationController extends AdminToolController
 
         Log::info('Seasonal event switched off', ['by' => Auth::user()?->last_known_username, 'event' => $label]);
         Session::flash('alert-success', "$label is off. The game goes back to its normal look within a few seconds; matches that already run keep theirs.");
+
+        return back();
+    }
+
+    /**
+     * Switches the map vote on or off and sets its times. Matches that are in a vote finish it either way.
+     */
+    public function saveMapVote(SaveMapVoteRequest $request)
+    {
+        $settings = MatchmakingSettings::get();
+
+        try {
+            $settings->mapVoteEnabled = $request->boolean('mapVoteEnabled');
+            $settings->mapVoteDuration = (int) $request->input('mapVoteDuration');
+            $settings->mapVoteHunterWeight = round((float) $request->input('mapVoteHunterWeight'), 2);
+            $settings->mapVoteResultTime = (int) $request->input('mapVoteResultTime');
+            $settings->save();
+
+            Log::info('Map vote settings saved', [
+                'by' => Auth::user()?->last_known_username,
+                'enabled' => $settings->mapVoteEnabled,
+                'duration' => $settings->mapVoteDuration,
+                'hunterWeight' => $settings->mapVoteHunterWeight,
+                'resultTime' => $settings->mapVoteResultTime,
+            ]);
+
+            Session::flash('alert-success', $settings->mapVoteEnabled
+                ? 'The map vote is on. New matches vote on the map before they start.'
+                : 'The map vote is off. New matches start the way they did before.');
+        } catch (\Exception $e) {
+            Session::flash('alert-error', 'The map vote could not be saved: '.e($e->getMessage()));
+        }
+
+        return back();
+    }
+
+    /**
+     * Saves name, tag and bonus of every map and the weights per match configuration.
+     */
+    public function saveMaps(SaveArenaMapsRequest $request)
+    {
+        try {
+            DB::transaction(function () use ($request) {
+                foreach ($request->validated('maps') as $id => $data) {
+                    $map = ArenaMap::find($id);
+                    if ($map === null)
+                        continue;
+
+                    $tag = ($data['tag'] ?? '') === '' ? null : $data['tag'];
+                    $map->name = $data['name'];
+                    $map->tag = $tag;
+                    // Without a tag the card shows no bonus and none is paid
+                    $map->bonus_currency = $tag === null ? null : $data['bonus_currency'];
+                    $map->bonus_amount = $tag === null ? 0 : (int) $data['bonus_amount'];
+                    $map->save();
+                }
+
+                foreach ($request->validated('weights') ?? [] as $entryId => $weight) {
+                    MatchConfigurationMap::whereKey($entryId)->update(['weight' => (int) $weight]);
+                }
+            });
+
+            Log::info('Map vote maps saved', ['by' => Auth::user()?->last_known_username]);
+            Session::flash('alert-success', 'Maps saved. The next vote uses them.');
+        } catch (\Exception $e) {
+            Session::flash('alert-error', 'The maps could not be saved: '.e($e->getMessage()));
+        }
 
         return back();
     }

@@ -316,6 +316,141 @@
             </form>
         </x-admin.ui.section>
 
+        {{-- Map vote --}}
+        @php
+            $voteMaps = $mapVote['maps'];
+            $voteConfigurations = $mapVote['configurations'];
+        @endphp
+        <x-admin.ui.section title="Map vote" class="mt-8"
+                            description="When on, the players of a found match vote on the map before the Hunter opens the lobby: three maps and a random one, more votes mean a higher chance. When off, matches start the way they did before.">
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+                @if($matchmaking->mapVoteEnabled)
+                    <x-admin.ui.pill tone="green">On</x-admin.ui.pill>
+                @else
+                    <x-admin.ui.pill>Off</x-admin.ui.pill>
+                @endif
+                <span class="text-slate-400">
+                    {{ $mapVote['ready'] }} of {{ $mapVote['enabledConfigurations'] }} enabled match configurations have enough maps for a vote.
+                    A configuration with fewer than {{ \App\Services\Matchmaking\MapVoteService::CARDS }} different maps starts without one.
+                </span>
+            </div>
+
+            <form method="post" action="{{ route('match-configuration.save.map-vote') }}" class="mt-5 flex flex-wrap items-start gap-4">
+                @csrf
+                <x-admin.ui.field label="Map vote" for="mapVoteEnabled" error="mapVoteEnabled" class="w-40">
+                    <label class="flex h-10 items-center gap-2 text-sm text-slate-300">
+                        <input type="hidden" name="mapVoteEnabled" value="0">
+                        <input id="mapVoteEnabled" name="mapVoteEnabled" type="checkbox" value="1" class="admin-check" @checked(old('mapVoteEnabled', $matchmaking->mapVoteEnabled))> Enabled
+                    </label>
+                </x-admin.ui.field>
+                <x-admin.ui.field label="Voting time (seconds)" for="mapVoteDuration" error="mapVoteDuration" class="w-56" hint="Closes earlier when every player is ready.">
+                    <input id="mapVoteDuration" name="mapVoteDuration" type="number" step="1" min="5" max="{{ \App\Http\Requests\Api\Admin\Tools\SaveMapVoteRequest::MAX_DURATION }}" required class="admin-field" value="{{ old('mapVoteDuration', $matchmaking->mapVoteDuration) }}">
+                </x-admin.ui.field>
+                <x-admin.ui.field label="Hunter's vote counts as" for="mapVoteHunterWeight" error="mapVoteHunterWeight" class="w-56" hint="Votes. 1: the same as a Scavenger's.">
+                    <input id="mapVoteHunterWeight" name="mapVoteHunterWeight" type="number" step="0.05" min="1" max="{{ \App\Http\Requests\Api\Admin\Tools\SaveMapVoteRequest::MAX_HUNTER_WEIGHT }}" required class="admin-field" value="{{ old('mapVoteHunterWeight', $matchmaking->mapVoteHunterWeight) }}">
+                </x-admin.ui.field>
+                <x-admin.ui.field label="Result time (seconds)" for="mapVoteResultTime" error="mapVoteResultTime" class="w-56" hint="How long the game shows the draw before the match starts.">
+                    <input id="mapVoteResultTime" name="mapVoteResultTime" type="number" step="1" min="0" max="{{ \App\Http\Requests\Api\Admin\Tools\SaveMapVoteRequest::MAX_RESULT_TIME }}" required class="admin-field" value="{{ old('mapVoteResultTime', $matchmaking->mapVoteResultTime) }}">
+                </x-admin.ui.field>
+                <div class="flex h-[4.25rem] items-end">
+                    <x-admin.ui.button variant="primary">Save</x-admin.ui.button>
+                </div>
+            </form>
+
+            @if($voteMaps->isNotEmpty())
+                <form method="post" action="{{ route('match-configuration.save.maps') }}" class="mt-8">
+                    @csrf
+                    <h3 class="font-semibold text-white">Maps</h3>
+                    <p class="mt-1 text-sm text-slate-400">A tag puts a label and a currency bonus on the map's vote card. Players who finish a match on that map get the bonus on top of what they earned.</p>
+                    @if($errors->has('maps.*') || $errors->has('weights.*'))
+                        <p class="mt-2 text-sm text-rose-400">{{ collect($errors->get('maps.*'))->merge($errors->get('weights.*'))->flatten()->first() }}</p>
+                    @endif
+                    <div class="mt-3 overflow-x-auto">
+                        <table class="w-full min-w-[46rem] text-left text-sm">
+                            <thead class="text-slate-400">
+                                <tr>
+                                    <th class="py-2 pr-3 font-medium">Name</th>
+                                    <th class="py-2 pr-3 font-medium">Tag</th>
+                                    <th class="py-2 pr-3 font-medium">Bonus</th>
+                                    <th class="py-2 pr-3 font-medium">Currency</th>
+                                    <th class="py-2 font-medium">Game asset</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-700">
+                                @foreach($voteMaps as $map)
+                                    <tr>
+                                        <td class="py-2 pr-3"><input name="maps[{{ $map->id }}][name]" type="text" maxlength="80" required class="admin-field w-64" aria-label="Name of {{ $map->name }}" value="{{ old("maps.$map->id.name", $map->name) }}"></td>
+                                        <td class="py-2 pr-3">
+                                            <select name="maps[{{ $map->id }}][tag]" class="admin-field w-40" aria-label="Tag of {{ $map->name }}">
+                                                <option value="">No tag</option>
+                                                @foreach(\App\Enums\Game\Matchmaking\MapTag::cases() as $tag)
+                                                    <option value="{{ $tag->value }}" @selected(old("maps.$map->id.tag", $map->tag?->value) === $tag->value)>{{ $tag->label() }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td class="py-2 pr-3"><input name="maps[{{ $map->id }}][bonus_amount]" type="number" step="1" min="0" max="{{ \App\Http\Requests\Api\Admin\Tools\SaveArenaMapsRequest::MAX_BONUS }}" class="admin-field w-28" aria-label="Bonus of {{ $map->name }}" value="{{ old("maps.$map->id.bonus_amount", $map->bonus_amount) }}"></td>
+                                        <td class="py-2 pr-3">
+                                            <select name="maps[{{ $map->id }}][bonus_currency]" class="admin-field w-40" aria-label="Bonus currency of {{ $map->name }}">
+                                                @foreach(\App\Models\Game\Matchmaking\ArenaMap::CURRENCIES as $currency => $label)
+                                                    <option value="{{ $currency }}" @selected(old("maps.$map->id.bonus_currency", $map->bonus_currency) === $currency)>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td class="py-2 text-slate-500">{{ $map->biome }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if($voteConfigurations->isNotEmpty())
+                        <h3 class="mt-8 font-semibold text-white">How often a map is offered</h3>
+                        <p class="mt-1 text-sm text-slate-400">Per match configuration. A map with twice the number is on a vote card twice as often; 0 keeps it out of the vote and out of the random map.</p>
+                        <div class="mt-3 overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="text-slate-400">
+                                    <tr>
+                                        <th class="py-2 pr-3 font-medium">Map</th>
+                                        @foreach($voteConfigurations as $configuration)
+                                            <th class="py-2 pr-3 font-medium">
+                                                {{ $configuration->name }}
+                                                <div class="font-normal {{ $configuration->enabled ? ($configuration->can_vote ? 'text-green-400' : 'text-amber-300') : 'text-slate-500' }}">
+                                                    {{ $configuration->enabled ? ($configuration->can_vote ? 'Votes' : 'Too few maps') : 'Disabled' }}
+                                                </div>
+                                            </th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-700">
+                                    @foreach($voteMaps as $map)
+                                        <tr>
+                                            <td class="py-2 pr-3 text-slate-300">{{ $map->name }}</td>
+                                            @foreach($voteConfigurations as $configuration)
+                                                @php $entry = $configuration->maps->firstWhere('arena_map_id', $map->id); @endphp
+                                                <td class="py-2 pr-3">
+                                                    @if($entry)
+                                                        <input name="weights[{{ $entry->id }}]" type="number" step="1" min="0" max="{{ \App\Http\Requests\Api\Admin\Tools\SaveArenaMapsRequest::MAX_WEIGHT }}" required class="admin-field w-20" aria-label="{{ $map->name }} in {{ $configuration->name }}" value="{{ old("weights.$entry->id", $entry->weight) }}">
+                                                    @else
+                                                        <span class="text-slate-600">–</span>
+                                                    @endif
+                                                </td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <p class="mt-6 text-sm text-amber-300">No match configuration has maps yet, so no match gets a vote. The maps per configuration come with the game files of the map vote.</p>
+                    @endif
+
+                    <div class="mt-4 flex justify-end">
+                        <x-admin.ui.button variant="primary">Save maps</x-admin.ui.button>
+                    </div>
+                </form>
+            @endif
+        </x-admin.ui.section>
+
         {{-- Matchmaking --}}
         <x-admin.ui.section title="Matchmaking" class="mt-8">
             <form method="post" action="{{ route('match-configuration.save.matchmaking') }}" class="mt-4 flex flex-wrap items-end gap-4">

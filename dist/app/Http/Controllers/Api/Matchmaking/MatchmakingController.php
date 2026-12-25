@@ -31,6 +31,7 @@ use App\Models\Game\Matchmaking\Game;
 use App\Models\Game\Matchmaking\QueuedPlayer;
 use App\Models\User\User;
 use App\Services\Events\GameEventService;
+use App\Services\Matchmaking\MapVoteService;
 use Auth;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -72,6 +73,8 @@ class MatchmakingController extends Controller
 
         try {
             $lock->block(20, function () use (&$user) {
+                // The Hunter leaves during the map vote: without the host there is no match, the others go back to the queue
+                app(MapVoteService::class)->hostLeft($user);
                 // Delete the player from the Queue
                 QueuedPlayer::where('user_id', '=', $user->id)->delete();
                 // And also from any game they are matched for.
@@ -312,6 +315,12 @@ class MatchmakingController extends Controller
                     }
                 }
 
+                // Bonus of a tagged map (map vote). It is a fixed amount, the multipliers of an event do not apply
+                [$mapBonusA, $mapBonusB, $mapBonusC] = app(MapVoteService::class)->bonus($game, (bool) $request->hasQuit);
+                $gainedCurrencyA += $mapBonusA;
+                $gainedCurrencyB += $mapBonusB;
+                $gainedCurrencyC += $mapBonusC;
+
                 if($gainedCurrencyA > 0) {
                     $response->totalEarnedCurrency[] = [
                         'currency' => 'CurrencyA',
@@ -419,6 +428,21 @@ class MatchmakingController extends Controller
 
         // Update pivot updated_at to detect client crashes or other errors of theyhavent sent a request in a period of time.
         $foundGame->players()->updateExistingPivot($user->id, ['updated_at' => Carbon::now()]);
+
+        // Map vote: the match is held back until the vote is over and its result was shown. Until then the game keeps
+        // waiting in the queue (and shows the vote, which it gets from extensions/map-vote).
+        $mapVote = app(MapVoteService::class);
+        $mapVote->closeIfDue($foundGame);
+        if ($mapVote->holdsMatch($foundGame)) {
+            $response = new QueueResponse();
+            $response->status = QueueStatus::Queued;
+            $response->queueData = new QueueData(
+                1,
+                static::getETA(),
+            );
+
+            return $response;
+        }
 
         $response = new QueueResponse();
 

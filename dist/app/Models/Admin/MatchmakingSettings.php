@@ -15,6 +15,27 @@ class MatchmakingSettings extends AbstractFileBasedModel
      */
     public int $matchWaitingTime = 10;
 
+    /**
+     * Map vote: when on, the players of a found match vote on the map before the Hunter opens the lobby.
+     * When off, matches start the way they did before.
+     */
+    public bool $mapVoteEnabled = false;
+
+    /**
+     * Seconds the players have to vote. The vote closes earlier when every player is ready.
+     */
+    public int $mapVoteDuration = 20;
+
+    /**
+     * How many votes the vote of the Hunter counts as. The Hunter is alone against the Scavengers.
+     */
+    public float $mapVoteHunterWeight = 1.5;
+
+    /**
+     * Seconds the result is shown before the match starts. The game needs them for the draw on screen.
+     */
+    public int $mapVoteResultTime = 8;
+
     protected static function getDefault(): ?static
     {
         return new static();

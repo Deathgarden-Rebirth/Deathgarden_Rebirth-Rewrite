@@ -56,6 +56,10 @@ class MatchmakingController extends Controller
         if ($request->category !== CurrentGameVersion::get()?->gameVersion)
             abort(403, 'Too old mod version');
 
+        // The player pressed "leave match" on the map vote screen: refusing this request makes the game end its search
+        if (app(MapVoteService::class)->tookLeave(Auth::user()))
+            abort(403, 'Left the match during the map vote');
+
         if ($request->checkOnly)
             return json_encode($this->checkQueueStatus($request));
 

@@ -24,12 +24,18 @@ class MapVoteController extends Controller
 
     /**
      * Votes and/or readies up. The vote screen sends its values in the address (the exe's HTTP bridge sends no body):
-     * choice = 0 to 2 for a card or 3 for the random map, ready = 1 when the player is done.
+     * choice = 0 to 2 for a card or 3 for the random map, ready = 1 when the player is done, leave = 1 to leave the match.
      * The answer is always the vote as it is now, so a refused vote simply does not show.
      */
     public function vote(Request $request)
     {
         $user = Auth::user();
+        if ($request->boolean('leave')) {
+            $this->service->leave($user);
+
+            return $this->answer($request);
+        }
+
         $game = $this->service->gameFor($user);
 
         if ($game !== null) {

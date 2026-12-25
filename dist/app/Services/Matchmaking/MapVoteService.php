@@ -9,6 +9,7 @@ use App\Models\Game\Matchmaking\ArenaMap;
 use App\Models\Game\Matchmaking\Game;
 use App\Models\Game\Matchmaking\MatchConfiguration;
 use App\Models\Game\Matchmaking\MatchConfigurationMap;
+use App\Models\Game\Matchmaking\QueuedPlayer;
 use App\Models\User\User;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
@@ -38,6 +39,14 @@ class MapVoteService
 
     /** How long after the match start the result is still handed to the game (it shows it until the arena loads) */
     public const RESULT_VISIBLE_SECONDS = 90;
+
+    /** The lock of the matchmaking queue (MatchmakingController::QUEUE_LOCK). */
+    private const QUEUE_LOCK = 'queuedPlayers';
+
+    private const LEFT_KEY = 'mapVoteLeft:';
+
+    /** How long the game has to send the queue request that gets refused. */
+    private const LEFT_SECONDS = 30;
 
     private const LOCK = 'mapVote:';
 
@@ -162,6 +171,45 @@ class MapVoteService
             ->get()
             ->filter(fn (Game $game) => $this->holdsMatch($game))
             ->each(fn (Game $game) => $game->delete());
+    }
+
+    /**
+     * "Leave match" on the vote screen. The game has no way to stop its own search from there, so the backend does both halves:
+     * the player is taken out of the match and the queue here (a leaving Hunter ends the match, like when he cancels his search),
+     * and the game's next queue request is refused once (see tookLeave), which makes the game drop its search.
+     */
+    public function leave(User $user): bool
+    {
+        $game = $user->activeGames()->whereNotNull('vote_candidates')->first();
+        if ($game === null || ! $this->holdsMatch($game))
+            return false;
+
+        $lock = Cache::lock(self::QUEUE_LOCK, 10);
+        try {
+            $lock->block(20, function () use ($user) {
+                $this->hostLeft($user);
+                QueuedPlayer::where('user_id', $user->id)->delete();
+                DB::table('game_user')->where('user_id', $user->id)->delete();
+            });
+        } catch (LockTimeoutException $e) {
+            Log::channel('matchmaking')->emergency('Map vote leave: could not acquire the queue lock for user '.$user->id);
+
+            return false;
+        } finally {
+            $lock->release();
+        }
+
+        Cache::put(self::LEFT_KEY.$user->id, true, self::LEFT_SECONDS);
+
+        return true;
+    }
+
+    /**
+     * True once after the player left from the vote screen: the queue request that asks is the one to refuse.
+     */
+    public function tookLeave(User $user): bool
+    {
+        return (bool) Cache::pull(self::LEFT_KEY.$user->id);
     }
 
     /**

@@ -557,6 +557,53 @@ test('when the Hunter leaves during the vote the match is gone and the Scavenger
         ->and(User::find($scavengers[0]->id)->activeGames()->count())->toBe(0);
 });
 
+test('leave on the vote screen takes a Scavenger out and refuses his game\'s next queue request once', function () {
+    voteSettings();
+    voteConfiguration();
+    [$game, $hunter, $scavengers] = voteLobby();
+    $leaver = $scavengers[0];
+
+    voteAs($leaver, ['choice' => 2]);
+    expect(voteAs($leaver, ['leave' => 1]))->toContain("vote|none\n")
+        ->and(User::find($leaver->id)->activeGames()->count())->toBe(0)
+        ->and(QueuedPlayer::where('user_id', $leaver->id)->count())->toBe(0);
+
+    // the others vote on, without him and without his vote
+    expect(voteLine(voteAs($hunter), 'vote'))->toBe(['vote', 'open', $game->id, '20000', '20000', '6', '0', '0', '-1', '0', 'A', '1.5']);
+
+    // the game still searches: its next queue request is refused (that ends its search), and nothing puts him back
+    $ask = fn () => test()->actingAs(User::find($leaver->id))->withoutMiddleware()
+        ->postJson('/api/v1/queue', ['category' => 'test', 'side' => MatchmakingSide::Runner->value, 'additionalUserIds' => [], 'checkOnly' => true, 'region' => 'EU']);
+    $ask()->assertForbidden();
+    expect(QueuedPlayer::where('user_id', $leaver->id)->count())->toBe(0);
+
+    // only that one request: a search he starts afterwards is not refused
+    expect(app(MapVoteService::class)->tookLeave(User::find($leaver->id)))->toBeFalse();
+});
+
+test('leave on the vote screen by the Hunter ends the match', function () {
+    voteSettings();
+    voteConfiguration();
+    [$game, $hunter, $scavengers] = voteLobby();
+
+    expect(voteAs($hunter, ['leave' => 1]))->toContain("vote|none\n")
+        ->and(Game::count())->toBe(0)
+        ->and(voteAs($scavengers[0]))->toContain("vote|none\n");
+
+    // only the one who left gets his next queue request refused
+    expect(app(MapVoteService::class)->tookLeave(User::find($scavengers[0]->id)))->toBeFalse()
+        ->and(app(MapVoteService::class)->tookLeave(User::find($hunter->id)))->toBeTrue();
+});
+
+test('leave without a vote does nothing', function () {
+    voteSettings();
+    voteConfiguration();
+    $player = votePlayer('Loner');
+
+    expect(voteAs($player, ['leave' => 1]))->toContain("vote|none\n")
+        ->and(app(MapVoteService::class)->tookLeave(User::find($player->id)))->toBeFalse();
+});
+
 test('without the vote the Hunter leaving keeps the match, like before', function () {
     voteConfiguration();
     [$game, $hunter] = voteLobby();

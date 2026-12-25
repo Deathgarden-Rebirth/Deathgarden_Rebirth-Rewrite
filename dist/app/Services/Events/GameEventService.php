@@ -176,6 +176,37 @@ class GameEventService
     }
 
     /**
+     * Claims the named tiers, of whatever events they belong to. For the Events screen of the game, which collects the
+     * player's clicks and may send one twice: tiers that are locked, claimed or not open are left out without an error.
+     *
+     * @param int[] $tierIds
+     * @return array{claims: GameEventClaim[], events: GameEvent[], playerData: PlayerData|null}
+     */
+    public function claimTiers(User $user, array $tierIds): array
+    {
+        $tiers = GameEventTier::whereIn('id', $tierIds)->get(['id', 'game_event_id']);
+        $events = GameEvent::with('pages.tiers', 'tiers', 'challenges')->findMany($tiers->pluck('game_event_id')->unique())
+            ->filter(fn (GameEvent $event) => $event->isVisibleTo($user))
+            ->values();
+
+        return $this->withWallet($user, function (PlayerData $playerData) use ($events, $tierIds) {
+            $claims = [];
+            foreach ($events as $event) {
+                $wanted = $this->claimableTiers($event, $playerData)->whereIn('id', $tierIds)->values();
+                foreach ($wanted as $tier) {
+                    $reward = $this->resolveReward($event, $tier, $playerData);
+                    $claims[] = $this->saveClaim($event, $tier, $playerData, $reward, false);
+                    $this->grant($reward, $playerData);
+                }
+                $playerData->inventory()->syncWithoutDetaching($this->completedOutfits($event, $wanted, $playerData));
+            }
+            $playerData->save();
+
+            return ['claims' => $claims, 'events' => $events->all(), 'playerData' => $playerData];
+        });
+    }
+
+    /**
      * After the claim period: everything players unlocked and did not claim goes to their inbox, one message per player.
      * Can be repeated, what was sent once is recorded as claimed.
      *

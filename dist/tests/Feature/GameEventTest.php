@@ -681,6 +681,16 @@ test('the Events screen gets and claims as plain lines', function () {
     expect($lines[2])->toBe("claim|7|200|{$event->id}|$first|")
         ->and($lines[5])->toBe("tier|{$event->id}|1|$first|0|1000|i|$hex|1|Smoke|1|1");
 
+    // Several clicks at once, one of them sent twice and one still locked: only what can be claimed is, without an error
+    eventService()->addMatchExperience($user, $user->playerData(), 800, now());
+    $lines = explode("\n", $this->post("/api/v1/extensions/events/claim?format=lines&n=12&tierIds=$first,$second,999,")->assertOk()->getContent());
+    expect($lines[2])->toBe("claim|12|200|0|$second|")
+        ->and($lines[1])->toBe('wallet|1000|750|500')
+        ->and($lines[6])->toBe("tier|{$event->id}|2|$second|0|2000|c|CurrencyB|250||1|1");
+    DB::table('game_event_claims')->where('game_event_tier_id', $second)->delete();
+    DB::table('game_event_progress')->update(['xp' => 1200]);
+    DB::table('player_data')->update(['currency_b' => 500]);
+
     // Refused: the status is in the text, the answer itself is still 200
     $lines = explode("\n", $this->post("/api/v1/extensions/events/claim?format=lines&eventId={$event->id}&tierId=$second&n=8")->assertOk()->getContent());
     expect($lines)->toBe(["v|1|$time", 'wallet|1000|500|500', "claim|8|409|{$event->id}||This reward is locked or already claimed.", ''])

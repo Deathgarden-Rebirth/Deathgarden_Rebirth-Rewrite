@@ -60,13 +60,32 @@ class GameEventController extends Controller
         };
 
         $validator = Validator::make($request->all(), [
-            'eventId' => ['required', 'integer'],
+            'eventId' => ['required_without:tierIds', 'integer'],
             'tierId' => ['nullable', 'integer'],
+            // "12,13," : several tiers at once, also of different events
+            'tierIds' => ['nullable', 'string', 'max:2000', 'regex:/^[0-9,]*$/'],
             'n' => ['nullable', 'integer'],
         ]);
         if ($validator->fails())
             return $lines ? $refuse(422, $validator->errors()->first()) : response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
         $data = $validator->validated();
+
+        if (($data['tierIds'] ?? '') !== '') {
+            try {
+                $result = $this->service->claimTiers($user, array_map('intval', array_filter(explode(',', $data['tierIds']), 'strlen')));
+            } catch (GameEventException $e) {
+                return $refuse($e->getCode(), $e->getMessage());
+            }
+            $playerData = $result['playerData'];
+            $claimed = array_map(fn ($claim) => $claim->game_event_tier_id, $result['claims']);
+            $entries = array_map(fn (GameEvent $event) => GameEventEntry::make($event, $playerData, $this->service, $this->language($request)), $result['events']);
+
+            if (! $lines)
+                return response()->json(['claimed' => $claimed, 'events' => $entries]);
+
+            return $this->lines(GameEventLines::make($entries, $this->wallet($playerData),
+                ['n' => (int) ($data['n'] ?? 0), 'status' => 200, 'eventId' => 0, 'tiers' => $claimed, 'message' => '']));
+        }
 
         $event = GameEvent::with('pages.tiers', 'tiers', 'challenges')->find($data['eventId']);
         if ($event === null)

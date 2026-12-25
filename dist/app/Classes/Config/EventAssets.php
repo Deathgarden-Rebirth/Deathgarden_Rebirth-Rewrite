@@ -2,22 +2,22 @@
 
 namespace App\Classes\Config;
 
-use Illuminate\Support\Facades\Storage;
 
 /**
  * What the Events screen of the game needs to show a reward or a challenge that is not built into it: where the item's
  * asset is, which other assets must be loaded before it can be put on a character, and where its name is in the game's
  * own translations.
  *
- * Read from storage/app/catalog/event-assets.json, which is generated from the game files (items: catalog id => path,
- * table, key, name, deps; challenges: blueprint path => table, key). Like the catalog it has to be generated again when
- * items are added to the game.
+ * Read from resources/game/event-assets.json, which is generated from the game files (items: catalog id => path, table,
+ * key, name, deps; challenges: blueprint path => table, key). It is part of the code, so it is deployed with it (the
+ * storage folder is not). Like the catalog it has to be generated again when items are added to the game.
  */
 abstract class EventAssets
 {
-    const FILE = '/catalog/event-assets.json';
-
     private static ?array $data = null;
+
+    /** Another file than the one of the repository, for tests */
+    public static ?string $file = null;
 
     /**
      * @return array{path: string, table: string, key: string, name: string, deps: string[]}|null
@@ -35,16 +35,17 @@ abstract class EventAssets
         return static::data()['challenges'][$blueprintPath] ?? null;
     }
 
-    public static function forget(): void
+    public static function use(?string $file): void
     {
+        static::$file = $file;
         static::$data = null;
     }
 
     private static function data(): array
     {
         if (static::$data === null) {
-            $disk = Storage::disk('local');
-            $decoded = $disk->exists(static::FILE) ? json_decode($disk->get(static::FILE), true) : null;
+            $file = static::$file ?? resource_path('game/event-assets.json');
+            $decoded = is_file($file) ? json_decode(file_get_contents($file), true) : null;
             static::$data = is_array($decoded) ? $decoded : [];
             static::$data += ['items' => [], 'challenges' => []];
         }

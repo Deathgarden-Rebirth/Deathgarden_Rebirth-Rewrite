@@ -72,6 +72,9 @@ class GameEventEntry
                     // Items only: which piece it is (Head, Upper body, Lower body, Vambrace, Weapon; null: none of them)
                     'slot' => $tier->reward_type === RewardType::Inventory ? static::slot($catalog->get($tier->reward_id)) : null,
                     'quality' => $tier->reward_type === RewardType::Inventory ? $catalog->get($tier->reward_id)?->meta_quality?->value : null,
+                    // The name from the catalog, for an item the game files have no translated name of
+                    'name' => $tier->reward_type === RewardType::Inventory && $catalog->has($tier->reward_id)
+                        ? GameEventPage::readableItemName($catalog->get($tier->reward_id)->display_name) : null,
                     'unlocked' => $tier->position <= $unlocked,
                     'claimed' => $claims->has($tier->id),
                 ])->all(),

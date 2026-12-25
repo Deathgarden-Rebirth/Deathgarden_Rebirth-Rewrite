@@ -69,12 +69,12 @@ class GameEventLines
                 $lines[] = ['page', $event['id'], $index, $page['character'], $page['setId'], $page['title']];
                 $shape[] = ['page', $event['id'], $index, $page['character'], $page['setId'], $page['title']];
                 if ($page['setId'] !== null)
-                    $items[$page['setId']] ??= ['', ''];
+                    $items[$page['setId']] ??= ['', '', ''];
 
                 foreach ($page['tiers'] as $tier) {
                     $shape[] = [$tier['id'], $tier['position'], $tier['xp'], $tier['reward']->type->value, $tier['reward']->id, $tier['reward']->amount, $tier['character']];
                     if ($tier['reward']->type === RewardType::Inventory)
-                        $items[$tier['reward']->id] = [static::PIECES[$tier['slot']] ?? '', $tier['quality'] ?? ''];
+                        $items[$tier['reward']->id] = [static::PIECES[$tier['slot']] ?? '', $tier['quality'] ?? '', $tier['name'] ?? ''];
 
                     $lines[] = ['tier', $event['id'], $tier['position'], $tier['id'], $index, $tier['xp'],
                         $tier['reward']->type === RewardType::Inventory ? 'i' : 'c', $tier['reward']->id, $tier['reward']->amount,
@@ -96,9 +96,9 @@ class GameEventLines
         // The answer to a claim only brings progress, the screen already has the rest
         if ($claim === null) {
             $deps = [];
-            foreach ($items as $id => [$piece, $quality]) {
+            foreach ($items as $id => [$piece, $quality, $name]) {
                 $asset = EventAssets::item($id);
-                $texts[] = ['item', $id, $piece, $quality, $asset['path'] ?? '', $asset['table'] ?? '', $asset['key'] ?? '', $asset['name'] ?? ''];
+                $texts[] = ['item', $id, $piece, $quality, $asset['path'] ?? '', $asset['table'] ?? '', $asset['key'] ?? '', ($asset['name'] ?? '') ?: $name];
                 foreach ($asset['deps'] ?? [] as $dep)
                     $deps[] = ['dep', $id, $dep];
             }

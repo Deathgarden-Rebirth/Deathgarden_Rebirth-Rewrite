@@ -159,6 +159,14 @@ function challengeEvent(array $challenges, array $tiers): GameEvent
     ]));
 }
 
+/** The game files as the test wants them */
+function eventAssets(array $data): void
+{
+    $file = tempnam(sys_get_temp_dir(), 'assets');
+    file_put_contents($file, json_encode($data));
+    EventAssets::use($file);
+}
+
 function eventService(): GameEventService
 {
     return app(GameEventService::class);
@@ -676,7 +684,7 @@ test('the Events screen gets and claims as plain lines', function () {
         "page|{$event->id}|0|||Page",
         "tier|{$event->id}|1|$first|0|1000|i|$hex|1|Smoke|1|0",
         "tier|{$event->id}|2|$second|0|2000|c|CurrencyB|250||0|0",
-        "item|$hex|h|Epic||||",
+        "item|$hex|h|Epic||||Mask",
         $lines[7],
         '',
     ]);
@@ -750,12 +758,10 @@ test('the Events screen gets the assets and texts of rewards and challenges', fu
     $head = eventItem('RN_X_Head_Item_Mask');
     $head->addGameplayTags('Runner.Smoke');
     $hex = str_replace('-', '', $head->id);
-    Storage::fake('local');
-    Storage::disk('local')->put(EventAssets::FILE, json_encode([
+    eventAssets([
         'items' => [strtoupper($hex) => ['path' => '/Game/Items/X.X', 'table' => '/Game/StringTables/T.T', 'key' => 'X_NAME', 'name' => 'Mask', 'deps' => ['/Game/A.A', '/Game/B.B']]],
         'challenges' => ['/Game/Challenges/Challenge_Deliver_Runner.Challenge_Deliver_Runner' => ['table' => '/Game/StringTables/Challenges.Challenges', 'key' => 'Runner_Deliver_DESC']],
-    ]));
-    EventAssets::forget();
+    ]);
 
     $event = eventPass([eventItemTier($head), eventCurrency('CurrencyB', 250)]);
     app(GameEventEditor::class)->release($event);
@@ -781,7 +787,7 @@ test('the Events screen gets the assets and texts of rewards and challenges', fu
     $event->tiers()->where('reward_type', RewardType::Currency)->update(['amount' => 300]);
     $changed = explode("\n", $this->get('/api/v1/extensions/events?format=lines')->getContent());
     expect($changed[count($changed) - 2])->toStartWith('sig|')->not->toBe($sig);
-    EventAssets::forget();
+    EventAssets::use(null);
 });
 
 test('the editor says which rewards the Events screen cannot picture', function () {
@@ -796,10 +802,8 @@ test('the editor says which rewards the Events screen cannot picture', function 
 
         return $item;
     });
-    Storage::fake('local');
-    Storage::disk('local')->put(EventAssets::FILE, json_encode(['challenges' => [], 'items' => $items->except('unknown')
-        ->mapWithKeys(fn ($item) => [strtoupper(str_replace('-', '', $item->id)) => ['path' => '/Game/X.X', 'table' => '', 'key' => '', 'name' => 'X', 'deps' => []]])->all()]));
-    EventAssets::forget();
+    eventAssets(['challenges' => [], 'items' => $items->except('unknown')
+        ->mapWithKeys(fn ($item) => [strtoupper(str_replace('-', '', $item->id)) => ['path' => '/Game/X.X', 'table' => '', 'key' => '', 'name' => 'X', 'deps' => []]])->all()]);
 
     $event = eventPass($items->map(fn ($item) => eventItemTier($item))->values()->all());
     $warnings = collect(app(GameEventValidator::class)->check($event)['warnings']);
@@ -811,12 +815,11 @@ test('the editor says which rewards the Events screen cannot picture', function 
     $challenges = challengeEvent([[EVENT_EXITS, 5]], [eventCurrency('CurrencyA', 1)]);
     $editor = app(GameEventEditor::class);
     expect(collect(app(GameEventValidator::class)->check($challenges)['warnings'])->contains(fn ($warning) => str_contains($warning, 'as one page')))->toBeFalse();
-    Storage::disk('local')->put(EventAssets::FILE, json_encode(['items' => [], 'challenges' => [EVENT_EXITS => ['table' => '/Game/StringTables/Challenges.Challenges', 'key' => 'Runner_Exit_DESC']]]));
-    EventAssets::forget();
+    eventAssets(['items' => [], 'challenges' => [EVENT_EXITS => ['table' => '/Game/StringTables/Challenges.Challenges', 'key' => 'Runner_Exit_DESC']]]);
     $editor->release($challenges);
     $this->actingAs(eventPlayer())->withoutMiddleware();
     $lines = explode("\n", $this->get('/api/v1/extensions/events?format=lines')->assertOk()->getContent());
     $text = collect($lines)->first(fn ($line) => str_starts_with($line, 'cht|'));
     expect($text)->toStartWith("cht|{$challenges->id}|0|/Game/StringTables/Challenges.Challenges|Runner_Exit_DESC|")->toContain('{0}');
-    EventAssets::forget();
+    EventAssets::use(null);
 });

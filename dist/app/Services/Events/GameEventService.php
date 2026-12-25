@@ -194,14 +194,15 @@ class GameEventService
             $event->load('pages', 'tiers', 'challenges');
 
             foreach ($this->participants($event)->chunk(500) as $ids) {
-                foreach (PlayerData::whereIn('id', $ids)->get() as $playerData) {
-                    $user = User::find($playerData->user_id);
+                $users = User::whereIn('id', PlayerData::whereIn('id', $ids)->select('user_id'))->get();
+
+                foreach ($users as $user) {
 
                     try {
-                        $sent += $user !== null && $this->mailRest($event, $user) ? 1 : 0;
+                        $sent += $this->mailRest($event, $user) ? 1 : 0;
                     } catch (\Throwable $e) {
                         $complete = false;
-                        Log::error('Event rewards could not be sent to the inbox', ['event' => $event->key, 'user' => $user?->id, 'error' => $e->getMessage()]);
+                        Log::error('Event rewards could not be sent to the inbox', ['event' => $event->key, 'user' => $user->id, 'error' => $e->getMessage()]);
                     }
                 }
             }
@@ -217,6 +218,37 @@ class GameEventService
     }
 
     /**
+     * How the event is going, for the admin page.
+     *
+     * @return array{players: int, finished: int, claimed: int, mailed: int}
+     *     players: with any progress, finished: reached the last reward, claimed: rewards handed out (mailed: of those by inbox)
+     */
+    public function statistics(GameEvent $event): array
+    {
+        $event->loadMissing('tiers', 'challenges');
+
+        if ($event->type === GameEventType::Xp) {
+            $finished = $event->tiers->isEmpty() ? 0 : $event->progress()->where('xp', '>=', max(1, $event->tiers->sum('required_xp')))->count();
+        } else {
+            $completed = DB::table('player_data_timed_challenge as progress')
+                ->join('timed_challenges as challenge', 'challenge.id', '=', 'progress.timed_challenge_id')
+                ->where('challenge.game_event_id', $event->id)
+                ->where(fn ($query) => $query->where('progress.claimed', true)->orWhereColumn('progress.progress', '>=', 'challenge.completion_value'))
+                ->groupBy('progress.player_data_id')
+                ->havingRaw('count(*) >= ?', [max(1, min($event->challenges->count(), $event->tiers->count()))])
+                ->select('progress.player_data_id');
+            $finished = DB::query()->fromSub($completed, 'finished')->count();
+        }
+
+        return [
+            'players' => $this->participants($event)->count(),
+            'finished' => $finished,
+            'claimed' => $event->claims()->count(),
+            'mailed' => $event->claims()->where('mailed', true)->count(),
+        ];
+    }
+
+    /**
      * @return Collection<int, int> player data ids with progress in the event
      */
     private function participants(GameEvent $event): Collection
@@ -226,7 +258,7 @@ class GameEventService
 
         return DB::table('player_data_timed_challenge')
             ->whereIn('timed_challenge_id', $event->challenges->pluck('timed_challenge_id')->filter())
-            ->where('progress', '>', 0)
+            ->where(fn ($query) => $query->where('progress', '>', 0)->orWhere('claimed', true))
             ->distinct()
             ->orderBy('player_data_id')
             ->pluck('player_data_id');

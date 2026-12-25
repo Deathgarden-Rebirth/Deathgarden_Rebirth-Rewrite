@@ -4,6 +4,7 @@
 
     /** @var \App\Models\Game\Events\GameEvent $event */
     /** @var array{errors: string[], warnings: string[]} $check */
+    /** @var array{players: int, finished: int, claimed: int, mailed: int}|null $statistics */
     /** @var array $state */
     /** @var array $options */
     /** @var \App\Enums\Game\SeasonalEvent[] $decorations */
@@ -75,6 +76,22 @@
                     @endif
                 </div>
             </div>
+
+            @if($statistics)
+                <dl class="mt-5 grid grid-cols-2 gap-4 border-t border-slate-700 pt-4 sm:grid-cols-4">
+                    @foreach([
+                        'Players taking part' => $statistics['players'],
+                        'Reached the last reward' => $statistics['finished'],
+                        'Rewards claimed' => $statistics['claimed'] - $statistics['mailed'],
+                        'Rewards sent by inbox' => $statistics['mailed'],
+                    ] as $label => $value)
+                        <div>
+                            <dt class="text-sm text-slate-400">{{ $label }}</dt>
+                            <dd class="text-xl font-semibold text-white">{{ number_format($value) }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @endif
 
             @if(! $over && ($check['errors'] || $check['warnings']))
                 <div class="mt-5 grid gap-4 border-t border-slate-700 pt-4 lg:grid-cols-2">
@@ -160,13 +177,13 @@
                                                 <template x-if="tier.reward_type === 'inventory'">
                                                     <div>
                                                         <span class="text-white" x-text="tier.name ?? 'Not in the catalog'"></span>
-                                                        <span class="ml-2 text-xs text-slate-400" x-text="tier.quality ?? ''"></span>
+                                                        <span class="ml-2 text-xs text-slate-400" x-text="[tier.slot, tier.quality].filter(Boolean).join(', ')"></span>
                                                     </div>
                                                 </template>
                                                 <template x-if="tier.reward_type === 'currency'">
                                                     <div class="flex items-center gap-2">
-                                                        <input type="number" min="1" max="50000" class="admin-field h-8! w-24!" aria-label="Amount" x-model.number="tier.amount" :disabled="tier.claims > 0">
-                                                        <select class="admin-field h-8! w-36!" aria-label="Currency" x-model="tier.reward_id" :disabled="tier.claims > 0">
+                                                        <input type="number" min="1" max="50000" class="admin-field h-8! w-24!" aria-label="Amount" x-model.number="tier.amount" :disabled="options.live && tier.claims > 0">
+                                                        <select class="admin-field h-8! w-36!" aria-label="Currency" x-model="tier.reward_id" :disabled="options.live && tier.claims > 0">
                                                             <template x-for="(name, id) in options.currencies" :key="id"><option :value="id" x-text="name" :selected="id === tier.reward_id"></option></template>
                                                         </select>
                                                     </div>
@@ -174,7 +191,8 @@
                                             </div>
                                             <span x-show="tier.claims > 0" class="text-xs text-slate-400" x-text="tier.claims.toLocaleString() + ' claimed'"></span>
                                             <label x-show="state.type === 'xp'" class="flex items-center gap-2 text-slate-400">
-                                                <input type="number" min="0" step="50" class="admin-field h-8! w-24!" x-model.number="tier.required_xp"> XP
+                                                <input type="number" min="0" step="50" class="admin-field h-8! w-24!" aria-label="XP from the reward before" x-model.number="tier.required_xp"> XP
+                                                <span class="w-24 text-right text-xs text-slate-500" title="XP on the whole track at which this reward unlocks" x-text="'at ' + xpAt(p, t).toLocaleString()"></span>
                                             </label>
                                             <button type="button" class="text-slate-500 hover:text-rose-300 disabled:opacity-0" title="Remove reward"
                                                     :disabled="options.live && tier.id" @click="page.tiers.splice(t, 1)">✕</button>
@@ -192,7 +210,7 @@
                                         <div x-show="page.results.length" x-cloak class="absolute z-20 mt-1 max-h-72 w-96 overflow-y-auto rounded-md border border-slate-600 bg-slate-800 shadow-lg">
                                             <template x-for="item in page.results" :key="item.id">
                                                 <button type="button" class="block w-full px-3 py-2 text-left hover:bg-slate-700" @click="addItem(page, item)">
-                                                    <span class="text-sm text-white" x-text="item.name"></span> <span class="text-xs text-slate-400" x-text="item.quality"></span>
+                                                    <span class="text-sm text-white" x-text="item.name"></span> <span class="text-xs text-slate-400" x-text="[item.slot, item.quality].filter(Boolean).join(', ')"></span>
                                                     <span class="block truncate text-xs text-slate-500" x-text="item.asset"></span>
                                                 </button>
                                             </template>
@@ -313,13 +331,13 @@
                             <template x-if="options.estimate.average > 0">
                                 <div class="space-y-2">
                                     <div class="flex justify-between gap-4"><dt class="text-slate-400">Matches needed</dt><dd class="text-white" x-text="'about ' + matchesNeeded.toLocaleString()"></dd></div>
-                                    <div class="flex justify-between gap-4"><dt class="text-slate-400">Per day of the event</dt><dd class="text-white" x-text="eventDays ? (matchesNeeded / eventDays).toFixed(1) + ' matches' : 'set the dates'"></dd></div>
+                                    <div class="flex justify-between gap-4"><dt class="text-slate-400" x-text="started ? 'Per day that is left' : 'Per day of the event'"></dt><dd class="text-white" x-text="eventDays ? (matchesNeeded / eventDays).toFixed(1) + ' matches' : 'set the dates'"></dd></div>
                                 </div>
                             </template>
                         </dl>
                         <p class="text-xs text-slate-500">
                             @if($options['estimate']['average'] > 0)
-                                Players earned {{ number_format($options['estimate']['average']) }} XP per match in the last 30 days ({{ number_format($options['estimate']['matches']) }} results, XP bonuses included), and play {{ $options['estimate']['perPlayerDay'] }} matches on a day they play.
+                                Players earned {{ number_format($options['estimate']['average']) }} XP per match in the last 30 days ({{ number_format($options['estimate']['matches']) }} results, XP bonuses included), and play {{ $options['estimate']['perPlayerDay'] }} {{ $options['estimate']['perPlayerDay'] == 1 ? 'match' : 'matches' }} on a day they play.
                             @else
                                 There are no matches of the last 30 days to estimate from.
                             @endif

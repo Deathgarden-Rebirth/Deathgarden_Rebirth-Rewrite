@@ -39,17 +39,19 @@ class GameEventValidator
         if (($event->name['en'] ?? '') === '')
             $errors[] = 'The event has no English name.';
 
-        $this->checkDates($event, $errors);
+        $this->checkDates($event, $errors, $warnings);
         $this->checkTrack($event, $errors, $warnings);
         $this->checkRewards($event, $errors, $warnings);
         if ($event->type === GameEventType::Challenges)
             $this->checkChallenges($event, $errors, $warnings);
+        else
+            $this->checkEffort($event, $warnings);
         $this->checkTexts($event, $warnings);
 
         return ['errors' => $errors, 'warnings' => $warnings];
     }
 
-    private function checkDates(GameEvent $event, array &$errors): void
+    private function checkDates(GameEvent $event, array &$errors, array &$warnings): void
     {
         if ($event->starts_at === null || $event->ends_at === null) {
             $errors[] = 'Start and end are not both set.';
@@ -61,6 +63,8 @@ class GameEventValidator
             $errors[] = 'The end is not after the start.';
         elseif ($event->hasEnded() && ! $event->isPublic())
             $errors[] = 'The end is in the past.';
+        elseif ($event->status !== GameEventStatus::Released && $event->hasStarted())
+            $warnings[] = 'The start is in the past: the event is live for everybody the moment it is released.';
     }
 
     private function checkTrack(GameEvent $event, array &$errors, array &$warnings): void
@@ -151,6 +155,25 @@ class GameEventValidator
 
         if ($challenges->pluck('blueprint_path')->duplicates()->isNotEmpty())
             $warnings[] = 'A challenge is in the list more than once. Progress counts for all of its entries at the same time.';
+    }
+
+    /**
+     * A pass that asks for more matches a day than players really play is not finished by many.
+     */
+    private function checkEffort(GameEvent $event, array &$warnings): void
+    {
+        $estimate = MatchExperienceEstimate::get();
+        if ($estimate['average'] <= 0 || $estimate['perPlayerDay'] <= 0 || $event->starts_at === null || $event->ends_at === null || $event->hasEnded())
+            return;
+
+        // What is left of the event counts once it runs
+        $days = $event->starts_at->max(now())->diffInDays($event->ends_at);
+        $matches = (int) ceil($event->tiers->sum('required_xp') / $estimate['average']);
+        if ($days <= 0 || $matches / $days <= $estimate['perPlayerDay'])
+            return;
+
+        $warnings[] = 'The whole track takes about '.number_format($matches).' matches, '.round($matches / $days, 1).' on every day '
+            .($event->hasStarted() ? 'that is left' : 'of the event').'. Players play '.$estimate['perPlayerDay'].' on a day they play.';
     }
 
     private function checkTexts(GameEvent $event, array &$warnings): void

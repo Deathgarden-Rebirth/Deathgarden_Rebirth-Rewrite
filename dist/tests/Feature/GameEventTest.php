@@ -17,6 +17,7 @@ use App\Models\Admin\ExperienceMultipliers;
 use App\Models\Admin\SeasonalEventSettings;
 use App\Models\Game\CatalogItem;
 use App\Models\Game\Events\GameEvent;
+use App\Models\Game\Events\GameEventPage;
 use App\Models\Game\Inbox\InboxMessage;
 use App\Models\Game\TimedChallenge;
 use App\Models\User\PlayerData;
@@ -521,6 +522,81 @@ test('warnings name missing translations, double items and unused challenges', f
 
     $warnings = app(GameEventValidator::class)->check(challengeEvent([[EVENT_EXITS, 5]], [eventCurrency('CurrencyA', 1)]))['warnings'];
     expect(implode("\n", $warnings))->toContain('Challenge 1 was never used');
+});
+
+test('a pass that asks for more matches than players play gets a warning', function () {
+    foreach ([0, 0, 1] as $day) {
+        DB::table('archived_player_progressions')->insert(['user_id' => 'a', 'archived_game_id' => Str::uuid(), 'has_quit' => false,
+            'played_character' => 'Smoke', 'character_state' => CharacterState::cases()[0]->value, 'gained_experience' => 500, 'experience_events' => '[]',
+            'gained_currency_a' => 0, 'gained_currency_b' => 0, 'gained_currency_c' => 0, 'created_at' => now()->subDays($day), 'updated_at' => now()]);
+    }
+    // 1.5 matches on a day they play, 500 XP each
+    $dates = ['starts_at' => now()->addDay()->format('Y-m-d\TH:i'), 'ends_at' => now()->addDays(11)->format('Y-m-d\TH:i')];
+    $warnings = fn (int $xp) => implode("\n", app(GameEventValidator::class)->check(eventPass([eventCurrency('CurrencyA', 500, $xp)], $dates))['warnings']);
+
+    expect($warnings(7500))->not->toContain('The whole track takes')
+        ->and($warnings(10000))->toContain('The whole track takes about 20 matches, 2 on every day of the event. Players play 1.5 on a day they play.');
+});
+
+test('the start in the past is pointed out before a release', function () {
+    $check = fn (GameEvent $event) => implode("\n", app(GameEventValidator::class)->check($event)['warnings']);
+    $event = eventPass([eventCurrency('CurrencyA', 500)]);
+    expect($check($event))->toContain('The start is in the past');
+    expect($check(app(GameEventEditor::class)->release($event)))->not->toContain('The start is in the past');
+});
+
+test('the admin page counts players, finishers and rewards', function () {
+    $pass = app(GameEventEditor::class)->release(eventPass([eventCurrency('CurrencyA', 500), eventCurrency('CurrencyA', 500)]));
+    $challenges = app(GameEventEditor::class)->release(challengeEvent([[EVENT_DELIVER, 50], [EVENT_REVIVE, 5]], [eventCurrency('CurrencyA', 1), eventCurrency('CurrencyA', 1)]));
+    [$deliver, $revive] = $challenges->challenges()->with('timedChallenge')->get()->map->timedChallenge->all();
+    [$done, $half] = [eventPlayer('Done'), eventPlayer('Half')];
+    eventPlayer('Not playing');
+
+    eventService()->addMatchExperience($done, $done->playerData(), 2000, now());
+    eventService()->addMatchExperience($half, $half->playerData(), 1999, now());
+    eventService()->claim($done, $pass, $pass->tiers()->value('id'));
+    eventReport($done, $deliver, 0, complete: true);
+    eventReport($done, $revive, 5);
+    eventReport($half, $deliver, 49);
+
+    expect(eventService()->statistics($pass->fresh()))->toBe(['players' => 2, 'finished' => 1, 'claimed' => 1, 'mailed' => 0])
+        ->and(eventService()->statistics($challenges->fresh()))->toBe(['players' => 2, 'finished' => 1, 'claimed' => 0, 'mailed' => 0]);
+});
+
+test('items tell which piece they are', function () {
+    expect(GameEventPage::slotOf('RN_SUBAI_Head_STR001_Desert_Item_Life_in_the_Ruins'))->toBe('Head')
+        ->and(GameEventPage::slotOf('HT_INQUISITOR_Lowerbody_OR001_TheChampion_Item'))->toBe('Lower body')
+        ->and(GameEventPage::slotOf('HT_POACHER_ARH_STR001_Desert01_Relentless_Heat'))->toBe('Weapon')
+        ->and(GameEventPage::slotOf('RN_SUBAI_Fullset_STR001_Desert_Item_Way_of_the_Warlord'))->toBeNull();
+});
+
+test('events the player cannot see are not sent, and cannot be claimed from', function () {
+    $draft = eventPass([eventCurrency('CurrencyA', 500)]);
+    $over = app(GameEventEditor::class)->release(eventPass([eventCurrency('CurrencyA', 500)]));
+    $user = eventPlayer();
+    eventService()->addMatchExperience($user, $user->playerData(), 1000, now());
+    $this->actingAs($user)->withoutMiddleware();
+
+    $this->travelTo($over->claimUntil()->addMinute());
+    $this->getJson('/api/v1/extensions/events')->assertOk()->assertJsonPath('events', []);
+    foreach ([$draft, $over] as $event)
+        $this->postJson('/api/v1/extensions/events/claim', ['eventId' => $event->id])->assertStatus(410);
+    expect($user->playerData()->currency_a)->toBe(1000);
+});
+
+test('only admins can change events', function () {
+    $event = eventPass([eventCurrency('CurrencyA', 500)]);
+    $this->actingAs(eventPlayer('Moderator', Roles::Playtester))->withoutMiddleware([\App\Http\Middleware\AccessLogger::class]);
+
+    $this->post(route('game-events.store'), ['name' => 'x', 'type' => 'xp'])->assertForbidden();
+    $this->get(route('game-events.edit', $event))->assertForbidden();
+    $this->getJson(route('game-events.items', ['term' => 'head']))->assertForbidden();
+    $this->putJson(route('game-events.update', $event), eventPayload($event))->assertForbidden();
+    foreach (['duplicate', 'playtest', 'release', 'withdraw', 'end'] as $action)
+        $this->post(route("game-events.$action", $event))->assertForbidden();
+    $this->delete(route('game-events.destroy', $event))->assertForbidden();
+
+    expect(GameEvent::count())->toBe(1)->and($event->fresh()->status)->toBe(GameEventStatus::Draft);
 });
 
 test('a copy is a draft without dates and leaves the original alone', function () {

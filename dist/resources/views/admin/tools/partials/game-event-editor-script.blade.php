@@ -48,12 +48,17 @@
             get totalXp() { return this.state.pages.flatMap((page) => page.tiers).reduce((sum, tier) => sum + (Number(tier.required_xp) || 0), 0) },
             get matchesNeeded() { return Math.ceil(this.totalXp / this.options.estimate.average) },
             get eventDays() {
-                const days = (new Date(this.state.ends_at) - new Date(this.state.starts_at)) / 86400000;
+                // Once it runs, what is left of it counts, like in the warning of the page
+                const from = this.started ? Date.now() : new Date(this.state.starts_at);
+                const days = (new Date(this.state.ends_at) - from) / 86400000;
                 return days > 0 ? days : 0;
             },
+            get started() { return new Date(this.state.starts_at) < Date.now() },
 
             setLabel(set) { return [set.name, this.options.characters[set.character]].filter(Boolean).join(', ') },
             pageTitle(page) { return page.title.en || this.sets[page.set_item_id]?.name || 'Page without a title' },
+            // XP over the whole track at which the reward unlocks
+            xpAt(p, t) { return this.state.pages.flatMap((page) => page.tiers).slice(0, this.position(p, t)).reduce((sum, tier) => sum + (Number(tier.required_xp) || 0), 0) },
             position(p, t) { return this.state.pages.slice(0, p).reduce((sum, page) => sum + page.tiers.length, 0) + t + 1 },
 
             addPage(row) { this.state.pages.push(page({ open: !row.set_item_id, ...row })) },
@@ -70,7 +75,7 @@
                 return { id: null, reward_type: 'currency', reward_id: id, amount: { CurrencyA: 1500, CurrencyB: 1000, CurrencyC: 500 }[id], required_xp: this.tierXp(), claims: 0 };
             },
             tierXp() { return this.state.type === 'xp' ? (Number(this.xpForAll) || 1000) : 0 },
-            itemRow(item) { return { id: null, reward_type: 'inventory', reward_id: item.id, amount: 1, required_xp: this.tierXp(), name: item.name, quality: item.quality, claims: 0 } },
+            itemRow(item) { return { id: null, reward_type: 'inventory', reward_id: item.id, amount: 1, required_xp: this.tierXp(), name: item.name, quality: item.quality, slot: item.slot, claims: 0 } },
             addCurrency(page) { page.tiers.push(uid(this.nextCurrency())) },
             addItem(page, item) {
                 page.tiers.push(uid(this.itemRow(item)));

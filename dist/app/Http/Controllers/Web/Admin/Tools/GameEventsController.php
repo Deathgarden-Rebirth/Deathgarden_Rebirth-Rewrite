@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Admin\Tools;
 use App\Classes\Config\EventChallengeConfig;
 use App\Enums\Auth\Permissions;
 use App\Enums\Game\Characters;
+use App\Enums\Game\GameEventStatus;
 use App\Enums\Game\GameEventType;
 use App\Enums\Game\RewardType;
 use App\Enums\Game\SeasonalEvent;
@@ -20,8 +21,10 @@ use App\Services\Events\MatchExperienceEstimate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class GameEventsController extends AdminToolController
@@ -82,7 +85,7 @@ class GameEventsController extends AdminToolController
         return redirect()->route('game-events.edit', $event);
     }
 
-    public function edit(GameEvent $event, GameEventValidator $validator)
+    public function edit(GameEvent $event, GameEventValidator $validator, GameEventService $service)
     {
         $check = $validator->check($event);
         $names = CatalogItem::findMany($event->tiers->where('reward_type', RewardType::Inventory)->pluck('reward_id')->unique(), ['id', 'display_name', 'meta_quality'])->keyBy('id');
@@ -92,6 +95,8 @@ class GameEventsController extends AdminToolController
         return view('admin.tools.game-event-edit', [
             'event' => $event,
             'check' => $check,
+            // Only once players can be in it
+            'statistics' => $event->status === GameEventStatus::Draft || $event->phase() === 'scheduled' ? null : $service->statistics($event),
             'state' => [
                 'version' => $event->updated_at->getTimestamp(),
                 'type' => $event->type->value,
@@ -118,6 +123,7 @@ class GameEventsController extends AdminToolController
                         'name' => $tier->reward_type === RewardType::Inventory && $names->has($tier->reward_id)
                             ? GameEventPage::readableItemName($names[$tier->reward_id]->display_name) : null,
                         'quality' => $names->get($tier->reward_id)?->meta_quality?->value,
+                        'slot' => $names->has($tier->reward_id) ? GameEventPage::slotOf($names[$tier->reward_id]->display_name) : null,
                         'claims' => (int) ($claims[$tier->id] ?? 0),
                     ])->all(),
                 ])->all(),
@@ -178,6 +184,7 @@ class GameEventsController extends AdminToolController
                 'id' => $item->id,
                 'name' => GameEventPage::readableItemName($item->display_name),
                 'asset' => $item->display_name,
+                'slot' => GameEventPage::slotOf($item->display_name),
                 'quality' => $item->meta_quality?->value,
             ]);
     }
@@ -260,7 +267,7 @@ class GameEventsController extends AdminToolController
      */
     private function sets(): array
     {
-        $tags = \DB::table('catalog_item_meta_gameplay_tags')->where('gameplay_tag', 'like', 'Runner.%')->orWhere('gameplay_tag', 'like', 'Hunter.%')
+        $tags = DB::table('catalog_item_meta_gameplay_tags')->where('gameplay_tag', 'like', 'Runner.%')->orWhere('gameplay_tag', 'like', 'Hunter.%')
             ->pluck('gameplay_tag', 'catalog_item_id');
         $defaults = GameEventService::defaultItemIds();
 
@@ -272,14 +279,15 @@ class GameEventsController extends AdminToolController
             ->map(fn (CatalogItem $set) => [
                 'id' => $set->id,
                 'name' => GameEventPage::readableItemName($set->display_name),
-                'character' => Characters::tryFrom(\Str::after($tags[$set->id] ?? '', '.'))?->value,
+                'character' => Characters::tryFrom(Str::after($tags[$set->id] ?? '', '.'))?->value,
                 'default' => $set->bundleItems->every(fn (CatalogItem $piece) => in_array($piece->id, $defaults, true)),
                 'pieces' => $set->bundleItems->map(fn (CatalogItem $piece) => [
                     'id' => $piece->id,
                     'name' => GameEventPage::readableItemName($piece->display_name),
                     'quality' => $piece->meta_quality?->value,
-                    'slot' => preg_match('/_(Head|UpperBody|LowerBody|Vambrace|Mask|Arms|Legs|Torso)/i', $piece->display_name, $m) ? strtolower($m[1]) : '',
-                ])->sortBy(fn (array $piece) => ['lowerbody' => 0, 'vambrace' => 1, 'upperbody' => 2, 'head' => 3][$piece['slot']] ?? 1)->values()->all(),
+                    'slot' => GameEventPage::slotOf($piece->display_name),
+                    // The head is the piece players want most, it comes last
+                ])->sortBy(fn (array $piece) => ['Weapon' => 0, 'Lower body' => 1, 'Vambrace' => 2, 'Upper body' => 3, 'Head' => 4][$piece['slot']] ?? 2)->values()->all(),
             ])
             ->values()
             ->all();

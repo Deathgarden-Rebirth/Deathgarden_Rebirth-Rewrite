@@ -49,4 +49,23 @@ class GameEventPage extends Model
 
         return trim(str_replace('_', ' ', stripslashes($name)));
     }
+
+    /**
+     * Which piece an item is, read from its catalog name ("RN_SUBAI_Head_STR001_...", "HT_POACHER_ARH_STR001_...").
+     * Null for everything that is neither a piece of clothing nor a weapon skin.
+     */
+    public static function slotOf(string $displayName): ?string
+    {
+        if (preg_match('/_(Head|Mask|UpperBody|LowerBody|Vambrace)_/i', $displayName, $match) === 1) {
+            return match (strtolower($match[1])) {
+                'head', 'mask' => 'Head',
+                'upperbody' => 'Upper body',
+                'lowerbody' => 'Lower body',
+                'vambrace' => 'Vambrace',
+            };
+        }
+
+        // Hunter weapons: an abbreviation of the weapon right after the character
+        return preg_match('/^HT_[A-Za-z]+_[A-Z]{2,4}_(?:STR|OR|Prog)\d/', $displayName) === 1 ? 'Weapon' : null;
+    }
 }

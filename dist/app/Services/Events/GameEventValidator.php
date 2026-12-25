@@ -2,6 +2,7 @@
 
 namespace App\Services\Events;
 
+use App\Classes\Config\EventAssets;
 use App\Classes\Config\EventChallengeConfig;
 use App\Classes\Factory\TimedChallengeFactory;
 use App\Enums\Game\GameEventStatus;
@@ -133,6 +134,57 @@ class GameEventValidator
             $missing = $set->bundleItems->pluck('id')->diff($page->tiers->pluck('reward_id'))->count();
             if ($missing > 0)
                 $warnings[] = "Page {$page->position}: $missing piece(s) of the outfit are not among its rewards.";
+        }
+
+        $this->checkPictures($event, $items, $catalog, $warnings);
+    }
+
+    /**
+     * What the Events screen of the game can draw: on a page it pictures one vambrace, lower body, upper body and head
+     * of the page's character and puts the first weapon skin into its hands. Every other item is a card with its name
+     * and rarity.
+     */
+    private function checkPictures(GameEvent $event, Collection $items, Collection $catalog, array &$warnings): void
+    {
+        $characters = GameEventPage::charactersOf($items->pluck('reward_id'));
+
+        // The game shows a challenge event as one page
+        $pages = $event->type === GameEventType::Xp ? $event->pages->map(fn (GameEventPage $page) => [$page]) : collect([$event->pages->all()]);
+        if ($event->type !== GameEventType::Xp && $event->pages->count() > 1)
+            $warnings[] = 'The Events screen shows a challenge event as one page, with the character and the title of its first page.';
+
+        foreach ($pages as $group) {
+            $first = $group[0] ?? null;
+            if ($first === null)
+                continue;
+
+            $character = $first->character;
+            $taken = [];
+            $byName = [];
+            foreach ($group as $page) {
+                foreach ($page->tiers->where('reward_type', RewardType::Inventory) as $tier) {
+                    $item = $catalog->get($tier->reward_id);
+                    if ($item === null)
+                        continue;
+
+                    $name = GameEventPage::readableItemName($item->display_name);
+                    $itemCharacter = $characters[$item->id] ?? null;
+                    $character ??= $itemCharacter;
+                    $slot = GameEventPage::slotOf($item->display_name);
+                    $fits = $itemCharacter === null || $itemCharacter === $character;
+
+                    if (EventAssets::item(str_replace('-', '', $item->id)) === null)
+                        $warnings[] = "The game files have nothing for \"$name\" (reward {$tier->position}): the Events screen shows it without a name and a picture.";
+                    elseif ($slot === null || ! $fits || isset($taken[$slot]))
+                        $byName[] = $tier->position;
+                    else
+                        $taken[$slot] = true;
+                }
+            }
+
+            if ($byName !== [])
+                $warnings[] = 'Reward'.(count($byName) > 1 ? 's ' : ' ').collect($byName)->join(', ', ' and ').' '.(count($byName) > 1 ? 'are' : 'is')
+                    .' shown by name only: a page pictures one piece per part of the body, of the character of its first item.';
         }
     }
 

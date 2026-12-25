@@ -2,6 +2,7 @@
 
 namespace App\Http\Responses\Api\Player\Events;
 
+use App\Classes\Config\EventAssets;
 use App\Enums\Game\RewardType;
 
 /**
@@ -19,12 +20,25 @@ use App\Enums\Game\RewardType;
  *   ch|eventId|index|challengeId|faction|goal|progress|completed|blueprint
  *   claim|n|status|eventId|claimed tier ids, comma separated|message      (only in the answer to a claim)
  *
+ * After the events, and not in the answer to a claim, comes what the screen needs to draw rewards and challenges that
+ * are not built into it:
+ *
+ *   cht|eventId|index|string table|key|English text with {0} for the goal
+ *   item|itemId|piece|rarity|asset path|string table|key|English name      (every item of a tier, every outfit of a page)
+ *   dep|itemId|asset path                                                   (to load before the item is put on a character)
+ *   sig|signature
+ *
+ * piece: v vambrace, l lower body, u upper body, h head, w weapon, empty for anything else. The signature changes when
+ * anything but the progress of the player changes; the screen builds its pages once per signature.
+ *
  * Times are unix seconds, yes/no fields are 1 or 0, pages count from 0, positions from 1. New fields are only ever added
  * at the end of a record (before its text), new kinds of records are skipped by older clients.
  */
 class GameEventLines
 {
     const VERSION = 1;
+
+    const PIECES = ['Vambrace' => 'v', 'Lower body' => 'l', 'Upper body' => 'u', 'Head' => 'h', 'Weapon' => 'w'];
 
     /**
      * @param array[] $events entries of GameEventEntry::make
@@ -40,6 +54,10 @@ class GameEventLines
         if ($claim !== null)
             $lines[] = ['claim', $claim['n'], $claim['status'], $claim['eventId'], implode(',', $claim['tiers']), $claim['message']];
 
+        $texts = [];
+        $items = [];
+        $shape = [];
+
         foreach ($events as $event) {
             $tiers = array_sum(array_map(fn (array $page) => count($page['tiers']), $event['pages']));
             $lines[] = ['event', $event['id'], $event['key'], $event['type'], $event['startsAt'], $event['endsAt'], $event['claimUntil'], $event['ended'],
@@ -49,7 +67,15 @@ class GameEventLines
 
             foreach ($event['pages'] as $index => $page) {
                 $lines[] = ['page', $event['id'], $index, $page['character'], $page['setId'], $page['title']];
+                $shape[] = ['page', $event['id'], $index, $page['character'], $page['setId'], $page['title']];
+                if ($page['setId'] !== null)
+                    $items[$page['setId']] ??= ['', ''];
+
                 foreach ($page['tiers'] as $tier) {
+                    $shape[] = [$tier['id'], $tier['position'], $tier['xp'], $tier['reward']->type->value, $tier['reward']->id, $tier['reward']->amount, $tier['character']];
+                    if ($tier['reward']->type === RewardType::Inventory)
+                        $items[$tier['reward']->id] = [static::PIECES[$tier['slot']] ?? '', $tier['quality'] ?? ''];
+
                     $lines[] = ['tier', $event['id'], $tier['position'], $tier['id'], $index, $tier['xp'],
                         $tier['reward']->type === RewardType::Inventory ? 'i' : 'c', $tier['reward']->id, $tier['reward']->amount,
                         $tier['character'], $tier['unlocked'], $tier['claimed']];
@@ -59,7 +85,26 @@ class GameEventLines
             foreach ($event['challenges'] as $index => $challenge) {
                 $lines[] = ['ch', $event['id'], $index, $challenge['challengeId'], $challenge['faction'], $challenge['goal'], $challenge['progress'],
                     $challenge['completed'], $challenge['blueprint']];
+                $text = EventAssets::challenge($challenge['blueprint']);
+                $texts[] = ['cht', $event['id'], $index, $text['table'] ?? '', $text['key'] ?? '', $challenge['text']];
+                $shape[] = ['ch', $event['id'], $index, $challenge['blueprint'], $challenge['goal'], $challenge['faction']];
             }
+
+            $shape[] = ['event', $event['id'], $event['type'], $event['name'], $event['endsAt'], $event['accent']];
+        }
+
+        // The answer to a claim only brings progress, the screen already has the rest
+        if ($claim === null) {
+            $deps = [];
+            foreach ($items as $id => [$piece, $quality]) {
+                $asset = EventAssets::item($id);
+                $texts[] = ['item', $id, $piece, $quality, $asset['path'] ?? '', $asset['table'] ?? '', $asset['key'] ?? '', $asset['name'] ?? ''];
+                foreach ($asset['deps'] ?? [] as $dep)
+                    $deps[] = ['dep', $id, $dep];
+            }
+
+            $lines = [...$lines, ...$texts, ...$deps];
+            $lines[] = ['sig', substr(md5(json_encode([$shape, $texts, $deps])), 0, 12)];
         }
 
         return implode("\n", array_map(fn (array $fields) => implode('|', array_map(static::field(...), $fields)), $lines))."\n";

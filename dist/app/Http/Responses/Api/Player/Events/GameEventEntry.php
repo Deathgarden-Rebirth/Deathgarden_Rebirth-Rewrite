@@ -6,6 +6,8 @@ use App\Enums\Game\GameEventType;
 use App\Enums\Game\RewardType;
 use App\Http\Responses\Api\General\Reward;
 use App\Http\Responses\Api\Player\Challenges\GetChallengesEntry;
+use App\Classes\Config\EventChallengeConfig;
+use App\Models\Game\CatalogItem;
 use App\Models\Game\Events\GameEvent;
 use App\Models\Game\Events\GameEventPage;
 use App\Models\User\PlayerData;
@@ -28,6 +30,10 @@ class GameEventEntry
 
         // Who wears each item, for the figure of the page
         $characters = GameEventPage::charactersOf($event->tiers->where('reward_type', RewardType::Inventory)->pluck('reward_id'));
+
+        // Piece and rarity of every item on the track and of the outfits the pages stand for
+        $catalog = CatalogItem::findMany($event->tiers->where('reward_type', RewardType::Inventory)->pluck('reward_id')
+            ->merge($event->pages->pluck('set_item_id')->filter())->unique(), ['id', 'display_name', 'meta_quality'])->keyBy('id');
 
         $total = 0;
         $totals = [];
@@ -63,6 +69,9 @@ class GameEventEntry
                     'reward' => static::reward($tier->reward_type, $tier->reward_id, $tier->amount),
                     // Null for currencies and for items that belong to no single character (weapon skins)
                     'character' => $characters[$tier->reward_id] ?? null,
+                    // Items only: which piece it is (Head, Upper body, Lower body, Vambrace, Weapon; null: none of them)
+                    'slot' => $tier->reward_type === RewardType::Inventory ? static::slot($catalog->get($tier->reward_id)) : null,
+                    'quality' => $tier->reward_type === RewardType::Inventory ? $catalog->get($tier->reward_id)?->meta_quality?->value : null,
                     'unlocked' => $tier->position <= $unlocked,
                     'claimed' => $claims->has($tier->id),
                 ])->all(),
@@ -89,9 +98,16 @@ class GameEventEntry
             'blueprint' => $challenge->blueprint_path,
             'faction' => $challenge->faction->value,
             'goal' => $challenge->completion_value,
+            // The game's own English text with {0} for the goal; the game has it in the player's language
+            'text' => EventChallengeConfig::CHALLENGES[$challenge->blueprint_path][1] ?? '',
             'progress' => $progress[$challenge->id]['progress'],
             'completed' => $progress[$challenge->id]['completed'],
         ])->all();
+    }
+
+    private static function slot(?CatalogItem $item): ?string
+    {
+        return $item === null ? null : GameEventPage::slotOf($item->display_name);
     }
 
     private static function hex(string $uuid): string

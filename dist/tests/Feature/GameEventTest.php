@@ -1,5 +1,6 @@
 <?php
 
+use App\Classes\Config\EventAssets;
 use App\Enums\Auth\Permissions;
 use App\Enums\Auth\Roles;
 use App\Enums\Game\Characters;
@@ -8,6 +9,7 @@ use App\Enums\Game\ExperienceEventType;
 use App\Enums\Game\GameEventStatus;
 use App\Enums\Game\GameEventType;
 use App\Enums\Game\ItemQuality;
+use App\Enums\Game\RewardType;
 use App\Enums\Game\SeasonalEvent;
 use App\Exceptions\GameEventException;
 use App\Http\Controllers\Api\Player\ChallengeController;
@@ -666,15 +668,20 @@ test('the Events screen gets and claims as plain lines', function () {
 
     $response = $this->get('/api/v1/extensions/events?format=lines&language=de')->assertOk();
     expect($response->headers->get('Content-Type'))->toStartWith('text/plain');
-    expect(explode("\n", $response->getContent()))->toBe([
+    $lines = explode("\n", $response->getContent());
+    expect($lines)->toBe([
         "v|1|$time",
         'wallet|1000|500|500',
         "event|{$event->id}|winter-pass|xp|{$event->starts_at->getTimestamp()}|{$event->ends_at->getTimestamp()}|{$event->claimUntil()->getTimestamp()}|0|1200|1|0|2||Winter / Pass Line",
         "page|{$event->id}|0|||Page",
         "tier|{$event->id}|1|$first|0|1000|i|$hex|1|Smoke|1|0",
         "tier|{$event->id}|2|$second|0|2000|c|CurrencyB|250||0|0",
+        "item|$hex|h|Epic||||",
+        $lines[7],
         '',
     ]);
+    // What the screen cannot know by itself comes after the events: here an item the game files do not have
+    expect($lines[7])->toMatch('/^sig\\|[0-9a-f]{12}$/');
 
     // Values in the address, as the exe's bridge sends them
     $lines = explode("\n", $this->post("/api/v1/extensions/events/claim?format=lines&eventId={$event->id}&tierId=$first&n=7")->assertOk()->getContent());
@@ -737,4 +744,79 @@ test('the migration can be rolled back', function () {
     (require database_path('migrations/2026_12_24_230000_create_game_events_tables.php'))->down();
     expect(Schema::hasTable('game_events'))->toBeFalse()
         ->and(Schema::hasColumn('timed_challenges', 'game_event_id'))->toBeFalse();
+});
+
+test('the Events screen gets the assets and texts of rewards and challenges', function () {
+    $head = eventItem('RN_X_Head_Item_Mask');
+    $head->addGameplayTags('Runner.Smoke');
+    $hex = str_replace('-', '', $head->id);
+    Storage::fake('local');
+    Storage::disk('local')->put(EventAssets::FILE, json_encode([
+        'items' => [strtoupper($hex) => ['path' => '/Game/Items/X.X', 'table' => '/Game/StringTables/T.T', 'key' => 'X_NAME', 'name' => 'Mask', 'deps' => ['/Game/A.A', '/Game/B.B']]],
+        'challenges' => ['/Game/Challenges/Challenge_Deliver_Runner.Challenge_Deliver_Runner' => ['table' => '/Game/StringTables/Challenges.Challenges', 'key' => 'Runner_Deliver_DESC']],
+    ]));
+    EventAssets::forget();
+
+    $event = eventPass([eventItemTier($head), eventCurrency('CurrencyB', 250)]);
+    app(GameEventEditor::class)->release($event);
+    $user = eventPlayer();
+    $this->actingAs($user)->withoutMiddleware();
+
+    $lines = explode("\n", $this->get('/api/v1/extensions/events?format=lines')->assertOk()->getContent());
+    $sig = $lines[count($lines) - 2];
+    expect(array_slice($lines, 6, 3))->toBe([
+        "item|$hex|h|Epic|/Game/Items/X.X|/Game/StringTables/T.T|X_NAME|Mask",
+        "dep|$hex|/Game/A.A",
+        "dep|$hex|/Game/B.B",
+    ])->and($sig)->toStartWith('sig|');
+
+    // Progress does not change the signature, the track does
+    eventService()->addMatchExperience($user, $user->playerData(), 1200, now());
+    $again = explode("\n", $this->get('/api/v1/extensions/events?format=lines')->getContent());
+    expect($again[count($again) - 2])->toBe($sig);
+    $first = $event->tiers()->value('id');
+    $claim = $this->post("/api/v1/extensions/events/claim?format=lines&n=1&tierIds=$first,")->assertOk()->getContent();
+    expect($claim)->not->toContain('item|')->not->toContain('sig|');
+
+    $event->tiers()->where('reward_type', RewardType::Currency)->update(['amount' => 300]);
+    $changed = explode("\n", $this->get('/api/v1/extensions/events?format=lines')->getContent());
+    expect($changed[count($changed) - 2])->toStartWith('sig|')->not->toBe($sig);
+    EventAssets::forget();
+});
+
+test('the editor says which rewards the Events screen cannot picture', function () {
+    $items = collect([
+        'head' => ['RN_X_Head_STR001_A_Item_Mask', 'Runner.Smoke'], 'second' => ['RN_X_Head_STR002_B_Item_Hood', 'Runner.Smoke'],
+        'other' => ['RN_Y_UpperBody_STR001_C_Item_Coat', 'Runner.Ink'], 'weapon' => ['HT_POACHER_ARH_STR001_Black_Night', null],
+        'unknown' => ['RN_X_Vambrace_STR001_D_Item_Glove', 'Runner.Smoke'],
+    ])->map(function (array $spec) {
+        $item = eventItem($spec[0]);
+        if ($spec[1] !== null)
+            $item->addGameplayTags($spec[1]);
+
+        return $item;
+    });
+    Storage::fake('local');
+    Storage::disk('local')->put(EventAssets::FILE, json_encode(['challenges' => [], 'items' => $items->except('unknown')
+        ->mapWithKeys(fn ($item) => [strtoupper(str_replace('-', '', $item->id)) => ['path' => '/Game/X.X', 'table' => '', 'key' => '', 'name' => 'X', 'deps' => []]])->all()]));
+    EventAssets::forget();
+
+    $event = eventPass($items->map(fn ($item) => eventItemTier($item))->values()->all());
+    $warnings = collect(app(GameEventValidator::class)->check($event)['warnings']);
+    // The second head and the coat of another character have no picture; the first head and the weapon skin are fine
+    expect($warnings->first(fn ($warning) => str_contains($warning, 'shown by name only')))->toStartWith('Rewards 2 and 3 are shown by name only')
+        ->and($warnings->first(fn ($warning) => str_contains($warning, 'game files have nothing')))->toContain('"Glove" (reward 5)');
+
+    // Challenge events are one page in the game, and get the game's own text of every challenge
+    $challenges = challengeEvent([[EVENT_EXITS, 5]], [eventCurrency('CurrencyA', 1)]);
+    $editor = app(GameEventEditor::class);
+    expect(collect(app(GameEventValidator::class)->check($challenges)['warnings'])->contains(fn ($warning) => str_contains($warning, 'as one page')))->toBeFalse();
+    Storage::disk('local')->put(EventAssets::FILE, json_encode(['items' => [], 'challenges' => [EVENT_EXITS => ['table' => '/Game/StringTables/Challenges.Challenges', 'key' => 'Runner_Exit_DESC']]]));
+    EventAssets::forget();
+    $editor->release($challenges);
+    $this->actingAs(eventPlayer())->withoutMiddleware();
+    $lines = explode("\n", $this->get('/api/v1/extensions/events?format=lines')->assertOk()->getContent());
+    $text = collect($lines)->first(fn ($line) => str_starts_with($line, 'cht|'));
+    expect($text)->toStartWith("cht|{$challenges->id}|0|/Game/StringTables/Challenges.Challenges|Runner_Exit_DESC|")->toContain('{0}');
+    EventAssets::forget();
 });

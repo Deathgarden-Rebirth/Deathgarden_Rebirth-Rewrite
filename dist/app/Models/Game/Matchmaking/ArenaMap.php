@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $key
  * @property string $name
  * @property string $biome biome configuration asset of the game, "Biome_DES_City_SandStorm"
- * @property string $group weather variants of one map share it and are never offered together
+ * @property string $map_group weather variants of one map share it and are never offered together
  * @property ?MapTag $tag
  * @property ?string $bonus_currency CurrencyA (Iron), CurrencyB (Blood Cells) or CurrencyC (Ink Cells)
  * @property int $bonus_amount
@@ -26,7 +26,7 @@ class ArenaMap extends Model
         'CurrencyC' => 'Ink Cells',
     ];
 
-    protected $fillable = ['key', 'name', 'biome', 'group', 'tag', 'bonus_currency', 'bonus_amount'];
+    protected $fillable = ['key', 'name', 'biome', 'map_group', 'tag', 'bonus_currency', 'bonus_amount'];
 
     protected $casts = [
         'tag' => MapTag::class,

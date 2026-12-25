@@ -38,7 +38,7 @@ return new class extends Migration
             $table->string('key', 60)->unique();
             $table->string('name', 80);
             $table->string('biome', 120)->unique();
-            $table->string('group', 60);
+            $table->string('map_group', 60);
             $table->string('tag', 20)->nullable();
             $table->string('bonus_currency', 20)->nullable();
             $table->unsignedInteger('bonus_amount')->default(0);
@@ -81,7 +81,7 @@ return new class extends Migration
         $now = now();
         foreach (self::MAPS as $biome => [$key, $name, $group]) {
             DB::table('arena_maps')->insert([
-                'key' => $key, 'name' => $name, 'biome' => $biome, 'group' => $group, 'created_at' => $now, 'updated_at' => $now,
+                'key' => $key, 'name' => $name, 'biome' => $biome, 'map_group' => $group, 'created_at' => $now, 'updated_at' => $now,
             ]);
         }
     }

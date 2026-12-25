@@ -358,7 +358,13 @@
             </form>
 
             @if($voteMaps->isNotEmpty())
-                <form method="post" action="{{ route('match-configuration.save.maps') }}" class="mt-8">
+                <form method="post" action="{{ route('match-configuration.sync.maps') }}" class="mt-8 flex flex-wrap items-center gap-3">
+                    @csrf
+                    <x-admin.ui.button>Add the maps of the game files</x-admin.ui.button>
+                    <span class="text-sm text-slate-400">For a match configuration that was added later. Nothing that is set below changes.</span>
+                </form>
+
+                <form method="post" action="{{ route('match-configuration.save.maps') }}" class="mt-6">
                     @csrf
                     <h3 class="font-semibold text-white">Maps</h3>
                     <p class="mt-1 text-sm text-slate-400">A tag puts a label and a currency bonus on the map's vote card. Players who finish a match on that map get the bonus on top of what they earned.</p>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Classes\Matchmaking\MapVotePools;
 use App\Console\Commands\MatchmakingCleanup;
 use App\Enums\Game\Matchmaking\MapTag;
 use App\Enums\Game\Matchmaking\MatchmakingSide;
@@ -198,7 +199,7 @@ test('weather variants of one map are never on two cards', function () {
         $game->save();
         expect(app(MapVoteService::class)->start($game))->toBeTrue();
 
-        $groups = MatchConfigurationMap::with('map')->whereIn('id', $game->vote_candidates)->get()->map(fn ($entry) => $entry->map->group)->sort()->values()->all();
+        $groups = MatchConfigurationMap::with('map')->whereIn('id', $game->vote_candidates)->get()->map(fn ($entry) => $entry->map->map_group)->sort()->values()->all();
         expect($groups)->toBe(['barren-city', 'forest-citadel', 'gold-rush']);
     }
 });
@@ -721,4 +722,39 @@ test('the migration can be rolled back', function () {
 
     $migration->up();
     expect(ArenaMap::count())->toBe(13);
+});
+
+test('match configurations get the maps of the game files', function () {
+    $folder = MapVotePools::ASSET_FOLDER;
+    $capture = MatchConfiguration::create(['name' => 'Capture 1v6', 'asset_path' => "{$folder}MatchConfig_Rebirth_1v6_CapturePoint.MatchConfig_Rebirth_1v6_CapturePoint", 'hunters' => 1, 'runners' => 6]);
+    $lunar = MatchConfiguration::create(['name' => 'Lunar New Year 1v6', 'asset_path' => "{$folder}MatchConfig_Rebirth_1v6_LunarNewYear.MatchConfig_Rebirth_1v6_LunarNewYear", 'hunters' => 1, 'runners' => 6]);
+
+    (require database_path('migrations/2026_12_25_151000_add_map_vote_pools.php'))->up();
+
+    $service = app(MapVoteService::class);
+    $pool = $capture->maps()->with('map')->get()->keyBy(fn ($entry) => $entry->map->biome);
+    expect($pool->keys()->sort()->values()->all())->toBe(collect(MapVotePools::POOLS['MatchConfig_Rebirth_1v6_CapturePoint'])->keys()->sort()->values()->all())
+        ->and($pool['Biome_ARC_BlastFurnace']->weight)->toBe(2)
+        ->and($pool['Biome_ARC_BlastFurnace']->asset_path)->toBe("{$folder}MatchConfig_Rebirth_1v6_CapturePoint_Map_ARC_BlastFurnace.MatchConfig_Rebirth_1v6_CapturePoint_Map_ARC_BlastFurnace")
+        ->and($pool['Biome_FOR_SandStorm']->weight)->toBe(1)
+        ->and($service->canVote($capture))->toBeTrue()
+        // the event map has no vote
+        ->and($lunar->maps()->count())->toBe(0)
+        ->and($service->canVote($lunar))->toBeFalse();
+
+    // Every biome of the list is a map the vote knows
+    foreach (MapVotePools::POOLS as $configuration => $biomes) {
+        expect(ArenaMap::whereIn('biome', array_keys($biomes))->count())->toBe(count($biomes), $configuration);
+        expect(count($biomes))->toBeGreaterThanOrEqual(3);
+    }
+
+    // A configuration that comes later gets its maps with the button; weights that were set stay
+    $pool['Biome_ARC_BlastFurnace']->update(['weight' => 7]);
+    $base = MatchConfiguration::create(['name' => 'Rebirth 1v6', 'asset_path' => VOTE_CONFIG, 'hunters' => 1, 'runners' => 6]);
+    voteAdmin();
+    $this->post(route('match-configuration.sync.maps'))->assertSessionHas('alert-success', '10 maps were added to the match configurations.');
+    expect($base->maps()->count())->toBe(10)
+        ->and($capture->maps()->count())->toBe(9)
+        ->and($pool['Biome_ARC_BlastFurnace']->fresh()->weight)->toBe(7);
+    $this->post(route('match-configuration.sync.maps'))->assertSessionHas('alert-success', 'Every match configuration already has the maps of the game files.');
 });

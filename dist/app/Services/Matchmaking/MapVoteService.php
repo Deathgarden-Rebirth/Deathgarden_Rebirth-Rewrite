@@ -216,7 +216,7 @@ class MapVoteService
             if ($drawn['random'] && $game->matchConfiguration !== null) {
                 $others = $this->pool($game->matchConfiguration)
                     ->reject(fn (MatchConfigurationMap $entry) => $entry->arena_map_id === $map?->id || in_array($entry->id, $game->vote_candidates, true))
-                    ->unique(fn (MatchConfigurationMap $entry) => $entry->map->group)
+                    ->unique(fn (MatchConfigurationMap $entry) => $entry->map->map_group)
                     ->take(8)
                     ->map(fn (MatchConfigurationMap $entry) => array_intersect_key($this->describe($entry->map), ['key' => 1, 'biome' => 1, 'name' => 1]))
                     ->values()->all();
@@ -304,7 +304,7 @@ class MapVoteService
      */
     public function canVote(MatchConfiguration $configuration): bool
     {
-        return $this->pool($configuration)->unique(fn (MatchConfigurationMap $entry) => $entry->map->group)->count() >= self::CARDS;
+        return $this->pool($configuration)->unique(fn (MatchConfigurationMap $entry) => $entry->map->map_group)->count() >= self::CARDS;
     }
 
     /**
@@ -321,7 +321,7 @@ class MapVoteService
         while ($candidates->count() < self::CARDS && $left->isNotEmpty()) {
             $entry = $this->drawByWeight($left, fn (MatchConfigurationMap $entry) => $entry->weight);
             $candidates->push($entry);
-            $left = $left->reject(fn (MatchConfigurationMap $other) => $other->map->group === $entry->map->group)->values();
+            $left = $left->reject(fn (MatchConfigurationMap $other) => $other->map->map_group === $entry->map->map_group)->values();
         }
 
         return $candidates->count() === self::CARDS ? $candidates : null;
@@ -342,8 +342,8 @@ class MapVoteService
         if ($entry === null && $game->matchConfiguration !== null) {
             // The random map: one that is not on a card. With no other map left, one of the cards.
             $pool = $this->pool($game->matchConfiguration);
-            $shown = $entries->map(fn (MatchConfigurationMap $shown) => $shown->map?->group)->all();
-            $other = $pool->reject(fn (MatchConfigurationMap $candidate) => in_array($candidate->map->group, $shown, true))->values();
+            $shown = $entries->map(fn (MatchConfigurationMap $shown) => $shown->map?->map_group)->all();
+            $other = $pool->reject(fn (MatchConfigurationMap $candidate) => in_array($candidate->map->map_group, $shown, true))->values();
             $from = $other->isNotEmpty() ? $other : $pool;
             $entry = $from->isEmpty() ? null : $this->drawByWeight($from, fn (MatchConfigurationMap $candidate) => $candidate->weight);
             $option = self::RANDOM;

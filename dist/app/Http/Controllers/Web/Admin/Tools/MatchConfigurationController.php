@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web\Admin\Tools;
 
+use App\Classes\Matchmaking\MapVotePools;
 use App\Enums\Auth\Permissions;
 use App\Enums\Game\ExperienceEventType;
 use App\Http\Requests\Api\Admin\Tools\SaveArenaMapsRequest;
@@ -257,6 +258,23 @@ class MatchConfigurationController extends AdminToolController
             Session::flash('alert-success', 'Maps saved. The next vote uses them.');
         } catch (\Exception $e) {
             Session::flash('alert-error', 'The maps could not be saved: '.e($e->getMessage()));
+        }
+
+        return back();
+    }
+
+    /**
+     * Gives match configurations that were added after the map vote their maps.
+     */
+    public function syncMaps()
+    {
+        try {
+            $added = MapVotePools::sync();
+            Session::flash('alert-success', $added === 0
+                ? 'Every match configuration already has the maps of the game files.'
+                : "$added ".($added === 1 ? 'map was' : 'maps were').' added to the match configurations.');
+        } catch (\Exception $e) {
+            Session::flash('alert-error', 'The maps could not be added: '.e($e->getMessage()));
         }
 
         return back();

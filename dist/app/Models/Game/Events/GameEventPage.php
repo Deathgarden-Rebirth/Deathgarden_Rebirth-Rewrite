@@ -73,6 +73,21 @@ class GameEventPage extends Model
     }
 
     /**
+     * The weapon each Hunter stands with in the menus. The figures of the Events screen are posed for this weapon, so
+     * they only hold a skin of it; skins of a Hunter's other weapons are shown as a card with their name.
+     */
+    const SIGNATURE_WEAPONS = ['Poacher' => 'ARH', 'Mass' => 'GL', 'Inquisitor' => 'ARD', 'Stalker' => 'SRD', 'BountyHunter' => 'SRA'];
+
+    /**
+     * The abbreviation of the weapon a weapon skin is for ("HT_VETERAN_SHA_STR005_Winter_..." => "SHA"), null for
+     * everything else.
+     */
+    public static function weaponOf(string $displayName): ?string
+    {
+        return static::slotOf($displayName) === 'Weapon' && preg_match('/^HT_[A-Za-z]+_([A-Z]{2,4})_/', $displayName, $match) === 1 ? $match[1] : null;
+    }
+
+    /**
      * The character each item is made for, by the catalog's "Runner.Smoke" / "Hunter.Poacher" tags. Items without such a
      * tag (weapon skins are shared by a weapon, not a character) are left out.
      *

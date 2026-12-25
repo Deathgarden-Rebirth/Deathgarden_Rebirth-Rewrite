@@ -172,6 +172,9 @@ class GameEventValidator
                     $character ??= $itemCharacter;
                     $slot = GameEventPage::slotOf($item->display_name);
                     $fits = $itemCharacter === null || $itemCharacter === $character;
+                    // The figure is posed for the signature weapon of its Hunter and holds no other
+                    if ($slot === 'Weapon' && GameEventPage::weaponOf($item->display_name) !== (GameEventPage::SIGNATURE_WEAPONS[$character] ?? null))
+                        $fits = false;
 
                     if (EventAssets::item(str_replace('-', '', $item->id)) === null)
                         $warnings[] = "The game files have nothing for \"$name\" (reward {$tier->position}): the Events screen shows it without a name and a picture.";
@@ -184,7 +187,22 @@ class GameEventValidator
 
             if ($byName !== [])
                 $warnings[] = 'Reward'.(count($byName) > 1 ? 's ' : ' ').collect($byName)->join(', ', ' and ').' '.(count($byName) > 1 ? 'are' : 'is')
-                    .' shown by name only: a page pictures one piece per part of the body, of the character of its first item.';
+                    .' shown by name only: a page pictures one piece per part of the body, of the character of its first item,'
+                    .' and a Hunter holds a skin of its signature weapon only.';
+        }
+
+        // Who stands on the picture of the event in the list
+        $chosen = $event->characters ?? [];
+        if ($chosen !== []) {
+            $onPages = $event->pages->map(fn (GameEventPage $page) => $page->character
+                ?? $page->tiers->map(fn ($tier) => $characters[$tier->reward_id] ?? null)->filter()->first())->filter()->unique();
+            $missing = collect($chosen)->reject(fn (string $character) => $onPages->contains($character));
+            if ($missing->isNotEmpty())
+                $warnings[] = 'The picture of the event only shows characters that have a page in it: '.$missing->join(', ', ' and ').' '
+                    .($missing->count() > 1 ? 'have' : 'has').' none.';
+            $limit = $event->type === GameEventType::Xp ? 3 : 1;
+            if (count($chosen) - $missing->count() > $limit)
+                $warnings[] = "The picture of the event shows $limit character".($limit > 1 ? 's' : '').': the first of the chosen ones in the order of the pages.';
         }
     }
 

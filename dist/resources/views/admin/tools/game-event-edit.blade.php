@@ -374,7 +374,7 @@
                 <x-admin.ui.section title="Look">
                     <div class="mt-4 flex flex-col gap-4">
                         <x-admin.ui.field label="Accent colour" for="accent"><input id="accent" type="color" class="admin-field p-1!" x-model="state.theme.accent"></x-admin.ui.field>
-                        <x-admin.ui.field label="Characters on the event's picture">
+                        <x-admin.ui.field label="Characters on the event's picture" hint="Up to three that have a page in the event, in the order of their pages: the first stands in front. None chosen: the first three pages.">
                             <div class="grid grid-cols-2 gap-1">
                                 <template x-for="(name, id) in options.characters" :key="id">
                                     <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" class="admin-check" :value="id" x-model="state.characters"> <span x-text="name"></span></label>

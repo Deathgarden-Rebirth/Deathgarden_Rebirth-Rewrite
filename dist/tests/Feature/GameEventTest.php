@@ -807,8 +807,8 @@ test('the editor says which rewards the Events screen cannot picture', function 
 
     $event = eventPass($items->map(fn ($item) => eventItemTier($item))->values()->all());
     $warnings = collect(app(GameEventValidator::class)->check($event)['warnings']);
-    // The second head and the coat of another character have no picture; the first head and the weapon skin are fine
-    expect($warnings->first(fn ($warning) => str_contains($warning, 'shown by name only')))->toStartWith('Rewards 2 and 3 are shown by name only')
+    // The second head, the coat of another character and a weapon skin on the page of a Scavenger have no picture
+    expect($warnings->first(fn ($warning) => str_contains($warning, 'shown by name only')))->toStartWith('Rewards 2, 3 and 4 are shown by name only')
         ->and($warnings->first(fn ($warning) => str_contains($warning, 'game files have nothing')))->toContain('"Glove" (reward 5)');
 
     // Challenge events are one page in the game, and get the game's own text of every challenge
@@ -821,5 +821,54 @@ test('the editor says which rewards the Events screen cannot picture', function 
     $lines = explode("\n", $this->get('/api/v1/extensions/events?format=lines')->assertOk()->getContent());
     $text = collect($lines)->first(fn ($line) => str_starts_with($line, 'cht|'));
     expect($text)->toStartWith("cht|{$challenges->id}|0|/Game/StringTables/Challenges.Challenges|Runner_Exit_DESC|")->toContain('{0}');
+    EventAssets::use(null);
+});
+
+test('a Hunter holds a skin of its signature weapon only', function () {
+    $items = collect(['head' => 'HT_VETERAN_Head_STR005_Winter_Item_Mask', 'launcher' => 'HT_VETERAN_GL_STR004_Black_Nuclear_Fire', 'shotgun' => 'HT_VETERAN_SHA_STR005_Winter_Heralds'])
+        ->map(function (string $name) {
+            $item = eventItem($name);
+            $item->addGameplayTags('Hunter.Mass');
+
+            return $item;
+        });
+    eventAssets(['challenges' => [], 'items' => $items
+        ->mapWithKeys(fn ($item) => [strtoupper(str_replace('-', '', $item->id)) => ['path' => '/Game/X.X', 'table' => '', 'key' => '', 'name' => 'X', 'deps' => []]])->all()]);
+
+    expect(GameEventPage::weaponOf('HT_VETERAN_SHA_STR005_Winter_Heralds'))->toBe('SHA')->and(GameEventPage::weaponOf('HT_VETERAN_Head_STR005_Winter_Item_Mask'))->toBeNull();
+    $event = eventPass($items->map(fn ($item) => eventItemTier($item))->values()->all());
+    $warning = collect(app(GameEventValidator::class)->check($event)['warnings'])->first(fn ($warning) => str_contains($warning, 'shown by name only'));
+    expect($warning)->toStartWith('Reward 3 is shown by name only');
+    EventAssets::use(null);
+});
+
+test('the picture of an event shows the chosen characters that have a page, in the order of the pages', function () {
+    $fog = eventItem('RN_FOG_Head_STR001_A_Item_Hood');
+    $fog->addGameplayTags('Runner.Smoke');
+    $veteran = eventItem('HT_VETERAN_Head_STR001_Rust_Item_Mask');
+    $veteran->addGameplayTags('Hunter.Mass');
+    $inquisitor = eventItem('HT_INQUISITOR_Head_STR001_Bushmen_Item_Helmet');
+    $inquisitor->addGameplayTags('Hunter.Inquisitor');
+    eventAssets(['challenges' => [], 'items' => []]);
+
+    $editor = app(GameEventEditor::class);
+    $event = $editor->create('Winter Pass', GameEventType::Xp);
+    $page = fn (CatalogItem $item) => ['title' => ['en' => 'Page'], 'tiers' => [eventItemTier($item)]];
+    $event = $editor->save($event, eventPayload($event, ['pages' => [$page($fog), $page($veteran), $page($inquisitor)]]));
+    $editor->release($event);
+    $this->actingAs(eventPlayer())->withoutMiddleware();
+    $get = fn () => explode("\n", $this->get('/api/v1/extensions/events?format=lines')->assertOk()->getContent());
+
+    // Nobody chosen: no line, the screen takes the first pages
+    $lines = $get();
+    expect(collect($lines)->contains(fn ($line) => str_starts_with($line, 'art|')))->toBeFalse();
+    $sig = $lines[count($lines) - 2];
+
+    // Chosen in any order, they come in the order of the pages; a character without a page is left out and pointed out
+    $event->update(['characters' => ['Inquisitor', 'Stalker', 'Mass']]);
+    $lines = $get();
+    expect($lines)->toContain("art|{$event->id}|Mass,Inquisitor")->and($lines[count($lines) - 2])->not->toBe($sig);
+    $warnings = collect(app(GameEventValidator::class)->check($event->fresh())['warnings']);
+    expect($warnings->contains(fn ($warning) => str_contains($warning, 'Stalker has none')))->toBeTrue();
     EventAssets::use(null);
 });

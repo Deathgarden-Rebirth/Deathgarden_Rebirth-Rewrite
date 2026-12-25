@@ -26,6 +26,7 @@ use App\Enums\Game\RewardType;
  *   cht|eventId|index|string table|key|English text with {0} for the goal
  *   item|itemId|piece|rarity|asset path|string table|key|English name      (every item of a tier, every outfit of a page)
  *   dep|itemId|asset path                                                   (to load before the item is put on a character)
+ *   art|eventId|characters, comma separated     who stands on the picture of the event: in front first, then behind
  *   sig|signature
  *
  * piece: v vambrace, l lower body, u upper body, h head, w weapon, empty for anything else. The signature changes when
@@ -64,6 +65,9 @@ class GameEventLines
                 $event['xp'], $event['unlockedTiers'], $event['claimedTiers'], $tiers, $event['accent'], $event['name']];
             if ($event['description'] !== '')
                 $lines[] = ['desc', $event['id'], $event['description']];
+            $picture = static::picture($event);
+            if ($picture !== [])
+                $lines[] = ['art', $event['id'], implode(',', $picture)];
 
             foreach ($event['pages'] as $index => $page) {
                 $lines[] = ['page', $event['id'], $index, $page['character'], $page['setId'], $page['title']];
@@ -90,7 +94,7 @@ class GameEventLines
                 $shape[] = ['ch', $event['id'], $index, $challenge['blueprint'], $challenge['goal'], $challenge['faction']];
             }
 
-            $shape[] = ['event', $event['id'], $event['type'], $event['name'], $event['endsAt'], $event['accent']];
+            $shape[] = ['event', $event['id'], $event['type'], $event['name'], $event['endsAt'], $event['accent'], $picture];
         }
 
         // The answer to a claim only brings progress, the screen already has the rest
@@ -117,5 +121,28 @@ class GameEventLines
 
         // Nothing in a field may look like a separator
         return trim(str_replace(['|', "\r\n", "\n", "\r"], ['/', ' ', ' ', ' '], (string) $value));
+    }
+
+    /**
+     * The characters chosen for the picture of the event that have a page in it, in the order of their pages, at most
+     * three (one for a challenge event, which the screen shows as a single page). Empty: the screen takes the first pages.
+     *
+     * @return string[]
+     */
+    public static function picture(array $event): array
+    {
+        $chosen = $event['characters'] ?? [];
+        if ($chosen === [])
+            return [];
+
+        $picture = [];
+        foreach ($event['pages'] as $page) {
+            // A page without a character of its own shows whoever its first item is for
+            $character = $page['character'] ?? collect($page['tiers'])->pluck('character')->filter()->first();
+            if ($character !== null && in_array($character, $chosen, true) && ! in_array($character, $picture, true))
+                $picture[] = $character;
+        }
+
+        return array_slice($picture, 0, $event['type'] === 'xp' ? 3 : 1);
     }
 }

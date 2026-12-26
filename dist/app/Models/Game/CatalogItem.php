@@ -46,6 +46,7 @@ class CatalogItem extends Model
     ];
 
     protected $casts = [
+        'purchasable' => 'boolean',
         'meta_origin' => ItemOrigin::class,
         'meta_quality' => ItemQuality::class,
         'meta_group_type' => ItemGroupType::class,
@@ -90,6 +91,23 @@ class CatalogItem extends Model
     public function requiredChallenges(): BelongsToMany
     {
         return $this->belongsToMany(Challenge::class);
+    }
+
+    /**
+     * Whether players can buy this item. Locked items have a price but are not purchasable, exclusive ones (DLC, event,
+     * Deathgarden 1) have an origin and no price.
+     */
+    public function isForSale(): bool
+    {
+        if (!$this->purchasable)
+            return false;
+
+        return in_array($this->meta_origin, [null, ItemOrigin::None], true) || $this->hasPrice();
+    }
+
+    public function hasPrice(): bool
+    {
+        return $this->default_cost_currency_a > 0 || $this->default_cost_currency_b > 0 || $this->default_cost_currency_c > 0;
     }
 
     /**

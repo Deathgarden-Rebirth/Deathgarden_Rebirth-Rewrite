@@ -18,6 +18,7 @@ class SpecialUnlocksItemsConfig
         '4EDACCF844B8025FD89C7BAB6B0005A2',
         '9F54DE7A4E15935B503850A127B0A2A4',
         'C61F6239466D9E63716768B56519D570',
+        '75CB3720DA56ACDDF1A07B830D1BA9C9', // Deadfall: Toth mask
     ];
 
     const ORIGIN_SET = [
@@ -35,6 +36,12 @@ class SpecialUnlocksItemsConfig
         '755D4DFE40DA1512B01E3D8CFF3C8D4D',
         '098612fc4a3c827849bb55a59c2bc258',
         '865a380d485284b3c5a9409e04c22551',
+        '8BDADE32965BAA578392BC46029F0517', // Deadfall: Sentinel head
+        'A39069C43BBC1F999CF8E41D504023EC', // Deadfall: Sentinel upper body
+        '5A167C008F3A2DCBFD908366920E3391', // Deadfall: Sentinel lower body
+        '75DA45422B363953981656DBF08548D1', // Deadfall: Sentinel vambrace
+        'D876A8F0A94BA7649FDEC66F63537751', // Deadfall: Sentinel full set
+        '1744863548122CC9B86AD493E267254B', // Sentinel emblem
     ];
 
     const ALIENWARE = [
@@ -47,6 +54,7 @@ class SpecialUnlocksItemsConfig
     const HEARTS_AND_MINDS = [
         '70A09B4348F9DA5B1EEF0786DB1911AC',
         '221B6B19499A30944F8F4A969EB2B83D',
+        '483120222CE751457931FAE6866B1049', // Deadfall: Hearts and Minds mask
     ];
 
     const LEGACY = [
@@ -64,6 +72,11 @@ class SpecialUnlocksItemsConfig
         '97CD4AEA444D6BD2CD218E92B7B12A33',
         '0600201b48b6e1f0b583039e01f8e909',
         'c300e3a84e571d549e014b9051a18be8',
+        'B1906DC8DDDF14A9698C7BDCD0C30D57', // Deadfall: Groundbreaker head
+        '5A12AD821908BA6E2902AB4DC7313205', // Deadfall: Groundbreaker upper body
+        '25A87F60D19812CA2D3E9EFA32AAAAFF', // Deadfall: Groundbreaker lower body
+        'A4EE4D4CA7A157F7E1AE63B357486489', // Deadfall: Groundbreaker vambrace
+        'C3621828A795CD0A43C1804A3A0BAE9B', // Deadfall: Groundbreaker full set
     ];
 
     const BETA = [

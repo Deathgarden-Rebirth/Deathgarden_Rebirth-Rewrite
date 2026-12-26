@@ -80,10 +80,7 @@ class PlayerController extends Controller
 
     public function unlockSpecialItems(UnlockSpecialitemsRequest $request)
     {
-        if(count($request->appIds) === 0)
-            return ['unlockedItems' => []];
-
-        $user = Auth::user();
+        $playerData = Auth::user()->playerData();
 
         $itemsToCheck = [];
 
@@ -91,17 +88,23 @@ class PlayerController extends Controller
             $itemsToCheck = [...$itemsToCheck, ...SpecialUnlocksItemsConfig::getFromAppId($appid)];
         }
 
-        if($user->playerData()->has_played_dg_1)
+        // Deathgarden 1 players also get their items without any other game or DLC
+        if($playerData->has_played_dg_1)
             $itemsToCheck = [...$itemsToCheck, ...SpecialUnlocksItemsConfig::LEGACY, ...SpecialUnlocksItemsConfig::BETA];
 
-        $itemsToCheck = UuidHelper::convertFromHexToUuidCollecton($itemsToCheck, true);
-
-        $foundItems = $user->playerData()->inventory()->allRelatedIds()->intersect($itemsToCheck);
-        if($foundItems->count() === count($itemsToCheck))
+        if(count($itemsToCheck) === 0)
             return ['unlockedItems' => []];
 
-        $itemsToAdd = $itemsToCheck->diff($foundItems);
-        $user->playerData()->inventory()->syncWithoutDetaching($itemsToAdd);
+        $itemsToCheck = UuidHelper::convertFromHexToUuidCollecton($itemsToCheck, true)->unique();
+        $itemsToAdd = $itemsToCheck->diff($playerData->inventory()->allRelatedIds());
+
+        // An id that is not in the catalog table would fail on the foreign key and none of the items would be added
+        $itemsToAdd = CatalogItem::whereIn('id', $itemsToAdd)->pluck('id');
+
+        if($itemsToAdd->isEmpty())
+            return ['unlockedItems' => []];
+
+        $playerData->inventory()->syncWithoutDetaching($itemsToAdd);
 
         return json_encode(['unlockedItems' => UuidHelper::convertFromUuidToHexCollection($itemsToAdd)]);
     }

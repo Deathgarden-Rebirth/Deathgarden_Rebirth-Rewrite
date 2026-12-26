@@ -36,8 +36,15 @@ class PurchaseController extends Controller
             'id',
             'default_cost_currency_a',
             'default_cost_currency_b',
-            'default_cost_currency_c'
+            'default_cost_currency_c',
+            'purchasable',
+            'meta_origin',
         ]);
+
+        // Locked and exclusive pieces are not sold, also not as part of a set. The ones the player already owns don't matter
+        $ownedIds = $playerData->inventory()->allRelatedIds();
+        if ($bundleItems->isEmpty() || $bundleItems->contains(fn (CatalogItem $item) => !$item->isForSale() && !$ownedIds->contains($item->id)))
+            return response('Set is not for sale.', 418);
 
         $costA = $costB = $costC = 0;
 
@@ -101,6 +108,12 @@ class PurchaseController extends Controller
         $quantityToBuy = $request->wantedQuantity - $request->oldQuantity;
 
         $itemToBuy = CatalogItem::find($request->objectId);
+
+        if($itemToBuy === null)
+            return response('Item not found.', 404);
+
+        if(!$itemToBuy->isForSale())
+            return response('Item is not for sale.', 418);
 
         if(!$this->hasCompletedChallengeForItem($itemToBuy, $playerData)) {
             Log::channel('dg_purchase_error')->error(json_encode([

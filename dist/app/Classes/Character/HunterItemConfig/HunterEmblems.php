@@ -50,8 +50,14 @@ final class HunterEmblems
         '3B8CA6A24C6583E76A3C90865671AB08' => self::DEFAULT_EMBLEM, // RN_PROG_003_Logo001
         '469E071C4FF087BD760BA9B5A6482BCF' => self::DEFAULT_EMBLEM, // RN_PROG_003_Logo002
         '92DCEC2E470D7BDEEF1A08B11B2A466F' => self::DEFAULT_EMBLEM, // RN_PROG_003_Logo003
-        '89770D3445B8879E5F55179BBBB7F65C' => self::DEFAULT_EMBLEM, // RN_PROG_003_Logo004
         '1CA25CAC488F02551AD456A23C1FAD2F' => self::DEFAULT_EMBLEM, // RN_PROG_003_Logo005
+    ];
+
+    // Emblems that are also a Weapon Charm: on a Hunter the client hangs the charm on the guns, on a Scavenger it is
+    // the normal emblem. They can be equipped and stay equipped, but nobody gets them for free or by default, so a
+    // catalog without them does not break the login.
+    public const WEAPON_CHARMS = [
+        '89770D3445B8879E5F55179BBBB7F65C', // RN_PROG_003_Logo004: Longhorn
     ];
 
     // Emblems every player owns in addition to the default one
@@ -64,7 +70,7 @@ final class HunterEmblems
      */
     public static function all(): array
     {
-        return [self::DEFAULT_EMBLEM, ...self::OWNED];
+        return [self::DEFAULT_EMBLEM, ...self::OWNED, ...self::WEAPON_CHARMS];
     }
 
     public static function isEmblem(string $hexId): bool

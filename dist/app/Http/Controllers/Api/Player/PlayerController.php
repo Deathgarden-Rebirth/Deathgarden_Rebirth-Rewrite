@@ -53,6 +53,7 @@ class PlayerController extends Controller
         // every level of the power chains must be owned before the client reads the inventory, or the menu shows level 1
         CharacterData::grantPowerLevels($playerData);
         CharacterData::grantBasicEmblems($playerData);
+        CharacterData::grantDeadfallHair($playerData);
 
         $inventoryItems = $playerData->inventory;
         $inventoryData = [];

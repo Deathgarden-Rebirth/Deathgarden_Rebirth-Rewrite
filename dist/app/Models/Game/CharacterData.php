@@ -4,6 +4,8 @@ namespace App\Models\Game;
 
 use App\Classes\Character\HunterItemConfig\HunterEmblems;
 use App\Classes\Character\CharacterItemConfig;
+use App\Classes\Character\RunnerItemConfig\DeadfallHair;
+use App\Classes\Character\RunnerItemConfig\RunnerCharacterItemConfig;
 use App\Enums\Game\Characters;
 use App\Helper\Uuid\UuidHelper;
 use App\Models\User\PlayerData;
@@ -141,6 +143,9 @@ class CharacterData extends Model
             $this->removeExtraEmblems();
             $this->ensureEmblemEquipped($itemConfigClass);
         }
+
+        if($itemConfigClass === RunnerCharacterItemConfig::class)
+            $this->ensureDeadfallHairEquipped();
     }
 
     /**
@@ -258,6 +263,14 @@ class CharacterData extends Model
     }
 
     /**
+     * Adds all of Deadfall's hairstyles and hair colors to the inventory.
+     */
+    public static function grantDeadfallHair(PlayerData $playerData): void
+    {
+        static::grantItems($playerData, DeadfallHair::all(), 'Deadfall hair');
+    }
+
+    /**
      * Adds the items that the player does not own yet. Items missing from the catalog table are skipped and logged.
      *
      * @param string[] $hexIds
@@ -352,6 +365,33 @@ class CharacterData extends Model
             return;
 
         $this->equipment()->attach(UuidHelper::convertFromHexToUuidCollecton($defaultEmblems));
+    }
+
+    /**
+     * Leaves exactly one hairstyle and one hair color equipped. Items that are missing from the catalog table are not
+     * attached (foreign key), so an older catalog does not break the login.
+     */
+    protected function ensureDeadfallHairEquipped(): void
+    {
+        $hair = DeadfallHair::all();
+        $equipped = UuidHelper::convertFromUuidToHexCollection($this->equipment()->allRelatedIds())
+            ->map(fn ($hexId) => strtoupper($hexId))
+            ->values()
+            ->all();
+        $now = array_values(array_intersect($equipped, $hair));
+        $wanted = array_values(array_intersect(DeadfallHair::complete($equipped), $hair));
+
+        $extra = array_values(array_diff($now, $wanted));
+        if (count($extra) > 0)
+            $this->equipment()->detach(UuidHelper::convertFromHexToUuidCollecton($extra));
+
+        $missing = array_values(array_diff($wanted, $now));
+        if (count($missing) === 0)
+            return;
+
+        $existing = CatalogItem::whereIn('id', UuidHelper::convertFromHexToUuidCollecton($missing, true))->pluck('id');
+        if ($existing->isNotEmpty())
+            $this->equipment()->attach($existing->all());
     }
 
     protected function resetEquippedPerks(string|CharacterItemConfig $itemConfigClass): void

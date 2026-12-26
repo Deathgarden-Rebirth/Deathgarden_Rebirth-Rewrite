@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Player;
 
 use App\Classes\Character\HunterItemConfig\HunterEmblems;
+use App\Classes\Character\RunnerItemConfig\DeadfallHair;
+use App\Classes\Character\RunnerItemConfig\RunnerCharacterItemConfig;
 use App\Enums\Game\Faction;
 use App\Enums\Game\Hunter;
 use App\Enums\Game\ItemGroupType;
@@ -14,6 +16,7 @@ use App\Http\Requests\Api\Player\InitOrGetGroupsRequest;
 use App\Http\Requests\Api\Player\UpdateMetadataGroupRequest;
 use App\Http\Responses\Api\Player\InitOrGetGroupsResponse;
 use App\Http\Responses\Api\Player\UpdateMetadataResponse;
+use App\Models\Game\CatalogItem;
 use App\Models\Game\CharacterData;
 use App\Models\Game\PickedChallenge;
 use App\Models\User\User;
@@ -153,6 +156,7 @@ class MetadataController extends Controller
         $characterData = $user->playerData()->characterDataForCharacter($request->group->getCharacter());
 
         $equipment = $this->keepEquippedEmblem($characterData, $request->metadata['equipment']);
+        $equipment = $this->keepEquippedHair($characterData, $equipment);
         $convertedIds = UuidHelper::convertFromHexToUuidCollecton($equipment, true);
         $characterData->equipment()->sync($convertedIds);
 
@@ -248,6 +252,41 @@ class MetadataController extends Controller
         }
 
         return HunterEmblems::keepOne([...$equipment, ...$equippedEmblems]);
+    }
+
+    /**
+     * Deadfall always wears one hairstyle and one hair color. A kind that is missing from the update (e.g. a client
+     * without the Appearance tab) keeps what is equipped now. Default items that are not in the catalog table are left
+     * out, because attaching them would fail on the foreign key.
+     *
+     * @param CharacterData $characterData
+     * @param string[] $equipment hex ids sent by the client
+     * @return string[] hex ids to store
+     */
+    private function keepEquippedHair(CharacterData $characterData, array $equipment): array
+    {
+        if ($characterData->character->getCharacter()->getItemConfigClass() !== RunnerCharacterItemConfig::class)
+            return $equipment;
+
+        $current = UuidHelper::convertFromUuidToHexCollection($characterData->equipment()->allRelatedIds())->values()->all();
+        $complete = DeadfallHair::complete($equipment, $current);
+        $added = array_values(array_diff(
+            array_intersect($complete, DeadfallHair::all()),
+            array_map('strtoupper', [...$equipment, ...$current])
+        ));
+        if (count($added) === 0)
+            return $complete;
+
+        $existing = CatalogItem::whereIn('id', UuidHelper::convertFromHexToUuidCollecton($added, true))
+            ->pluck('id')
+            ->map(fn ($id) => strtolower((string)$id));
+
+        return array_values(array_filter(
+            $complete,
+            fn ($hexId) => !in_array($hexId, $added, true) || $existing->contains(
+                strtolower((string)UuidHelper::convertFromHexToUuidCollecton([$hexId], true)->first())
+            )
+        ));
     }
 
     private function handleUpdatePlayerMetadata(UpdateMetadataGroupRequest &$request): string|bool

@@ -67,6 +67,16 @@ final class HunterEmblems
     ];
 
     /**
+     * Emblem ids that nobody gets by default: the reserved weapon charms and the retired duplicates (hex, upper case).
+     *
+     * @return string[]
+     */
+    public static function reserved(): array
+    {
+        return [...self::WEAPON_CHARMS, ...array_keys(self::RETIRED)];
+    }
+
+    /**
      * Every emblem id that can be equipped (hex, upper case), Runner and Hunter emblems alike.
      *
      * @return string[]

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Classes\Character\HunterItemConfig\HunterEmblems;
+use App\Enums\Game\Hunter;
 use PHPUnit\Framework\TestCase;
 
 class HunterEmblemsTest extends TestCase
@@ -17,6 +18,20 @@ class HunterEmblemsTest extends TestCase
             $this->assertTrue(HunterEmblems::isEmblem(strtolower($hexId)));
             $this->assertArrayNotHasKey($hexId, HunterEmblems::RETIRED);
         }
+    }
+
+    public function test_basic_emblems_can_be_equipped_and_every_hunter_gets_them(): void
+    {
+        $this->assertCount(5, HunterEmblems::OWNED);
+
+        foreach (HunterEmblems::OWNED as $hexId) {
+            $this->assertMatchesRegularExpression('/^[0-9A-F]{32}$/', $hexId);
+            $this->assertTrue(HunterEmblems::isEmblem($hexId));
+            $this->assertArrayNotHasKey($hexId, HunterEmblems::RETIRED);
+        }
+
+        foreach (Hunter::cases() as $hunter)
+            $this->assertSame([], array_diff(HunterEmblems::OWNED, $hunter->getItemConfigClass()::getDefaultCustomizations()));
     }
 
     public function test_weapon_charms_are_not_given_to_everyone(): void

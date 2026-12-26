@@ -245,11 +245,31 @@ class CharacterData extends Model
         $ids = [];
         foreach ($itemConfigClasses as $configClass)
             $ids = [...$ids, ...array_intersect(array_map('strtoupper', $configClass::getDefaultWeapons()), $chainIds)];
-        $ids = array_values(array_unique($ids));
-        if (count($ids) === 0)
+        static::grantItems($playerData, $ids, 'Power levels');
+    }
+
+    /**
+     * Adds the basic emblems / weapon charms (HunterEmblems::OWNED) to the inventory, for accounts that were created
+     * before an emblem became a basic one.
+     */
+    public static function grantBasicEmblems(PlayerData $playerData): void
+    {
+        static::grantItems($playerData, HunterEmblems::OWNED, 'Basic emblems');
+    }
+
+    /**
+     * Adds the items that the player does not own yet. Items missing from the catalog table are skipped and logged.
+     *
+     * @param string[] $hexIds
+     * @param string $what name for the log
+     */
+    protected static function grantItems(PlayerData $playerData, array $hexIds, string $what): void
+    {
+        $hexIds = array_values(array_unique($hexIds));
+        if (count($hexIds) === 0)
             return;
 
-        $uuids = UuidHelper::convertFromHexToUuidCollecton($ids, true);
+        $uuids = UuidHelper::convertFromHexToUuidCollecton($hexIds, true);
         try {
             $owned = $playerData->inventory()->allRelatedIds()->map(fn ($id) => strtolower((string)$id));
             $missing = $uuids->filter(fn ($id) => !$owned->contains(strtolower($id)))->values();
@@ -259,7 +279,7 @@ class CharacterData extends Model
             $existing = CatalogItem::whereIn('id', $missing)->pluck('id')->map(fn ($id) => strtolower((string)$id));
             $notInCatalog = $missing->filter(fn ($id) => !$existing->contains(strtolower($id)));
             if ($notInCatalog->isNotEmpty())
-                Log::channel('single')->warning('Power levels missing from the catalog table: ' . UuidHelper::convertFromUuidToHexCollection($notInCatalog)->implode(', '));
+                Log::channel('single')->warning($what . ' missing from the catalog table: ' . UuidHelper::convertFromUuidToHexCollection($notInCatalog)->implode(', '));
 
             if ($existing->isNotEmpty())
                 $playerData->inventory()->syncWithoutDetaching($existing->all());

@@ -138,6 +138,7 @@ class CharacterData extends Model
             $this->resetEquipment($itemConfigClass);
         else {
             $this->replaceRetiredEmblems();
+            $this->removeExtraEmblems();
             $this->ensureEmblemEquipped($itemConfigClass);
         }
     }
@@ -297,6 +298,19 @@ class CharacterData extends Model
             if (!$equipped->contains(fn ($hexId) => strtoupper($hexId) === $replacement))
                 $this->equipment()->attach(UuidHelper::convertFromHexToUuidCollecton([$replacement]));
         }
+    }
+
+    /**
+     * Leaves one emblem equipped. Before the emblems were equippable, saving a loadout stored No Emblem next to the
+     * chosen emblem, and the game may then show No Emblem.
+     */
+    protected function removeExtraEmblems(): void
+    {
+        $equipped = UuidHelper::convertFromUuidToHexCollection($this->equipment()->allRelatedIds());
+        $extra = $equipped->diff(HunterEmblems::keepOne($equipped->values()->all()))->values();
+
+        if ($extra->isNotEmpty())
+            $this->equipment()->detach(UuidHelper::convertFromHexToUuidCollecton($extra->all()));
     }
 
     /**

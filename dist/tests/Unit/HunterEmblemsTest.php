@@ -31,4 +31,17 @@ class HunterEmblemsTest extends TestCase
             $this->assertTrue(HunterEmblems::isEmblem($replacement));
         }
     }
+
+    public function test_only_one_emblem_stays_and_a_real_one_wins_over_no_emblem(): void
+    {
+        $none = HunterEmblems::DEFAULT_EMBLEM;
+        [$charm, $other] = HunterEmblems::WEAPON_CHARMS;
+        $head = '00000000000000000000000000000001';
+
+        $this->assertSame([$head, $charm], HunterEmblems::keepOne([$none, $head, $charm]));
+        $this->assertSame([$head, $charm], HunterEmblems::keepOne([$charm, $head, $none, $other]));
+        $this->assertSame([$head, $none], HunterEmblems::keepOne([$head, $none]));
+        $this->assertSame([$head, $charm], HunterEmblems::keepOne([$head, $charm]));
+        $this->assertSame([$head], HunterEmblems::keepOne([$head]));
+    }
 }

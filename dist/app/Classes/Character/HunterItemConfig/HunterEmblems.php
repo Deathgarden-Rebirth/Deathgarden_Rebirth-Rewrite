@@ -73,6 +73,25 @@ final class HunterEmblems
         return [self::DEFAULT_EMBLEM, ...self::OWNED, ...self::WEAPON_CHARMS];
     }
 
+    /**
+     * A character wears one emblem. Keeps the first real emblem and drops the other ones, No Emblem included; No Emblem
+     * only stays when it is the only one. Everything that is not an emblem stays as it is.
+     *
+     * @param string[] $hexIds
+     * @return string[]
+     */
+    public static function keepOne(array $hexIds): array
+    {
+        $emblems = array_values(array_filter($hexIds, fn ($hexId) => static::isEmblem($hexId)));
+        if (count($emblems) < 2)
+            return array_values($hexIds);
+
+        $real = array_values(array_filter($emblems, fn ($hexId) => strtoupper($hexId) !== self::DEFAULT_EMBLEM));
+        $keep = $real[0] ?? $emblems[0];
+
+        return [...array_values(array_filter($hexIds, fn ($hexId) => !static::isEmblem($hexId))), $keep];
+    }
+
     public static function isEmblem(string $hexId): bool
     {
         return in_array(strtoupper($hexId), self::all(), true);

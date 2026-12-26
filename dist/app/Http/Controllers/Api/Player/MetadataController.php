@@ -231,7 +231,7 @@ class MetadataController extends Controller
     {
         foreach ($equipment as $hexId) {
             if (HunterEmblems::isEmblem($hexId))
-                return $equipment;
+                return HunterEmblems::keepOne($equipment);
         }
 
         $equippedEmblems = UuidHelper::convertFromUuidToHexCollection($characterData->equipment()->allRelatedIds())
@@ -247,7 +247,7 @@ class MetadataController extends Controller
             ));
         }
 
-        return [...$equipment, ...$equippedEmblems];
+        return HunterEmblems::keepOne([...$equipment, ...$equippedEmblems]);
     }
 
     private function handleUpdatePlayerMetadata(UpdateMetadataGroupRequest &$request): string|bool

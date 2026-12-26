@@ -34,6 +34,12 @@ class HunterEmblemsTest extends TestCase
             $this->assertSame([], array_diff(HunterEmblems::OWNED, $hunter->getItemConfigClass()::getDefaultCustomizations()));
     }
 
+    public function test_staff_emblems_can_be_equipped_and_are_not_given_to_everyone(): void
+    {
+        foreach (HunterEmblems::STAFF as $hexId)
+            $this->assertContains($hexId, HunterEmblems::WEAPON_CHARMS);
+    }
+
     public function test_weapon_charms_are_not_given_to_everyone(): void
     {
         $this->assertSame([], array_intersect(HunterEmblems::WEAPON_CHARMS, [HunterEmblems::DEFAULT_EMBLEM, ...HunterEmblems::OWNED]));

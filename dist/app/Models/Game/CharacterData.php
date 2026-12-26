@@ -263,6 +263,14 @@ class CharacterData extends Model
     }
 
     /**
+     * Adds the staff emblem / weapon charm (HunterEmblems::STAFF). It stays in the inventory if the role is taken away.
+     */
+    public static function grantStaffEmblems(PlayerData $playerData): void
+    {
+        static::grantItems($playerData, HunterEmblems::STAFF, 'Staff emblems');
+    }
+
+    /**
      * Adds all of Deadfall's hairstyles and hair colors to the inventory.
      */
     public static function grantDeadfallHair(PlayerData $playerData): void

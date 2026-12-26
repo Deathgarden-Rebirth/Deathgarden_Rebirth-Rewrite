@@ -66,6 +66,11 @@ final class HunterEmblems
         'A09F9BFC494215677B101EB79045D8F9', // HT_PROG_002_Logo004: Exodus
     ];
 
+    // For everyone with a staff role (admin, moderator, playtester), see CharacterData::grantStaffEmblems
+    public const STAFF = [
+        '8BFBDF0E4F42E12BE8B15D8B8124003C', // RN_EVNT_001_Logo001: Developer
+    ];
+
     /**
      * Every emblem id that can be equipped (hex, upper case), Runner and Hunter emblems alike.
      *

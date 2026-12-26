@@ -15,6 +15,7 @@ class DeadfallExclusivesTest extends TestCase
         $this->assertContains('75CB3720DA56ACDDF1A07B830D1BA9C9', SpecialUnlocksItemsConfig::getFromAppId(381210)); // Toth
         $this->assertContains('483120222CE751457931FAE6866B1049', SpecialUnlocksItemsConfig::getFromAppId(920440)); // Hearts and Minds
         $this->assertContains('C3621828A795CD0A43C1804A3A0BAE9B', SpecialUnlocksItemsConfig::LEGACY); // Groundbreaker
+        $this->assertContains('6CA2318A4F1AC10A4534D0AF249276BA', SpecialUnlocksItemsConfig::LEGACY); // Rebuild weapon charm
     }
 
     public function test_all_ids_are_valid_and_listed_once(): void

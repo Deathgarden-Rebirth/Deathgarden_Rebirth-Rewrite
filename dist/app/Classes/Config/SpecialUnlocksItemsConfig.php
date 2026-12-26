@@ -77,6 +77,7 @@ class SpecialUnlocksItemsConfig
         '25A87F60D19812CA2D3E9EFA32AAAAFF', // Deadfall: Groundbreaker lower body
         'A4EE4D4CA7A157F7E1AE63B357486489', // Deadfall: Groundbreaker vambrace
         'C3621828A795CD0A43C1804A3A0BAE9B', // Deadfall: Groundbreaker full set
+        '6CA2318A4F1AC10A4534D0AF249276BA', // Rebuild weapon charm
     ];
 
     const BETA = [

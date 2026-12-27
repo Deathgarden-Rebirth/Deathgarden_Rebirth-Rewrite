@@ -15,22 +15,26 @@ use App\Http\Responses\Api\Player\GetBanStatusResponse;
 use App\Http\Responses\Api\Player\GetQuitterStateResponse;
 use App\Http\Responses\Api\Player\ResetCharacterProgressionForPrestigeResponse;
 use App\Models\Game\CatalogItem;
-use App\Models\Game\Challenge;
 use App\Models\Game\CharacterData;
-use App\Models\Game\PickedChallenge;
 use App\Models\Game\PrestigeReward;
 use App\Models\Game\QuitterState;
+use App\Models\User\PlayerData;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Ramsey\Uuid\Uuid;
 
 class PlayerController extends Controller
 {
+    /** The last successful prestige of a character, for a game that did not get the answer in time */
+    const PRESTIGE_REPLY = 'prestige_reply_';
+    const PRESTIGE_REPLY_SECONDS = 180;
+
     public function getBanStatus()
     {
         $user = Auth::user();
@@ -134,53 +138,85 @@ class PlayerController extends Controller
 
     public function resetCharacterProgressionForPrestige(ResetCharacterProgressionForPrestigeRequest $request)
     {
-        $user = Auth::user();
-        $playerData = $user->playerData();
-        $characterData = $playerData->characterDataForCharacter($request->character);
+        $playerDataId = Auth::user()->playerData()->id;
         $characterCatalogItem = CatalogItem::find(Uuid::fromString($request->characterCatalogId)->toString());
 
-        if(!$this->checkPrestigePrerequisites($characterData, $characterCatalogItem))
-            return json_encode(ResetCharacterProgressionForPrestigeResponse::createAbortResponse($characterData->prestige_level));
+        // All or nothing: a player must never lose the perks without getting the prestige level for them.
+        // The lock on the player also lets a second request wait until the first one is done.
+        return DB::transaction(function () use ($request, $playerDataId, $characterCatalogItem) {
+            $playerData = PlayerData::lockForUpdate()->findOrFail($playerDataId);
+            $characterData = $playerData->characterDataForCharacter($request->character);
+            $replyKey = static::PRESTIGE_REPLY . $characterData->id;
 
-        $this->resetCharacter($characterData);
+            if(!$this->checkPrestigePrerequisites($playerData, $characterData, $characterCatalogItem)) {
+                // The game gives up on a request after 20 seconds and then lets the player try again.
+                // If the first attempt went through, it gets that answer again instead of a refusal.
+                $lastReply = Cache::get($replyKey);
+                if($lastReply !== null && $lastReply['level'] === $characterData->prestige_level)
+                    return $lastReply['json'];
 
-        /** @var PrestigeReward $prestigeReward */
-        $prestigeReward = $characterCatalogItem->prestigeRewards[$characterData->prestige_level];
+                return json_encode(ResetCharacterProgressionForPrestigeResponse::createAbortResponse($characterData->prestige_level));
+            }
 
-        $playerData->currency_a -= $prestigeReward->cost_currency_a;
-        $playerData->currency_b -= $prestigeReward->cost_currency_b;
-        $playerData->currency_c -= $prestigeReward->cost_currency_c;
+            $this->resetCharacter($playerData, $characterData);
 
-        $rewardIdsToAdd = [];
-        $responseRewards = [];
+            /** @var PrestigeReward $prestigeReward */
+            $prestigeReward = $characterCatalogItem->prestigeRewards[$characterData->prestige_level];
 
-        foreach ($prestigeReward->rewardItems as $rewardItem) {
-            $rewardIdsToAdd[] = $rewardItem->catalog_item_id;
-            $responseRewards[] = new Reward(
-                RewardType::Inventory,
-                1,
-                $rewardItem->catalog_item_id,
-            );
-        }
+            $playerData->currency_a -= $prestigeReward->cost_currency_a;
+            $playerData->currency_b -= $prestigeReward->cost_currency_b;
+            $playerData->currency_c -= $prestigeReward->cost_currency_c;
 
-        try {
-            $playerData->inventory()->attach($rewardIdsToAdd);
-        }
-        catch (UniqueConstraintViolationException $e) {}
+            $rewardIdsToAdd = [];
+            $responseRewards = [];
 
-        ++$characterData->prestige_level;
+            foreach ($prestigeReward->rewardItems as $rewardItem) {
+                $rewardIdsToAdd[] = $rewardItem->catalog_item_id;
+                $responseRewards[] = new Reward(
+                    RewardType::Inventory,
+                    1,
+                    $rewardItem->catalog_item_id,
+                );
+            }
 
-        $playerData->save();
-        $characterData->save();
+            $this->addMissingItems($playerData, $rewardIdsToAdd);
 
-        $response = new ResetCharacterProgressionForPrestigeResponse();
-        $response->prestigelevel = $characterData->prestige_level;
-        $response->rewards = $responseRewards;
+            ++$characterData->prestige_level;
 
-        return json_encode($response);
+            $playerData->save();
+            $characterData->save();
+
+            $response = new ResetCharacterProgressionForPrestigeResponse();
+            $response->prestigelevel = $characterData->prestige_level;
+            $response->rewards = $responseRewards;
+
+            $json = json_encode($response);
+            $reply = ['level' => $characterData->prestige_level, 'json' => $json];
+            DB::afterCommit(fn () => Cache::put($replyKey, $reply, static::PRESTIGE_REPLY_SECONDS));
+
+            return $json;
+        });
     }
 
-    protected function resetCharacter(CharacterData &$characterData): void
+    /**
+     * Adds the items the player does not own yet with a single insert (syncWithoutDetaching needs one per item).
+     *
+     * @param string[] $itemIds
+     */
+    protected function addMissingItems(PlayerData $playerData, array $itemIds): void
+    {
+        $inventory = $playerData->inventory();
+        $now = now();
+
+        $inventory->newPivotStatement()->insertOrIgnore(array_map(fn ($itemId) => [
+            $inventory->getForeignPivotKeyName() => $playerData->id,
+            $inventory->getRelatedPivotKeyName() => (string) $itemId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], array_values($itemIds)));
+    }
+
+    protected function resetCharacter(PlayerData $playerData, CharacterData $characterData): void
     {
         $config = $characterData->character->getCharacter()->getItemConfigClass();
         $allItemsToRemove = CatalogItem::find(UuidHelper::convertFromHexToUuidCollecton($config::getAllItems(), true));
@@ -193,27 +229,21 @@ class PlayerController extends Controller
             ...$config::getDefaultEquippedBonuses(),
             ...$config::getDefaultCustomizations(),
         ], true);
-        $inventory = $characterData->playerData->inventory();
 
         // first detach all character items
-        $inventory->detach($allItemsToRemove);
+        $playerData->inventory()->detach($allItemsToRemove);
         //then attach the defaults again
-        $inventory->syncWithoutDetaching([...$defaultItems, $config::getCharacterId()->toString()]);
+        $this->addMissingItems($playerData, [...$defaultItems, $config::getCharacterId()->toString()]);
 
-        // Remove signature challenges
-        foreach ($allItemsToRemove as $item) {
-            /** @var Challenge[]|Collection $challenges */
-            $challenges = $item->requiredChallenges;
-
-            foreach ($challenges as $challenge){
-                $challenge->playerData()->detach($characterData->playerData->id);
-            }
-        }
+        // Remove signature challenges, in one go: this used to be two queries per item
+        $challengeIds = $allItemsToRemove->load('requiredChallenges')
+            ->flatMap(fn (CatalogItem $item) => $item->requiredChallenges->modelKeys())
+            ->unique();
+        if($challengeIds->isNotEmpty())
+            $playerData->challenges()->detach($challengeIds->all());
 
         // Remove all picked Challenges
-        $characterData->pickedChallenges->each(function (PickedChallenge $challenge) {
-            $challenge->delete();
-        });
+        $characterData->pickedChallenges()->delete();
 
         // reset experience and level
         $characterData->experience = 0;
@@ -223,14 +253,15 @@ class PlayerController extends Controller
     /**
      * Checks if the player has the required items in his inventory (Lv. 10) and if he has enough currency
      *
+     * @param PlayerData $playerData
      * @param CharacterData $characterData
      * @param CatalogItem $characterItem
      * @return bool Whether the player is allowed to prestige the character or not
      */
-    protected function checkPrestigePrerequisites(CharacterData $characterData, CatalogItem $characterItem): bool
+    protected function checkPrestigePrerequisites(PlayerData $playerData, CharacterData $characterData, CatalogItem $characterItem): bool
     {
         $log = Log::channel('prestige_debug');
-        $log->info("Checking Requirements for {$characterData->playerData->user_id}");
+        $log->info("Checking Requirements for {$playerData->user_id}");
 
         if($characterData->prestige_level >= 4) {
             $log->warning('Prestige forbidden, already at max prestige');
@@ -248,9 +279,10 @@ class PlayerController extends Controller
         });
 
         $missingItem = false;
+        $ownedItems = $playerData->inventory()->whereKey($itemsToCheck->modelKeys())->pluck('catalog_items.id')->flip();
 
         foreach ($itemsToCheck as $item) {
-            if ($characterData->playerData->inventory()->find($item->id) === null) {
+            if (!$ownedItems->has($item->id)) {
                 $log->warning("User still needs to unlock item $item->display_name");
                 $missingItem = true;
             }
@@ -259,7 +291,6 @@ class PlayerController extends Controller
         if($missingItem)
             return false;
 
-        $playerData = $characterData->playerData;
         $prestigeReward = $characterItem->prestigeRewards[$characterData->prestige_level];
         // Check if we can afford the prestige, if not return false;
         if( $playerData->currency_a < $prestigeReward->cost_currency_a ||

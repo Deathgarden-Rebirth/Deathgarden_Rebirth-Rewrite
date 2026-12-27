@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\Game\ItemGroupType;
 use App\Enums\Game\ItemOrigin;
 use App\Enums\Game\ItemQuality;
+use App\Enums\Game\RewardType;
 use App\Models\Game\CatalogItem;
 use App\Models\Game\Challenge;
 use App\Models\Game\PrestigeReward;
@@ -205,6 +206,11 @@ class ImportCatalog extends Command
 
     private static function checkForPrestigeRewards(array &$rawItem, CatalogItem &$item)
     {
+        // The levels of an earlier import go first, otherwise level 5 would be a copy of level 1
+        $oldLevels = $item->prestigeRewards()->pluck('id');
+        PrestigeRewardItem::whereIn('prestige_reward_id', $oldLevels)->delete();
+        PrestigeReward::whereKey($oldLevels)->delete();
+
         foreach ($rawItem['metaData']['prestigeLevelRewards'] as $prestigeReward) {
             $rewards = [];
 
@@ -221,6 +227,14 @@ class ImportCatalog extends Command
             ]);
 
             foreach ($prestigeReward['rewards'] as $reward) {
+                if ($reward['type'] === RewardType::Currency->value) {
+                    $rewards[] = PrestigeRewardItem::create([
+                        'currency' => $reward['id'],
+                        'amount' => $reward['amount'],
+                    ]);
+                    continue;
+                }
+
                 $uuid = Uuid::fromHexadecimal(new Hexadecimal($reward['id']));
 
                 $rewards[] = PrestigeRewardItem::create([

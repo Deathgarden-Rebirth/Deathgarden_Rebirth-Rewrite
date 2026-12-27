@@ -85,7 +85,7 @@ class CatalogItem extends Model
     {
         return $this->hasMany(
             PrestigeReward::class,
-        );
+        )->orderBy('id');
     }
 
     public function requiredChallenges(): BelongsToMany

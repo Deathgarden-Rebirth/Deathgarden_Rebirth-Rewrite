@@ -18,6 +18,7 @@ class PrestigeRewardItem extends Model
 
     protected $fillable = [
         'catalog_item_id',
+        'currency',
         'amount'
     ];
 

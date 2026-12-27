@@ -35,6 +35,9 @@ class PlayerController extends Controller
     const PRESTIGE_REPLY = 'prestige_reply_';
     const PRESTIGE_REPLY_SECONDS = 180;
 
+    /** The same as MaxAllowedPrestigeLevel in the game's configuration */
+    const MAX_PRESTIGE_LEVEL = 8;
+
     public function getBanStatus()
     {
         $user = Auth::user();
@@ -171,6 +174,13 @@ class PlayerController extends Controller
             $responseRewards = [];
 
             foreach ($prestigeReward->rewardItems as $rewardItem) {
+                if($rewardItem->currency !== null) {
+                    // CurrencyA, CurrencyB or CurrencyC, the names the game uses too
+                    $playerData->{Str::snake($rewardItem->currency)} += $rewardItem->amount;
+                    $responseRewards[] = new Reward(RewardType::Currency, $rewardItem->amount, $rewardItem->currency);
+                    continue;
+                }
+
                 $rewardIdsToAdd[] = $rewardItem->catalog_item_id;
                 $responseRewards[] = new Reward(
                     RewardType::Inventory,
@@ -263,7 +273,8 @@ class PlayerController extends Controller
         $log = Log::channel('prestige_debug');
         $log->info("Checking Requirements for {$playerData->user_id}");
 
-        if($characterData->prestige_level >= 4) {
+        // The catalog says how many levels a character has
+        if($characterData->prestige_level >= min(static::MAX_PRESTIGE_LEVEL, $characterItem->prestigeRewards->count())) {
             $log->warning('Prestige forbidden, already at max prestige');
             return false;
         }

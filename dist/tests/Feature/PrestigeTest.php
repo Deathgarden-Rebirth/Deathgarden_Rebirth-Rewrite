@@ -50,6 +50,11 @@ beforeEach(function () {
         $level->rewardItems()->forceCreate(['prestige_reward_id' => $level->id, 'catalog_item_id' => $reward, 'amount' => 1]);
         $this->rewards[] = $reward;
     }
+    foreach ([12000 => 5000, 12500 => 7500, 13000 => 10000, 13500 => 15000] as $cost => $amount) {
+        $level = new PrestigeReward();
+        $level->forceFill(['catalog_item_id' => $this->characterId, 'cost_currency_a' => 0, 'cost_currency_b' => 0, 'cost_currency_c' => $cost])->save();
+        $level->rewardItems()->create(['currency' => 'CurrencyB', 'amount' => $amount]);
+    }
 
     $user = new User();
     $user->forceFill(['id' => (string) Str::uuid(), 'steam_id' => 1, 'last_known_username' => 'Tester', 'source' => 'steam'])->save();
@@ -102,18 +107,28 @@ test('asking again after a lost answer gives the same answer and costs nothing',
     expect(askForPrestige($this)['isCharacterItemReset'])->toBeFalse();
 });
 
-test('there are four levels, then no more', function () {
+test('there are eight levels, the last four give currency, then no more', function () {
     $all = CatalogItem::where('display_name', 'like', 'HT_Item%')->pluck('id')->all();
-    foreach ([1, 2, 3, 4] as $level) {
-        $this->player->fresh()->forceFill(['currency_c' => 50000])->save();
+    $currency = [5 => 5000, 6 => 7500, 7 => 10000, 8 => 15000];
+    foreach (range(1, 8) as $level) {
+        $this->player->fresh()->forceFill(['currency_b' => 100, 'currency_c' => 50000])->save();
         levelAllPerks($this->player, $all);
-        expect(askForPrestige($this)['prestigelevel'])->toBe($level);
+        $answer = askForPrestige($this);
+        expect($answer['prestigelevel'])->toBe($level)
+            ->and($this->player->fresh()->currency_b)->toBe(100 + ($currency[$level] ?? 0));
+        if ($level > 4)
+            expect($answer['rewards'])->toBe([['type' => 'currency', 'amount' => $currency[$level], 'id' => 'CurrencyB']]);
     }
 
     Cache::flush();
     levelAllPerks($this->player, $all);
     $answer = askForPrestige($this);
-    expect($answer['prestigelevel'])->toBe(4)->and($answer['isCharacterItemReset'])->toBeFalse();
+    expect($answer['prestigelevel'])->toBe(8)->and($answer['isCharacterItemReset'])->toBeFalse();
+});
+
+test('a character without prestige levels is refused', function () {
+    PrestigeReward::query()->delete();
+    expect(askForPrestige($this)['isCharacterItemReset'])->toBeFalse();
 });
 
 test('nothing is lost when something goes wrong in the middle', function () {

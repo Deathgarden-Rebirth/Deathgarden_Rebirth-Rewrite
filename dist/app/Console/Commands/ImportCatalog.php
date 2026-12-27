@@ -87,7 +87,8 @@ class ImportCatalog extends Command
 
             $this->info('Processing Relations for item '.$itemModel->display_name);
 
-            $itemModel->addGameplayTags($item['metaData']['gameplayTags']);
+            // An item can change hands (Deadfall's cosmetics were Fog's once), so its old tags have to go
+            $itemModel->setGameplayTags($item['metaData']['gameplayTags']);
             static::checkForAutoUnlockItems($item, $itemModel);
             static::checkForBundleItems($item, $itemModel);
             static::checkForItemAssignments($item, $itemModel);

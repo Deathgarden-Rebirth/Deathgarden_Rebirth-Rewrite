@@ -136,6 +136,20 @@ class CatalogItem extends Model
         }
     }
 
+    /**
+     * Makes these the only tags of the item: tags it had before and that are not in the list are taken away.
+     *
+     * @param string[] $tags
+     */
+    public function setGameplayTags(array $tags): void
+    {
+        DB::transaction(function () use ($tags) {
+            // The table has no unique index, so adding a tag the item already has would double it
+            DB::table('catalog_item_meta_gameplay_tags')->where('catalog_item_id', $this->id)->delete();
+            $this->addGameplayTags(array_values(array_unique($tags)));
+        });
+    }
+
     public function getGameplayTags(): array
     {
         $table = DB::table('catalog_item_meta_gameplay_tags');

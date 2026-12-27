@@ -842,7 +842,7 @@ test('a Hunter holds a skin of its signature weapon only', function () {
     EventAssets::use(null);
 });
 
-test('the picture of an event shows the chosen characters that have a page, in the order of the pages', function () {
+test('the picture of an event shows the chosen characters, with or without a page, in the order they were chosen', function () {
     $fog = eventItem('RN_FOG_Head_STR001_A_Item_Hood');
     $fog->addGameplayTags('Runner.Smoke');
     $veteran = eventItem('HT_VETERAN_Head_STR001_Rust_Item_Mask');
@@ -864,11 +864,58 @@ test('the picture of an event shows the chosen characters that have a page, in t
     expect(collect($lines)->contains(fn ($line) => str_starts_with($line, 'art|')))->toBeFalse();
     $sig = $lines[count($lines) - 2];
 
-    // Chosen in any order, they come in the order of the pages; a character without a page is left out and pointed out
+    // Chosen: exactly these, also the one without a page
     $event->update(['characters' => ['Inquisitor', 'Stalker', 'Mass']]);
     $lines = $get();
-    expect($lines)->toContain("art|{$event->id}|Mass,Inquisitor")->and($lines[count($lines) - 2])->not->toBe($sig);
-    $warnings = collect(app(GameEventValidator::class)->check($event->fresh())['warnings']);
-    expect($warnings->contains(fn ($warning) => str_contains($warning, 'Stalker has none')))->toBeTrue();
+    expect($lines)->toContain("art|{$event->id}|Inquisitor,Stalker,Mass")->and($lines[count($lines) - 2])->not->toBe($sig);
+    expect(collect(app(GameEventValidator::class)->check($event->fresh())['warnings'])->contains(fn ($warning) => str_contains($warning, 'picture of the event')))->toBeFalse();
+
+    $event->update(['characters' => ['Runner', 'Inquisitor', 'Stalker', 'Mass']]);
+    expect($get())->toContain("art|{$event->id}|Runner,Inquisitor,Stalker");
+    expect(collect(app(GameEventValidator::class)->check($event->fresh())['warnings'])->contains(fn ($warning) => str_contains($warning, 'first 3 of the 4')))->toBeTrue();
     EventAssets::use(null);
+});
+
+test('an item that changed hands belongs to its new character only', function () {
+    $item = eventItem('RN_RUNNER_Head_OGP_PROG001_Mask001_Item_Recon');
+    $item->addGameplayTags(['Customization.RN.Character.Head', 'Runner.Smoke']);
+    expect(GameEventPage::charactersOf([$item->id]))->toBe([$item->id => 'Smoke']);
+
+    // What the import does now, it used to leave the old tag
+    $item->setGameplayTags(['Customization.RN.Character.Head', 'Runner.Runner']);
+    expect(GameEventPage::charactersOf([$item->id]))->toBe([$item->id => 'Runner'])
+        ->and($item->getGameplayTags())->toEqualCanonicalizing(['Customization.RN.Character.Head', 'Runner.Runner']);
+
+    // Emblems are for everybody
+    $item->addGameplayTags('Runner.Ink');
+    expect(GameEventPage::charactersOf([$item->id]))->toBe([]);
+});
+
+test('the migration gives Deadfall his items and event pages back', function () {
+    $old = eventItem('RN_RUNNER_Head_OGP_PROG001_Mask001_Item_Recon');
+    $old->addGameplayTags(['Runner.Smoke', 'Runner.Runner']);
+    $older = eventItem('RN_FOG_SMOKE_UpperBody_OGRookie_Item_Rookie');
+    $older->addGameplayTags('Runner.Smoke');
+    $fog = eventItem('RN_FOG_SMOKE_Head_STR001_A_Item_Hood');
+    $fog->addGameplayTags('Runner.Smoke');
+    $emblem = eventItem('RN_PROG_001_Logo003_Alliance');
+    $emblem->addGameplayTags(['Runner.Smoke', 'Runner.Runner']);
+
+    $editor = app(GameEventEditor::class);
+    $page = fn (CatalogItem ...$items) => ['title' => ['en' => 'Page'], 'character' => 'Smoke', 'tiers' => array_map(fn ($item) => eventItemTier($item), $items)];
+    $deadfall = $editor->create('Deadfall', GameEventType::Xp);
+    $deadfall = $editor->save($deadfall, eventPayload($deadfall, ['characters' => ['Ink', 'Smoke'], 'pages' => [$page($old, $older)]]));
+    $both = $editor->create('Both', GameEventType::Xp);
+    $both = $editor->save($both, eventPayload($both, ['characters' => ['Smoke'], 'pages' => [$page($old), $page($fog)]]));
+
+    $migration = require database_path('migrations/2026_12_27_110000_deadfall_items_are_not_fogs.php');
+    $migration->up();
+    $migration->up();
+
+    expect(GameEventPage::charactersOf([$old->id, $older->id, $fog->id, $emblem->id]))->toEqualCanonicalizing([$old->id => 'Runner', $older->id => 'Runner', $fog->id => 'Smoke'])
+        ->and($emblem->getGameplayTags())->toHaveCount(2)
+        ->and($deadfall->fresh()->pages->pluck('character')->all())->toBe(['Runner'])
+        ->and($deadfall->fresh()->characters)->toBe(['Ink', 'Runner'])
+        ->and($both->fresh()->pages->pluck('character')->all())->toBe(['Runner', 'Smoke'])
+        ->and($both->fresh()->characters)->toBe(['Smoke']);
 });

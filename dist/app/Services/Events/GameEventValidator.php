@@ -192,18 +192,10 @@ class GameEventValidator
         }
 
         // Who stands on the picture of the event in the list
-        $chosen = $event->characters ?? [];
-        if ($chosen !== []) {
-            $onPages = $event->pages->map(fn (GameEventPage $page) => $page->character
-                ?? $page->tiers->map(fn ($tier) => $characters[$tier->reward_id] ?? null)->filter()->first())->filter()->unique();
-            $missing = collect($chosen)->reject(fn (string $character) => $onPages->contains($character));
-            if ($missing->isNotEmpty())
-                $warnings[] = 'The picture of the event only shows characters that have a page in it: '.$missing->join(', ', ' and ').' '
-                    .($missing->count() > 1 ? 'have' : 'has').' none.';
-            $limit = $event->type === GameEventType::Xp ? 3 : 1;
-            if (count($chosen) - $missing->count() > $limit)
-                $warnings[] = "The picture of the event shows $limit character".($limit > 1 ? 's' : '').': the first of the chosen ones in the order of the pages.';
-        }
+        $chosen = count($event->characters ?? []);
+        $limit = $event->type === GameEventType::Xp ? 3 : 1;
+        if ($chosen > $limit)
+            $warnings[] = "The picture of the event shows the first $limit of the $chosen chosen character".($chosen > 1 ? 's' : '').'.';
     }
 
     private function checkChallenges(GameEvent $event, array &$errors, array &$warnings): void

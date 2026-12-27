@@ -89,7 +89,7 @@ class GameEventPage extends Model
 
     /**
      * The character each item is made for, by the catalog's "Runner.Smoke" / "Hunter.Poacher" tags. Items without such a
-     * tag (weapon skins are shared by a weapon, not a character) are left out.
+     * tag (weapon skins are shared by a weapon, not a character) and items for several characters (emblems) are left out.
      *
      * @param iterable<string> $itemIds
      * @return array<string, string> item id => Characters value
@@ -103,9 +103,13 @@ class GameEventPage extends Model
         return DB::table('catalog_item_meta_gameplay_tags')
             ->whereIn('catalog_item_id', $ids)
             ->where(fn ($query) => $query->where('gameplay_tag', 'like', 'Runner.%')->orWhere('gameplay_tag', 'like', 'Hunter.%'))
-            ->orderBy('gameplay_tag')
             ->get()
-            ->mapWithKeys(fn ($row) => [$row->catalog_item_id => Characters::tryFrom(Str::after($row->gameplay_tag, '.'))?->value])
+            ->groupBy('catalog_item_id')
+            ->map(function ($rows) {
+                $characters = $rows->map(fn ($row) => Characters::tryFrom(Str::after($row->gameplay_tag, '.'))?->value)->filter()->unique();
+
+                return $characters->count() === 1 ? $characters->first() : null;
+            })
             ->filter()
             ->all();
     }

@@ -88,8 +88,6 @@
                 }
                 // The first item decides who stands on a page that has no character yet
                 if (!page.character && row.character) page.character = row.character;
-                // An emblem is for everybody, so somebody has to show it
-                if (!page.character && row.slot === 'Emblem' && !page.tiers.some((tier) => tier.slot === 'Weapon')) page.character = this.options.emblemCharacter;
                 page.replace = null;
                 page.search = '';
                 page.results = [];

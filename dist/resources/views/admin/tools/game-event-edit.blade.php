@@ -240,8 +240,10 @@
                                         <span class="ml-auto text-xs" :class="page.tiers.length > perPage ? 'text-rose-300' : 'text-slate-500'"
                                               x-text="page.tiers.length + ' of up to ' + perPage + ' tiers'"></span>
                                     </div>
+                                    <p x-show="!options.emblems.length" x-cloak class="mt-2 text-xs text-slate-400">There are no emblems and charms to choose from: they are not in the catalog of this server.</p>
                                     <p x-show="page.tiers.some((tier) => tier.slot === 'Emblem')" x-cloak class="mt-2 text-xs text-slate-400">
                                         Emblem, Charm and Weapon Charm are one item. The character of the page decides how players see it: a Hunter has it on the weapon, a Scavenger on the back.
+                                        <span x-show="!page.character" x-text="'Without a character, ' + options.characters[options.emblemCharacter] + ' shows it.'"></span>
                                     </p>
                                     <div class="mt-2 flex flex-wrap items-center gap-2" x-show="missingPieces(page).length">
                                         <span class="text-xs text-slate-400">Pieces of the outfit:</span>

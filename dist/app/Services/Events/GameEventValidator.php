@@ -195,9 +195,8 @@ class GameEventValidator
 
         // Who stands on the picture of the event in the list
         $chosen = count($event->characters ?? []);
-        $limit = $event->type === GameEventType::Xp ? 3 : 1;
-        if ($chosen > $limit)
-            $warnings[] = "The picture of the event shows the first $limit of the $chosen chosen character".($chosen > 1 ? 's' : '').'.';
+        if ($event->type !== GameEventType::Xp && $chosen > 1)
+            $warnings[] = "The picture of a challenge event shows the first of the $chosen chosen characters.";
     }
 
     private function checkChallenges(GameEvent $event, array &$errors, array &$warnings): void

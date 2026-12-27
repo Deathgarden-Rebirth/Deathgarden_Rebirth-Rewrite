@@ -124,14 +124,16 @@ class GameEventLines
     }
 
     /**
-     * The characters chosen for the picture of the event, in the order they were chosen, at most three (one for a
-     * challenge event). A character with a page in the event wears the outfit of that page, everybody else the default
-     * outfit. Empty: the screen takes the characters of the first pages.
+     * The characters chosen for the picture of the event, in the order they were chosen (one for a challenge event).
+     * A character with a page in the event wears the outfit of that page, everybody else the default outfit. Empty:
+     * the screen takes everyone who has a page.
      *
      * @return string[]
      */
     public static function picture(array $event): array
     {
-        return array_slice(array_values($event['characters'] ?? []), 0, $event['type'] === 'xp' ? 3 : 1);
+        $characters = array_values($event['characters'] ?? []);
+
+        return $event['type'] === 'xp' ? $characters : array_slice($characters, 0, 1);
     }
 }

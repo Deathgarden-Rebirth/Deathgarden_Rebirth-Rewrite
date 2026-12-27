@@ -877,7 +877,7 @@ test('the picture of an event shows the chosen characters, with or without a pag
     $this->actingAs(eventPlayer())->withoutMiddleware();
     $get = fn () => explode("\n", $this->get('/api/v1/extensions/events?format=lines')->assertOk()->getContent());
 
-    // Nobody chosen: no line, the screen takes the first pages
+    // Nobody chosen: no line, the screen takes everyone who has a page
     $lines = $get();
     expect(collect($lines)->contains(fn ($line) => str_starts_with($line, 'art|')))->toBeFalse();
     $sig = $lines[count($lines) - 2];
@@ -889,8 +889,8 @@ test('the picture of an event shows the chosen characters, with or without a pag
     expect(collect(app(GameEventValidator::class)->check($event->fresh())['warnings'])->contains(fn ($warning) => str_contains($warning, 'picture of the event')))->toBeFalse();
 
     $event->update(['characters' => ['Runner', 'Inquisitor', 'Stalker', 'Mass']]);
-    expect($get())->toContain("art|{$event->id}|Runner,Inquisitor,Stalker");
-    expect(collect(app(GameEventValidator::class)->check($event->fresh())['warnings'])->contains(fn ($warning) => str_contains($warning, 'first 3 of the 4')))->toBeTrue();
+    expect($get())->toContain("art|{$event->id}|Runner,Inquisitor,Stalker,Mass");
+    expect(collect(app(GameEventValidator::class)->check($event->fresh())['warnings'])->contains(fn ($warning) => str_contains($warning, 'chosen characters')))->toBeFalse();
     EventAssets::use(null);
 });
 

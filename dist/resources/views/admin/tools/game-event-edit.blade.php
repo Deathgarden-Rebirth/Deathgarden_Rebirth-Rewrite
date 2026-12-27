@@ -374,7 +374,7 @@
                 <x-admin.ui.section title="Look">
                     <div class="mt-4 flex flex-col gap-4">
                         <x-admin.ui.field label="Accent colour" for="accent"><input id="accent" type="color" class="admin-field p-1!" x-model="state.theme.accent"></x-admin.ui.field>
-                        <x-admin.ui.field label="Characters on the event's picture" hint="Up to three (one for a challenge event), in the order you tick them: the first stands in front. Characters with a page in the event wear its outfit, all others their default outfit. None ticked: the characters of the first pages.">
+                        <x-admin.ui.field label="Characters on the event's picture" hint="Everyone you tick is shown (one for a challenge event), the first stands in front. Characters with a page in the event wear its outfit, all others their default outfit. None ticked: everyone who has a page.">
                             <div class="grid grid-cols-2 gap-1">
                                 <template x-for="(name, id) in options.characters" :key="id">
                                     <label class="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" class="admin-check" :value="id" x-model="state.characters"> <span x-text="name"></span> <span class="text-xs text-teal-300" x-show="state.characters.includes(id)" x-text="'#' + (state.characters.indexOf(id) + 1)"></span></label>

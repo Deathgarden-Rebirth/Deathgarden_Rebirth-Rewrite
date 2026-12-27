@@ -100,6 +100,12 @@ final class HunterEmblems
         return [...array_values(array_filter($hexIds, fn ($hexId) => !static::isEmblem($hexId))), $keep];
     }
 
+    /** Nothing to give away as a reward: No Emblem, the retired ones and the emblem of the staff. */
+    public static function isReserved(string $hexId): bool
+    {
+        return in_array(strtoupper($hexId), [self::DEFAULT_EMBLEM, ...array_keys(self::RETIRED), ...self::STAFF], true);
+    }
+
     public static function isEmblem(string $hexId): bool
     {
         return in_array(strtoupper($hexId), self::all(), true);

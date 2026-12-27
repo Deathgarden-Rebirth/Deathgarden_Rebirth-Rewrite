@@ -44,18 +44,18 @@ class GameEventPage extends Model
 
     /**
      * The part players know of names like "RN_SUBAI_Fullset_STR001_Desert_Item_Life_in_the_Ruins" or
-     * "HT_POACHER_ARH_STR001_Desert01_Relentless_Heat" (weapons).
+     * "HT_POACHER_ARH_STR001_Desert01_Relentless_Heat" (weapons) or "RN_PROG_003_Logo004_Longhorn" (emblems).
      */
     public static function readableItemName(string $displayName): string
     {
-        $name = preg_replace(['/^.*?_Item_/', '/^(?:HT|RN)_.*?_(?:STR|OR|Prog)\d+_[A-Za-z]+\d*_(?=.)/'], '', $displayName, 1);
+        $name = preg_replace(['/^.*?_Item_/', '/^(?:HT|RN)_.*?_(?:STR|OR|Prog)\d+_[A-Za-z]+\d*_(?=.)/', '/^(?:HT|RN)_[A-Z]+_\d+_Logo\d+_(?=.)/'], '', $displayName, 1);
 
         return trim(str_replace('_', ' ', stripslashes($name)));
     }
 
     /**
      * Which piece an item is, read from its catalog name ("RN_SUBAI_Head_STR001_...", "HT_POACHER_ARH_STR001_...").
-     * Null for everything that is neither a piece of clothing nor a weapon skin.
+     * Null for everything that is neither a piece of clothing nor a weapon skin nor an emblem.
      */
     public static function slotOf(string $displayName): ?string
     {
@@ -68,8 +68,35 @@ class GameEventPage extends Model
             };
         }
 
+        // "No Emblem" (Logo000) is nothing to win
+        if (preg_match('/^(?:HT|RN)_[A-Z]+_\d+_Logo(?!000)\d+_/', $displayName) === 1)
+            return static::EMBLEM;
+
         // Hunter weapons: an abbreviation of the weapon right after the character
         return preg_match('/^HT_[A-Za-z]+_(?:'.static::WEAPONS.')_/', $displayName) === 1 ? 'Weapon' : null;
+    }
+
+    /**
+     * Emblem, Charm and Weapon Charm are one item that everybody can wear: a Scavenger has the emblem on the chest and the
+     * charm on the back, a Hunter has the charm on the weapon.
+     */
+    const EMBLEM = 'Emblem';
+
+    /** Who shows an emblem on a page that has nobody else: a Hunter, so that it is seen as a Weapon Charm. */
+    const EMBLEM_CHARACTER = 'Poacher';
+
+    /**
+     * The character of a page nobody was chosen for, when there are emblems on it. Null if one of its items brings its own
+     * character: a piece of an outfit, or a weapon skin (the game knows who holds it).
+     *
+     * @param iterable<string> $displayNames the items of the page
+     * @param array<string, string> $characters who the items are made for, see charactersOf
+     */
+    public static function emblemCharacter(iterable $displayNames, array $characters): ?string
+    {
+        $slots = collect($displayNames)->map(static::slotOf(...));
+
+        return $characters === [] && $slots->contains(static::EMBLEM) && ! $slots->contains('Weapon') ? static::EMBLEM_CHARACTER : null;
     }
 
     /** The abbreviations the catalog uses for the weapons of the Hunters. */

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web\Admin\Tools;
 
+use App\Classes\Character\HunterItemConfig\HunterEmblems;
 use App\Classes\Config\EventChallengeConfig;
 use App\Enums\Auth\Permissions;
 use App\Enums\Game\GameEventStatus;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
+use Ramsey\Uuid\Uuid;
 
 class GameEventsController extends AdminToolController
 {
@@ -134,6 +136,8 @@ class GameEventsController extends AdminToolController
                 'currencies' => GameEventValidator::CURRENCIES,
                 'characters' => static::CHARACTER_NAMES,
                 'sets' => $this->sets(),
+                'emblems' => $this->emblems(),
+                'emblemCharacter' => GameEventPage::EMBLEM_CHARACTER,
                 'challenges' => EventChallengeConfig::forEditor(),
                 'limits' => [
                     'pages' => GameEventValidator::MAX_PAGES,
@@ -174,8 +178,10 @@ class GameEventsController extends AdminToolController
             return [];
 
         // The catalog has underscores where the names have spaces. "_" matches any single character in LIKE, so also those
+        // The names of emblems do not say what they are: "emblem" or "charm" finds all of them
+        $search = preg_match('/^(?:weapon )?(?:emblem|charm)s?$/i', $term) === 1 ? '_Logo' : str_replace(['%', ' '], ['', '_'], $term);
         $items = CatalogItem::query()
-            ->where('display_name', 'like', '%'.str_replace(['%', ' '], ['', '_'], $term).'%')
+            ->where('display_name', 'like', '%'.$search.'%')
             ->where('meta_has_bundle_items', false)
             ->orderBy('display_name')
             ->limit(40)
@@ -264,6 +270,27 @@ class GameEventsController extends AdminToolController
     private function log(GameEvent $event, string $what): void
     {
         Log::info('Event '.$what, ['by' => Auth::user()?->last_known_username, 'event' => $event->key, 'id' => $event->id]);
+    }
+
+    /**
+     * The emblems of the catalog that are a reward, not the ones every player has: best rarity first.
+     */
+    private function emblems(): array
+    {
+        $ids = array_map(fn (string $id) => Uuid::fromString($id)->toString(), array_diff(HunterEmblems::WEAPON_CHARMS, HunterEmblems::STAFF));
+        $ranks = array_flip(['Ultra', 'Legendary', 'Legacy', 'Epic', 'Superior']);
+
+        return CatalogItem::findMany($ids, ['id', 'display_name', 'meta_quality'])
+            ->map(fn (CatalogItem $item) => [
+                'id' => $item->id,
+                'name' => GameEventPage::readableItemName($item->display_name),
+                'slot' => GameEventPage::EMBLEM,
+                'quality' => $item->meta_quality?->value,
+                'character' => null,
+            ])
+            ->sortBy([fn (array $a, array $b) => ($ranks[$a['quality']] ?? 9) <=> ($ranks[$b['quality']] ?? 9), ['name', 'asc']])
+            ->values()
+            ->all();
     }
 
     /**

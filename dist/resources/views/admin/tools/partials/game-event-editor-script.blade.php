@@ -41,6 +41,7 @@
             get tierCount() { return this.state.pages.reduce((sum, page) => sum + page.tiers.length, 0) },
             get perPage() { return this.options.limits[this.state.type] },
             get usedSets() { return this.state.pages.map((page) => page.set_item_id).filter(Boolean) },
+            get usedItems() { return this.state.pages.flatMap((page) => page.tiers).map((tier) => tier.reward_id) },
             get filteredSets() {
                 const filter = this.setFilter.trim().toLowerCase();
                 return this.options.sets.filter((set) => !filter || this.setLabel(set).toLowerCase().includes(filter));
@@ -87,9 +88,15 @@
                 }
                 // The first item decides who stands on a page that has no character yet
                 if (!page.character && row.character) page.character = row.character;
+                // An emblem is for everybody, so somebody has to show it
+                if (!page.character && row.slot === 'Emblem' && !page.tiers.some((tier) => tier.slot === 'Weapon')) page.character = this.options.emblemCharacter;
                 page.replace = null;
                 page.search = '';
                 page.results = [];
+            },
+            placeEmblem(page, id) {
+                const emblem = this.options.emblems.find((emblem) => emblem.id === id);
+                if (emblem) this.place(page, this.itemRow(emblem));
             },
             // "for Fog", when the item is not for the character of its page
             wearer(page, item) { return item.character && item.character !== page.character ? 'for ' + this.options.characters[item.character] : null },

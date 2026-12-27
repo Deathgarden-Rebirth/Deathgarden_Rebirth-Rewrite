@@ -229,10 +229,20 @@
                                                 </template>
                                             </div>
                                         </div>
+                                        <select x-show="options.emblems.length" class="admin-field h-8! w-64!" aria-label="Emblem or charm"
+                                                @change="placeEmblem(page, $event.target.value); $event.target.value = ''">
+                                            <option value="">Emblem, Charm, Weapon Charm…</option>
+                                            <template x-for="emblem in options.emblems" :key="emblem.id">
+                                                <option :value="emblem.id" :disabled="usedItems.includes(emblem.id)" x-text="emblem.name + ' (' + emblem.quality + ')'"></option>
+                                            </template>
+                                        </select>
                                         <button type="button" x-show="page.replace" class="px-2 text-sm text-slate-400 hover:text-white" @click="page.replace = null">Cancel</button>
                                         <span class="ml-auto text-xs" :class="page.tiers.length > perPage ? 'text-rose-300' : 'text-slate-500'"
                                               x-text="page.tiers.length + ' of up to ' + perPage + ' tiers'"></span>
                                     </div>
+                                    <p x-show="page.tiers.some((tier) => tier.slot === 'Emblem')" x-cloak class="mt-2 text-xs text-slate-400">
+                                        Emblem, Charm and Weapon Charm are one item. The character of the page decides how players see it: a Hunter has it on the weapon, a Scavenger on the back.
+                                    </p>
                                     <div class="mt-2 flex flex-wrap items-center gap-2" x-show="missingPieces(page).length">
                                         <span class="text-xs text-slate-400">Pieces of the outfit:</span>
                                         <template x-for="piece in missingPieces(page)" :key="piece.id">

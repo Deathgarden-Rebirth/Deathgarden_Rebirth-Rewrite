@@ -937,3 +937,68 @@ test('the migration gives Deadfall his items and event pages back', function () 
         ->and($both->fresh()->pages->pluck('character')->all())->toBe(['Runner', 'Smoke'])
         ->and($both->fresh()->characters)->toBe(['Smoke']);
 });
+
+test('emblems are rewards of their own, shown as charms', function () {
+    foreach (['HT_DEFT_001_Logo002_Rebuild' => 'Rebuild', 'RN_PROG_003_Logo003_Bolt_from_the_Blue' => 'Bolt from the Blue', 'HT_PROG_001_Logo001_Sub-aqua' => 'Sub-aqua'] as $name => $readable) {
+        expect(GameEventPage::slotOf($name))->toBe('Emblem')
+            ->and(GameEventPage::readableItemName($name))->toBe($readable);
+    }
+    expect(GameEventPage::slotOf('HT_DEFT_001_Logo000_No_Emblem'))->toBeNull();
+
+    $emblems = collect(['Longhorn', 'Joker', 'Menhit', 'Betrayal', 'Alliance', 'Outpost'])->map(function (string $name, int $i) {
+        $item = eventItem('RN_PROG_009_Logo00'.($i + 1).'_'.$name);
+        $item->addGameplayTags(['Customization.RN.Section.Logos', 'Runner.Smoke', 'Hunter.Poacher']);
+
+        return $item;
+    });
+    $weapon = eventItem('HT_VETERAN_GL_STR004_Black_Nuclear_Fire');
+    $head = eventItem('RN_X_Head_STR001_A_Item_Mask');
+    $head->addGameplayTags('Runner.Ink');
+    eventAssets(['challenges' => [], 'items' => $emblems->concat([$weapon, $head])
+        ->mapWithKeys(fn ($item) => [strtoupper(str_replace('-', '', $item->id)) => ['path' => '/Game/X.X', 'table' => '', 'key' => '', 'name' => 'X', 'deps' => []]])->all()]);
+
+    // Five charms have a picture on a page, the sixth has its name only
+    $warnings = fn ($event) => collect(app(GameEventValidator::class)->check($event)['warnings']);
+    $event = eventPass($emblems->map(fn ($item) => eventItemTier($item))->all());
+    expect($warnings($event)->first(fn ($warning) => str_contains($warning, 'shown by name only')))->toStartWith('Reward 6 is shown by name only');
+    $event = eventPass($emblems->take(5)->map(fn ($item) => eventItemTier($item))->all());
+    expect($warnings($event)->contains(fn ($warning) => str_contains($warning, 'shown by name only')))->toBeFalse();
+
+    // Nobody is chosen for the page: a Hunter shows it, unless another item says who it is
+    $event->pages()->update(['character' => null]);
+    $this->actingAs(eventPlayer())->withoutMiddleware();
+    $lines = function ($event) {
+        GameEvent::where('id', '!=', $event->id)->update(['status' => GameEventStatus::Draft]);
+        app(GameEventEditor::class)->release($event->fresh());
+
+        return collect(explode("\n", $this->get('/api/v1/extensions/events?format=lines')->assertOk()->getContent()));
+    };
+    $page = fn ($lines) => explode('|', $lines->first(fn ($line) => str_starts_with($line, 'page|')))[3];
+    $answer = $lines($event);
+    expect($page($answer))->toBe('Poacher');
+    $hex = strtoupper(str_replace('-', '', $emblems[0]->id));
+    expect($answer->contains(fn ($line) => str_starts_with(strtoupper($line), "ITEM|$hex|E|")))->toBeTrue();
+
+    foreach ([$weapon, $head] as $other) {
+        $event = eventPass([eventItemTier($emblems[0]), eventItemTier($other)]);
+        $event->pages()->update(['character' => null]);
+        expect($page($lines($event)))->toBe('');
+    }
+    EventAssets::use(null);
+});
+
+test('the editor offers the emblems nobody has yet', function () {
+    $ids = ['89770D34-45B8-879E-5F55-179BBBB7F65C' => 'RN_PROG_003_Logo004_Longhorn', '8BFBDF0E-4F42-E12B-E8B1-5D8B8124003C' => 'RN_EVNT_001_Logo001_Developer',
+        '409327B0-47F7-72D9-7FBF-E8B6E1D251B3' => 'HT_DEFT_001_Logo001_Default'];
+    foreach ($ids as $id => $name) {
+        DB::table('catalog_items')->where('id', strtolower($id))->delete();
+        DB::table('catalog_items')->where('id', eventItem($name)->id)->update(['id' => strtolower($id)]);
+    }
+    $this->withoutVite();
+    $this->actingAs(eventPlayer('Admin', Roles::Admin))->withoutMiddleware([\App\Http\Middleware\AccessLogger::class]);
+    $event = eventPass([['reward_type' => 'inventory', 'reward_id' => strtolower('8BFBDF0E-4F42-E12B-E8B1-5D8B8124003C'), 'amount' => 1, 'required_xp' => 1000]]);
+    $options = $this->get(route('game-events.edit', $event))->assertOk()->viewData('options');
+    expect(collect($options['emblems'])->pluck('name'))->toContain('Longhorn')->not->toContain('Developer')->not->toContain('Default');
+    expect(collect(app(GameEventValidator::class)->check($event)['warnings'])->first(fn ($warning) => str_contains($warning, 'is no reward')))->toStartWith('"Developer" (reward 1)');
+    expect(collect($this->getJson(route('game-events.items', ['term' => 'charm']))->json())->pluck('name'))->toContain('Longhorn');
+});

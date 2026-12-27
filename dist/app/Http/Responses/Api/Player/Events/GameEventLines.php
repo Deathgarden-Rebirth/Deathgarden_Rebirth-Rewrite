@@ -4,6 +4,7 @@ namespace App\Http\Responses\Api\Player\Events;
 
 use App\Classes\Config\EventAssets;
 use App\Enums\Game\RewardType;
+use App\Models\Game\Events\GameEventPage;
 
 /**
  * The events of a player as plain text, for the Events screen of the game: its Blueprint code reads the answer of the
@@ -39,7 +40,7 @@ class GameEventLines
 {
     const VERSION = 1;
 
-    const PIECES = ['Vambrace' => 'v', 'Lower body' => 'l', 'Upper body' => 'u', 'Head' => 'h', 'Weapon' => 'w'];
+    const PIECES = ['Vambrace' => 'v', 'Lower body' => 'l', 'Upper body' => 'u', 'Head' => 'h', 'Weapon' => 'w', GameEventPage::EMBLEM => 'e'];
 
     /**
      * @param array[] $events entries of GameEventEntry::make

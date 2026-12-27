@@ -12,6 +12,7 @@ use App\Models\Game\Events\GameEvent;
 use App\Models\Game\Events\GameEventPage;
 use App\Models\User\PlayerData;
 use App\Services\Events\GameEventService;
+use Illuminate\Support\Collection;
 use Ramsey\Uuid\Uuid;
 
 /**
@@ -59,7 +60,7 @@ class GameEventEntry
                 // Empty without an own title: the game has the name of the outfit (setId) in the player's language
                 'title' => GameEvent::localized($page->title, $language) ?? '',
                 // Who stands on the page while no reward is picked
-                'character' => $page->character,
+                'character' => $page->character ?? static::emblemCharacter($event, $page, $characters, $catalog),
                 'setId' => $page->set_item_id === null ? null : static::hex($page->set_item_id),
                 'tiers' => $page->tiers->map(fn ($tier) => [
                     'id' => $tier->id,
@@ -69,7 +70,7 @@ class GameEventEntry
                     'reward' => static::reward($tier->reward_type, $tier->reward_id, $tier->amount),
                     // Null for currencies and for items that belong to no single character (weapon skins)
                     'character' => $characters[$tier->reward_id] ?? null,
-                    // Items only: which piece it is (Head, Upper body, Lower body, Vambrace, Weapon; null: none of them)
+                    // Items only: which piece it is (Head, Upper body, Lower body, Vambrace, Weapon, Emblem; null: none of them)
                     'slot' => $tier->reward_type === RewardType::Inventory ? static::slot($catalog->get($tier->reward_id)) : null,
                     'quality' => $tier->reward_type === RewardType::Inventory ? $catalog->get($tier->reward_id)?->meta_quality?->value : null,
                     // The name from the catalog, for an item the game files have no translated name of
@@ -106,6 +107,16 @@ class GameEventEntry
             'progress' => $progress[$challenge->id]['progress'],
             'completed' => $progress[$challenge->id]['completed'],
         ])->all();
+    }
+
+    /** Emblems are for everybody, so somebody has to wear them on a page without a character. */
+    private static function emblemCharacter(GameEvent $event, GameEventPage $page, array $characters, Collection $catalog): ?string
+    {
+        // The game shows a challenge event as one page
+        $tiers = $event->type === GameEventType::Xp ? $page->tiers : $event->tiers;
+        $ids = $tiers->where('reward_type', RewardType::Inventory)->pluck('reward_id');
+
+        return GameEventPage::emblemCharacter($catalog->only($ids->all())->pluck('display_name'), array_intersect_key($characters, $ids->flip()->all()));
     }
 
     private static function slot(?CatalogItem $item): ?string

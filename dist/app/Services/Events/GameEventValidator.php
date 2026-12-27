@@ -2,6 +2,7 @@
 
 namespace App\Services\Events;
 
+use App\Classes\Character\HunterItemConfig\HunterEmblems;
 use App\Classes\Config\EventAssets;
 use App\Classes\Config\EventChallengeConfig;
 use App\Classes\Factory\TimedChallengeFactory;
@@ -24,6 +25,7 @@ class GameEventValidator
     const MAX_TIERS_PER_PASS_PAGE = 7;
     const MAX_TIERS_PER_CHALLENGE_PAGE = 10;
     const MAX_CHALLENGES = 10;
+    const MAX_EMBLEM_PICTURES = 5;
 
     const CURRENCIES = ['CurrencyA' => 'Iron', 'CurrencyB' => 'Blood Cells', 'CurrencyC' => 'Ink Cells'];
 
@@ -109,6 +111,8 @@ class GameEventValidator
                 $errors[] = "Reward {$tier->position} is not in the catalog.";
             elseif (in_array($item->id, $defaults, true))
                 $warnings[] = 'Every player already owns "'.GameEventPage::readableItemName($item->display_name)."\" (reward {$tier->position}).";
+            elseif (HunterEmblems::isReserved(str_replace('-', '', $item->id)))
+                $warnings[] = '"'.GameEventPage::readableItemName($item->display_name)."\" (reward {$tier->position}) is no reward: it is a retired emblem, No Emblem or the emblem of the staff.";
         }
 
         foreach ($items->groupBy('reward_id')->filter(fn ($tiers) => $tiers->count() > 1) as $tiers)
@@ -141,8 +145,8 @@ class GameEventValidator
 
     /**
      * What the Events screen of the game can draw: on a page it pictures one vambrace, lower body, upper body and head
-     * of the page's character and puts the first weapon skin into its hands. Every other item is a card with its name
-     * and rarity.
+     * of the page's character, puts the first weapon skin into its hands and shows up to five emblems as charms. Every
+     * other item is a card with its name and rarity.
      */
     private function checkPictures(GameEvent $event, Collection $items, Collection $catalog, array &$warnings): void
     {
@@ -162,6 +166,7 @@ class GameEventValidator
             $taken = [];
             $byName = [];
             $notHeld = [];
+            $emblems = 0;
             foreach ($group as $page) {
                 foreach ($page->tiers->where('reward_type', RewardType::Inventory) as $tier) {
                     $item = $catalog->get($tier->reward_id);
@@ -179,7 +184,9 @@ class GameEventValidator
 
                     if (EventAssets::item(str_replace('-', '', $item->id)) === null)
                         $warnings[] = "The game files have nothing for \"$name\" (reward {$tier->position}): the Events screen shows it without a name and a picture.";
-                    elseif ($slot === null || ! $fits || isset($taken[$slot]))
+                    elseif ($slot === GameEventPage::EMBLEM && $emblems < static::MAX_EMBLEM_PICTURES)
+                        $emblems++;
+                    elseif ($slot === null || $slot === GameEventPage::EMBLEM || ! $fits || isset($taken[$slot]))
                         $byName[] = $tier->position;
                     else
                         $taken[$slot] = true;
@@ -188,7 +195,7 @@ class GameEventValidator
 
             if ($byName !== [])
                 $warnings[] = 'Reward'.(count($byName) > 1 ? 's ' : ' ').collect($byName)->join(', ', ' and ').' '.(count($byName) > 1 ? 'are' : 'is')
-                    .' shown by name only: a page pictures one piece per part of the body and one weapon, of the character of its first item.';
+                    .' shown by name only: a page pictures one piece per part of the body and one weapon, of the character of its first item, and '.static::MAX_EMBLEM_PICTURES.' emblems.';
             if ($notHeld !== [])
                 $warnings[] = 'The weapon of reward '.collect($notHeld)->join(', ', ' and ').' has its picture on the card, but the character does not hold it: the figures are posed for one weapon each.';
         }

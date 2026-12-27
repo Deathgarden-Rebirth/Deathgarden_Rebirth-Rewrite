@@ -69,12 +69,15 @@ class GameEventPage extends Model
         }
 
         // Hunter weapons: an abbreviation of the weapon right after the character
-        return preg_match('/^HT_[A-Za-z]+_[A-Z]{2,4}_(?:STR|OR|Prog)\d/', $displayName) === 1 ? 'Weapon' : null;
+        return preg_match('/^HT_[A-Za-z]+_(?:'.static::WEAPONS.')_/', $displayName) === 1 ? 'Weapon' : null;
     }
+
+    /** The abbreviations the catalog uses for the weapons of the Hunters. */
+    const WEAPONS = 'ARB|ARD|ARH|SHA|SHD|SHH|SRA|SRB|SRD|GL|CARB|AC|SDG';
 
     /**
      * The weapon each Hunter stands with in the menus. The figures of the Events screen are posed for this weapon, so
-     * they only hold a skin of it; skins of a Hunter's other weapons are shown as a card with their name.
+     * they only hold a skin of it. The card of a weapon skin has a picture for every weapon.
      */
     const SIGNATURE_WEAPONS = ['Poacher' => 'ARH', 'Mass' => 'GL', 'Inquisitor' => 'ARD', 'Stalker' => 'SRD', 'BountyHunter' => 'SRA'];
 

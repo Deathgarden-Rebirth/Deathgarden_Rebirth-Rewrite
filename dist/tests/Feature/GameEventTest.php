@@ -807,8 +807,8 @@ test('the editor says which rewards the Events screen cannot picture', function 
 
     $event = eventPass($items->map(fn ($item) => eventItemTier($item))->values()->all());
     $warnings = collect(app(GameEventValidator::class)->check($event)['warnings']);
-    // The second head, the coat of another character and a weapon skin on the page of a Scavenger have no picture
-    expect($warnings->first(fn ($warning) => str_contains($warning, 'shown by name only')))->toStartWith('Rewards 2, 3 and 4 are shown by name only')
+    // The second head and the coat of another character have no picture, a weapon skin has
+    expect($warnings->first(fn ($warning) => str_contains($warning, 'shown by name only')))->toStartWith('Rewards 2 and 3 are shown by name only')
         ->and($warnings->first(fn ($warning) => str_contains($warning, 'game files have nothing')))->toContain('"Glove" (reward 5)');
 
     // Challenge events are one page in the game, and get the game's own text of every challenge
@@ -837,9 +837,27 @@ test('a Hunter holds a skin of its signature weapon only', function () {
 
     expect(GameEventPage::weaponOf('HT_VETERAN_SHA_STR005_Winter_Heralds'))->toBe('SHA')->and(GameEventPage::weaponOf('HT_VETERAN_Head_STR005_Winter_Item_Mask'))->toBeNull();
     $event = eventPass($items->map(fn ($item) => eventItemTier($item))->values()->all());
-    $warning = collect(app(GameEventValidator::class)->check($event)['warnings'])->first(fn ($warning) => str_contains($warning, 'shown by name only'));
-    expect($warning)->toStartWith('Reward 3 is shown by name only');
+    $warning = collect(app(GameEventValidator::class)->check($event)['warnings'])->first(fn ($warning) => str_contains($warning, 'has its picture on the card'));
+    // One weapon per page has a picture: the launcher here. Alone, the shotgun has one too, but she does not hold it
+    expect($warning)->toBeNull();
+    $event = eventPass($items->only('head', 'shotgun')->map(fn ($item) => eventItemTier($item))->values()->all());
+    $warnings = collect(app(GameEventValidator::class)->check($event)['warnings']);
+    expect($warnings->first(fn ($warning) => str_contains($warning, 'has its picture on the card')))->toStartWith('The weapon of reward 2 has')
+        ->and($warnings->first(fn ($warning) => str_contains($warning, 'shown by name only')))->toBeNull();
     EventAssets::use(null);
+});
+
+test('weapon skins of every kind are known as weapons, mastery weapons are not', function () {
+    foreach (['HT_POACHER_ARH_DBD_Dark_Malevolence', 'HT_VETERAN_GL_Prestige002_Declare_War', 'HT_OG_SRB_TheFirm_The_Firm', 'HT_CIRCUITBREAKER_SDG_Frostbite_Frostbite', 'HT_STALKER_SRD_STR001_Black_Join_Us'] as $name)
+        expect(GameEventPage::slotOf($name))->toBe('Weapon');
+    expect(GameEventPage::slotOf('HT_AssaultRifle_001_Snake_Bite'))->toBeNull();
+});
+
+test('weapons that were left behind get the rarity of their outfit', function () {
+    $weapon = eventItem('HT_INQUISITOR_SHD_STR001_Provocator_Suppression');
+    DB::table('catalog_items')->where('id', $weapon->id)->update(['id' => '55CF5EF1-4AFD-A4A8-A6C9-FD9DE572C572', 'meta_quality' => 'Specialized']);
+    (require database_path('migrations/2026_12_27_120000_set_weapons_rarity.php'))->up();
+    expect(DB::table('catalog_items')->where('display_name', $weapon->display_name)->value('meta_quality'))->toBe('Epic');
 });
 
 test('the picture of an event shows the chosen characters, with or without a page, in the order they were chosen', function () {

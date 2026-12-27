@@ -161,6 +161,7 @@ class GameEventValidator
             $character = $first->character;
             $taken = [];
             $byName = [];
+            $notHeld = [];
             foreach ($group as $page) {
                 foreach ($page->tiers->where('reward_type', RewardType::Inventory) as $tier) {
                     $item = $catalog->get($tier->reward_id);
@@ -172,9 +173,9 @@ class GameEventValidator
                     $character ??= $itemCharacter;
                     $slot = GameEventPage::slotOf($item->display_name);
                     $fits = $itemCharacter === null || $itemCharacter === $character;
-                    // The figure is posed for the signature weapon of its Hunter and holds no other
-                    if ($slot === 'Weapon' && GameEventPage::weaponOf($item->display_name) !== (GameEventPage::SIGNATURE_WEAPONS[$character] ?? null))
-                        $fits = false;
+                    // The figure is posed for the signature weapon of its Hunter and holds no other. The card has its picture anyway
+                    if ($slot === 'Weapon' && $fits && ! isset($taken[$slot]) && GameEventPage::weaponOf($item->display_name) !== (GameEventPage::SIGNATURE_WEAPONS[$character] ?? null))
+                        $notHeld[] = $tier->position;
 
                     if (EventAssets::item(str_replace('-', '', $item->id)) === null)
                         $warnings[] = "The game files have nothing for \"$name\" (reward {$tier->position}): the Events screen shows it without a name and a picture.";
@@ -187,8 +188,9 @@ class GameEventValidator
 
             if ($byName !== [])
                 $warnings[] = 'Reward'.(count($byName) > 1 ? 's ' : ' ').collect($byName)->join(', ', ' and ').' '.(count($byName) > 1 ? 'are' : 'is')
-                    .' shown by name only: a page pictures one piece per part of the body, of the character of its first item,'
-                    .' and a Hunter holds a skin of its signature weapon only.';
+                    .' shown by name only: a page pictures one piece per part of the body and one weapon, of the character of its first item.';
+            if ($notHeld !== [])
+                $warnings[] = 'The weapon of reward '.collect($notHeld)->join(', ', ' and ').' has its picture on the card, but the character does not hold it: the figures are posed for one weapon each.';
         }
 
         // Who stands on the picture of the event in the list

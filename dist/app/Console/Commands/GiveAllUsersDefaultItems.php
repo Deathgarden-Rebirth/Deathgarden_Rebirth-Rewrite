@@ -3,7 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Classes\Character\CharacterItemConfig;
-use App\Classes\Character\RunnerItemConfig\DeadfallHair;
+use App\Classes\Character\RunnerItemConfig\CharacterHair;
 use App\Enums\Game\Characters;
 use App\Helper\Uuid\UuidHelper;
 use App\Models\Game\CatalogItem;
@@ -29,7 +29,7 @@ class GiveAllUsersDefaultItems extends Command
      *
      * @var string
      */
-    protected $description = 'Unlocks everything players own by default (perks, powers, weapons, outfits, basic emblems, Deadfall hair). Only adds missing items, can be run again';
+    protected $description = 'Unlocks everything players own by default (perks, powers, weapons, outfits, basic emblems, hair). Only adds missing items, can be run again';
 
     /**
      * Execute the console command.
@@ -86,7 +86,7 @@ class GiveAllUsersDefaultItems extends Command
      */
     public static function defaultItems(): array
     {
-        $itemIds = DeadfallHair::all();
+        $itemIds = CharacterHair::ofEveryone();
 
         foreach (Characters::cases() as $character) {
             /** @var class-string<CharacterItemConfig> $config */

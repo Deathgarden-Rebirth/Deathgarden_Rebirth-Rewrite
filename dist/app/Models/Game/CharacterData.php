@@ -4,8 +4,7 @@ namespace App\Models\Game;
 
 use App\Classes\Character\HunterItemConfig\HunterEmblems;
 use App\Classes\Character\CharacterItemConfig;
-use App\Classes\Character\RunnerItemConfig\DeadfallHair;
-use App\Classes\Character\RunnerItemConfig\RunnerCharacterItemConfig;
+use App\Classes\Character\RunnerItemConfig\CharacterHair;
 use App\Enums\Game\Characters;
 use App\Helper\Uuid\UuidHelper;
 use App\Models\User\PlayerData;
@@ -148,8 +147,8 @@ class CharacterData extends Model
             $this->ensureEmblemEquipped($itemConfigClass);
         }
 
-        if($itemConfigClass === RunnerCharacterItemConfig::class)
-            $this->ensureDeadfallHairEquipped();
+        if($itemConfigClass::getHair() !== null)
+            $this->ensureHairEquipped($itemConfigClass::getHair());
     }
 
     /**
@@ -275,11 +274,11 @@ class CharacterData extends Model
     }
 
     /**
-     * Adds all of Deadfall's hairstyles and hair colors to the inventory.
+     * Adds the hairstyles and hair colors of all characters with an Appearance tab to the inventory.
      */
-    public static function grantDeadfallHair(PlayerData $playerData): void
+    public static function grantHair(PlayerData $playerData): void
     {
-        static::grantItems($playerData, DeadfallHair::all(), 'Deadfall hair');
+        static::grantItems($playerData, CharacterHair::ofEveryone(), 'Hair');
     }
 
     /**
@@ -380,18 +379,20 @@ class CharacterData extends Model
     }
 
     /**
-     * Leaves exactly one hairstyle and one hair color equipped. Items that are missing from the catalog table are not
-     * attached (foreign key), so an older catalog does not break the login.
+     * Leaves exactly one hairstyle and one hair color of the character equipped. Items that are missing from the catalog
+     * table are not attached (foreign key), so an older catalog does not break the login.
+     *
+     * @param class-string<CharacterHair> $hairClass
      */
-    protected function ensureDeadfallHairEquipped(): void
+    protected function ensureHairEquipped(string $hairClass): void
     {
-        $hair = DeadfallHair::all();
+        $hair = CharacterHair::ofEveryone();
         $equipped = UuidHelper::convertFromUuidToHexCollection($this->equipment()->allRelatedIds())
             ->map(fn ($hexId) => strtoupper($hexId))
             ->values()
             ->all();
         $now = array_values(array_intersect($equipped, $hair));
-        $wanted = array_values(array_intersect(DeadfallHair::complete($equipped), $hair));
+        $wanted = array_values(array_intersect($hairClass::complete($equipped), $hair));
 
         $extra = array_values(array_diff($now, $wanted));
         if (count($extra) > 0)

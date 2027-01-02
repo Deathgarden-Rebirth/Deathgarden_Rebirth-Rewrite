@@ -36,6 +36,8 @@ class RunnerCharacterItemConfig extends CharacterItemConfig
 
     protected static array $defaultCustomizations = HunterEmblems::OWNED;
 
+    protected static ?string $hair = DeadfallHair::class;
+
     // RN_Bonus_Rally (in place of Quick Rescue), RN_Bonus_Surveyor (in place of Residual Vitality)
     protected static array $defaultEquippedBonuses = [
         '025C87CE056D99889EFADA4FE367A79E',

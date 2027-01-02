@@ -62,7 +62,7 @@ class PlayerController extends Controller
         CharacterData::grantBasicEmblems($playerData);
         if ($user->staffRole() !== null)
             CharacterData::grantStaffEmblems($playerData);
-        CharacterData::grantDeadfallHair($playerData);
+        CharacterData::grantHair($playerData);
 
         $inventoryItems = $playerData->inventory;
         $inventoryData = [];

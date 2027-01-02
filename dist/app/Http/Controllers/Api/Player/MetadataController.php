@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Api\Player;
 
 use App\Classes\Character\HunterItemConfig\HunterEmblems;
-use App\Classes\Character\RunnerItemConfig\DeadfallHair;
-use App\Classes\Character\RunnerItemConfig\RunnerCharacterItemConfig;
 use App\Enums\Game\Faction;
 use App\Enums\Game\Hunter;
 use App\Enums\Game\ItemGroupType;
@@ -255,9 +253,9 @@ class MetadataController extends Controller
     }
 
     /**
-     * Deadfall always wears one hairstyle and one hair color. A kind that is missing from the update (e.g. a client
-     * without the Appearance tab) keeps what is equipped now. Default items that are not in the catalog table are left
-     * out, because attaching them would fail on the foreign key.
+     * A character with an Appearance tab always wears one hairstyle and one hair color of its own. A kind that is missing
+     * from the update (e.g. a client without the tab) keeps what is equipped now. Hair that is not in the catalog table
+     * is left out, because attaching it would fail on the foreign key.
      *
      * @param CharacterData $characterData
      * @param string[] $equipment hex ids sent by the client
@@ -265,14 +263,15 @@ class MetadataController extends Controller
      */
     private function keepEquippedHair(CharacterData $characterData, array $equipment): array
     {
-        if ($characterData->character->getCharacter()->getItemConfigClass() !== RunnerCharacterItemConfig::class)
+        $hair = $characterData->character->getCharacter()->getItemConfigClass()::getHair();
+        if ($hair === null)
             return $equipment;
 
         $current = UuidHelper::convertFromUuidToHexCollection($characterData->equipment()->allRelatedIds())->values()->all();
-        $complete = DeadfallHair::complete($equipment, $current);
+        $complete = $hair::complete($equipment, $current);
         $added = array_values(array_diff(
-            array_intersect($complete, DeadfallHair::all()),
-            array_map('strtoupper', [...$equipment, ...$current])
+            array_intersect($complete, $hair::all()),
+            array_map('strtoupper', $current)
         ));
         if (count($added) === 0)
             return $complete;

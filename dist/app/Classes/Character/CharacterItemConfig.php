@@ -2,6 +2,7 @@
 
 namespace App\Classes\Character;
 
+use App\Classes\Character\RunnerItemConfig\CharacterHair;
 use Illuminate\Support\Arr;
 use Ramsey\Uuid\Type\Hexadecimal;
 use Ramsey\Uuid\Uuid;
@@ -35,6 +36,13 @@ abstract class CharacterItemConfig
      * @var array
      */
     protected static array $defaultCustomizations = [];
+
+    /**
+     * Hairstyles and hair colors of a character with an Appearance tab.
+     *
+     * @var class-string<CharacterHair>|null
+     */
+    protected static ?string $hair = null;
 
     /**
      * additional perks for Runners and Equipped Powers for Hunters
@@ -72,6 +80,14 @@ abstract class CharacterItemConfig
     public static function getDefaultCustomizations(): array
     {
         return static::$defaultCustomizations;
+    }
+
+    /**
+     * @return class-string<CharacterHair>|null
+     */
+    public static function getHair(): ?string
+    {
+        return static::$hair;
     }
 
     public static function getDefaultEquippedBonuses(): array

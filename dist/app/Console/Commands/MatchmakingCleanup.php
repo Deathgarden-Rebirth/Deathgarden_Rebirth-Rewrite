@@ -18,7 +18,7 @@ class MatchmakingCleanup extends Command
     const PLAYER_HEARTBEAT_TIMEOUT = 0.5;
 
     // After how many minutes a closed game gets deleted automatically when it hasn't been killed normally yet.
-    const GAME_MAX_TIME = 11;
+    const GAME_MAX_TIME = 15;
 
     // In Seconds
     const CREATED_GAME_TIMEOUT = 30;

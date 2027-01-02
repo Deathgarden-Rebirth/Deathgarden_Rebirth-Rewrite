@@ -56,6 +56,7 @@ class MatchAnalyticsQueries
         'Switch' => 'Switch',
         'Dash' => 'Dash',
         'Runner' => 'Deadfall',
+        'Skandi' => 'Skandi',
     ];
 
     public static function characterName(string $character): string

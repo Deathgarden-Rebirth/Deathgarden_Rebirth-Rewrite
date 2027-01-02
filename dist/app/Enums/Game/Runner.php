@@ -9,6 +9,7 @@ use App\Classes\Character\RunnerItemConfig\GhostItemConfig;
 use App\Classes\Character\RunnerItemConfig\InkedItemConfig;
 use App\Classes\Character\RunnerItemConfig\RunnerCharacterItemConfig;
 use App\Classes\Character\RunnerItemConfig\SawbonesItemConfig;
+use App\Classes\Character\RunnerItemConfig\SkandiItemConfig;
 use App\Classes\Character\RunnerItemConfig\SwitchItemConfig;
 
 enum Runner: string
@@ -20,6 +21,7 @@ enum Runner: string
     case Switch = 'Switch';
     case Dash = 'Dash';
     case Runner = 'Runner';
+    case Skandi = 'Skandi';
 
     public function getTag(): string
     {
@@ -36,6 +38,7 @@ enum Runner: string
             'Runner.Switch' => Runner::Switch,
             'Runner.Dash' => Runner::Dash,
             'Runner.Runner' => Runner::Runner,
+            'Runner.Skandi' => Runner::Skandi,
             default => null,
         };
     }
@@ -50,6 +53,7 @@ enum Runner: string
             Runner::Switch => ItemGroupType::RunnerSwitch,
             Runner::Dash => ItemGroupType::RunnerDash,
             Runner::Runner => ItemGroupType::RunnerRunner,
+            Runner::Skandi => ItemGroupType::RunnerSkandi,
         };
     }
 
@@ -66,6 +70,7 @@ enum Runner: string
             self::Switch => SwitchItemConfig::class,
             self::Dash => DashItemConfig::class,
             self::Runner => RunnerCharacterItemConfig::class,
+            self::Skandi => SkandiItemConfig::class,
         };
     }
 }

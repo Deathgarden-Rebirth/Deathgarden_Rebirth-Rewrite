@@ -13,6 +13,7 @@ enum ItemGroupType: string
     case RunnerFog = 'RunnerGroupE';
     case RunnerDash = 'RunnerGroupF';
     case RunnerRunner = 'RunnerGroupG';
+    case RunnerSkandi = 'RunnerGroupH';
 
     case HunterProgression = 'HunterProgression';
     case HunterStalker = 'HunterGroupA';
@@ -34,6 +35,7 @@ enum ItemGroupType: string
             ItemGroupType::RunnerFog => Characters::Smoke,
             ItemGroupType::RunnerDash => Characters::Dash,
             ItemGroupType::RunnerRunner => Characters::Runner,
+            ItemGroupType::RunnerSkandi => Characters::Skandi,
 
             ItemGroupType::HunterStalker => Characters::Stalker,
             ItemGroupType::HunterInquisitor => Characters::Inquisitor,

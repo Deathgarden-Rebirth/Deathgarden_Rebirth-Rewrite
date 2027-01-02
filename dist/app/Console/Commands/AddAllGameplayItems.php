@@ -13,6 +13,7 @@ use App\Classes\Character\RunnerItemConfig\GhostItemConfig;
 use App\Classes\Character\RunnerItemConfig\InkedItemConfig;
 use App\Classes\Character\RunnerItemConfig\RunnerCharacterItemConfig;
 use App\Classes\Character\RunnerItemConfig\SawbonesItemConfig;
+use App\Classes\Character\RunnerItemConfig\SkandiItemConfig;
 use App\Classes\Character\RunnerItemConfig\SwitchItemConfig;
 use App\Helper\Uuid\UuidHelper;
 use App\Models\User\User;
@@ -35,6 +36,7 @@ class AddAllGameplayItems extends Command
         SawbonesItemConfig::class,
         SwitchItemConfig::class,
         RunnerCharacterItemConfig::class,
+        SkandiItemConfig::class,
     ];
 
     /**

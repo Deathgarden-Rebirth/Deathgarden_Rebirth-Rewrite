@@ -29,6 +29,7 @@ enum Faction: string
                 Runner::Sawbones,
                 Runner::Ink,
                 Runner::Runner,
+                Runner::Skandi,
             ],
             default => [],
         };

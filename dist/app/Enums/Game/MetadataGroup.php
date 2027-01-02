@@ -12,6 +12,7 @@ enum MetadataGroup: string
 
     case Dash = 'RunnerGroupF';
     case RunnerCharacter = 'RunnerGroupG';
+    case Skandi = 'RunnerGroupH';
     case Stalker = 'HunterGroupA';
     case Inquisitor = 'HunterGroupB';
     case Poacher = 'HunterGroupC';

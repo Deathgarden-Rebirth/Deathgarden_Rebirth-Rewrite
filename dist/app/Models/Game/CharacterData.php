@@ -36,7 +36,11 @@ class CharacterData extends Model
         'character' => Characters::class,
     ];
 
+    // Same as the defaults of the table: a row that was just created for a new character does not know those yet
     protected $attributes = [
+        'experience' => 0,
+        'level' => 1,
+        'prestige_level' => 0,
         'readout_version' => 1,
     ];
 

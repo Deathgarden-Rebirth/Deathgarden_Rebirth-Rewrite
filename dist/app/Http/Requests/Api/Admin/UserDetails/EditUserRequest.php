@@ -28,6 +28,7 @@ class EditUserRequest extends FormRequest
     public int $levelSwitch;
     public int $levelDash;
     public int $levelRunner;
+    public int $levelSkandi;
     public int $levelStalker;
     public int $levelPoacher;
     public int $levelInquisitor;
@@ -67,6 +68,7 @@ class EditUserRequest extends FormRequest
             'SwitchLevel' => 'int|min:1',
             'DashLevel' => 'int|min:1',
             'RunnerLevel' => 'int|min:1',
+            'SkandiLevel' => 'int|min:1',
             'hunterFactionLevel' => 'int|min:1',
             'StalkerFactionLevel' => 'int|min:1',
             'PoacherFactionLevel' => 'int|min:1',

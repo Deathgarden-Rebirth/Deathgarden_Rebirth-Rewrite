@@ -51,6 +51,7 @@ class GameEventsController extends AdminToolController
         'Switch' => 'Switch',
         'Smoke' => 'Fog',
         'Runner' => 'Deadfall',
+        'Skandi' => 'Skandi',
     ];
 
     public function __construct(private readonly GameEventEditor $editor)

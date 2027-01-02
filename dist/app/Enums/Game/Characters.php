@@ -21,6 +21,7 @@ enum Characters: string
     case Switch = 'Switch';
     case Dash = 'Dash';
     case Runner = 'Runner';
+    case Skandi = 'Skandi';
 
     public function getTag(): string
     {
@@ -71,6 +72,7 @@ enum Characters: string
             '755d4dfe-40da-1512-b01e-3d8cff3c8d4d' => Characters::Sawbones,
             '38a4ef81-4082-2e49-8b2f-d196b757f7ad' => Characters::Switch,
             '887d5078-e5f6-3a03-3ca4-61e2576436bc' => Characters::Runner,
+            '5c03546e-9c68-57ff-83a5-84ecc6a89ed4' => Characters::Skandi,
             default => null,
         };
     }
